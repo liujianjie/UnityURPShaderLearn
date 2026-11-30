@@ -642,7 +642,7 @@ Light light = GetAdditionalLight(index, i.worldPos);
 SV_Target
 ```
 
-它是片元着色器输出颜色的系统值语义；`SV_Target0` 与 `SV_Target` 等价，`SV_Target1` 等用于多渲染目标。
+关于它怎样标记片元的返回值，以及编号怎样对应颜色渲染目标，见[片元输出语义 `SV_Target`](Unity-Shader-Practice.md#fragment-color-output)。
 
 在当前 Unity/URP 环境中，`SV_TARGET` 也能工作，URP 14 自己的 `ShadowCasterPass.hlsl` 就使用了全大写写法；Unity 手册和 Microsoft 的语义表则通常写成 `SV_Target`。因此这里主要是统一风格，不是两种不同功能。目标 Shader 已统一为 `SV_Target`。
 

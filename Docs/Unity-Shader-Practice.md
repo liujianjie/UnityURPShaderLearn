@@ -46,6 +46,13 @@ o.pos = TransformWorldToHClip(o.positionWS);
 
 GPU 在三角形的三个顶点之间插值，`frag(v2f i)` 可通过 `i.positionWS` 读取当前片元的世界坐标。
 
+<a id="fragment-color-output"></a>
+## `half4 frag(v2f i) : SV_Target` 中的 `SV_Target` 是什么意思？
+
+`: SV_Target` 给 `frag` 的返回值标记用途，告诉 GPU 把它作为当前片元的颜色，送到这次绘制绑定的第 0 个颜色渲染目标。可以把颜色渲染目标理解成一张接收像素颜色的图。`half4` 指定返回四个分量，这里依次是红、绿、蓝和 Alpha。`SV_Target` 等价于 `SV_Target0`。如果同时向两张图输出颜色，第二张对应 `SV_Target1`。[Unity 2022.3 Shader 语义](https://docs.unity3d.com/2022.3/Documentation/Manual/SL-ShaderSemantics.html)
+
+第 11 章的滚动背景 Shader 从两张纹理采样，混合后调整 RGB，最后执行 `return c;`。沿用上一节 `5 × 5` 图像的中央像素，输入的 `i.pos.xy` 是 `(2.5, 2.5)`。假设此处算出的 `c` 是 `half4(1, 0, 0, 1)`，这次调用就给第 0 个目标的中央像素输出红色，Alpha 为 1。[滚动背景 Shader](../Assets/Shaders/Chapter11/Chapter11-ScrollingBackground.shader)
+
 <a id="texcoord-channels"></a>
 ## 网格 UV 和 `TEXCOORD` 插值通道都是八个吗？
 
