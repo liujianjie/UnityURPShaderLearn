@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>水面为什么会动起来？ · Unity URP 第 11 章</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #f6f4e9; --ink: #173830; --muted: #50675c; --line: #c6cec0;
+      --sea: #113d38; --foam: #abebcd; --p: #ffc77c; --q: #bad5ff;
+      --serif: "Noto Serif SC", STZhongsong, "Songti SC", SimSun, serif;
+      --mono: "IBM Plex Mono", "Cascadia Mono", Consolas, "Microsoft YaHei", monospace;
+      font-family: "Microsoft YaHei UI", "PingFang SC", "Noto Sans CJK SC", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; color: var(--ink); background: var(--paper); }
+    .frame { width: min(1220px, calc(100% - 72px)); margin-inline: auto; }
+    a { color: inherit; text-underline-offset: .23em; }
+    button, select, input { font: inherit; }
+    button, select { cursor: pointer; }
+    :focus-visible { outline: 3px solid #b45b24; outline-offset: 3px; }
+    code, output, .num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+    h1, h2, p, figure, pre, fieldset { margin: 0; }
+    h1, h2 { font-family: var(--serif); }
+    .mast { border-bottom: 1px solid var(--line); font-size: 13px; }
+    .mast .frame { min-height: 46px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .mast a { text-decoration: none; }
+    .mast a:first-child { font-weight: 700; }
+    .mast a:last-child { color: var(--muted); }
+    .mast a:hover, .next:hover { text-decoration: underline; }
+    .intro { padding-block: 26px 21px; }
+    .chapter { font-size: 12px; letter-spacing: .09em; font-weight: 700; color: #427261; }
+    h1 { margin: 6px 0 9px; font-size: clamp(36px, 4.5vw, 60px); letter-spacing: -.045em; line-height: 1.15; }
+    .intro p:last-child { color: #3d594e; font-size: 15px; line-height: 1.8; }
+    .steps { display: grid; grid-template-columns: repeat(4, 1fr); border-block: 1px solid var(--line); }
+    .steps a { padding: 13px 15px; color: var(--muted); text-decoration: none; font-size: 15px; font-weight: 650; border-bottom: 3px solid transparent; }
+    .steps a:hover { background: #e8eddf; }
+    .steps a[aria-current] { color: var(--ink); background: #e1e9d9; border-color: #367462; }
+    .steps b { margin-right: 9px; font: 13px var(--mono); color: #4c7263; }
+    .lab { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(340px, 1fr); gap: 26px; align-items: start; padding-block: 21px; }
+    .experiment, .lesson { min-width: 0; }
+    .instrument { overflow: hidden; background: var(--sea); color: #ecf6e9; border-radius: 4px; }
+    .instrument-head, .legend { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; padding-inline: 19px; }
+    .instrument-head { min-height: 50px; justify-content: space-between; padding-block: 8px; border-bottom: 1px solid #3e6258; }
+    .instrument-head strong { font-size: 15px; }
+    .preset { display: inline-flex; align-items: center; gap: 6px; color: #bdd4c7; font-size: 12px; }
+    select { background: #194a40; color: #eff7e8; border: 1px solid #6a9381; border-radius: 3px; padding: 4px 3px; font-size: 13px; }
+    .instrument :focus-visible { outline-color: var(--p); }
+    #mesh { display: block; width: 100%; height: clamp(235px, 23vw, 306px); }
+    .legend { padding-block: 4px 12px; font-size: 12px; color: #d2e3d7; }
+    .legend span { display: inline-flex; align-items: center; gap: 6px; }
+    .swatch { width: 16px; height: 0; border-top: 2px solid var(--foam); }
+    .swatch.rest { border-top: 2px dashed #9cb2a4; }
+    .swatch.p, .swatch.q { width: 8px; height: 8px; border: 0; border-radius: 50%; background: var(--p); }
+    .swatch.q { background: var(--q); }
+    .swatch.shade { height: 8px; border: 1px solid #a7bab1; background: #50675f; }
+    .scope { padding: 9px 18px 7px; border-top: 1px solid #426459; background: #0d332f; }
+    .scope-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+    .scope-head span { color: #c3d7c9; font-size: 12px; }
+    #trace-value { color: var(--p); font: 600 15px var(--mono); }
+    #trace { display: block; width: 100%; height: 74px; }
+    .transport { padding: 13px 3px 0; }
+    .time-line { display: flex; align-items: center; gap: 12px; }
+    button { border: 1px solid #a8b8a8; background: #f8f8ef; border-radius: 3px; color: var(--ink); padding: 6px 11px; }
+    button:hover { background: #e2ebdd; }
+    #play { min-width: 77px; border-color: var(--sea); background: var(--sea); color: #f3f9ee; font-weight: 700; }
+    #play:hover { background: #20584b; }
+    .time-line label { font-size: 13px; }
+    #time { flex: 1; min-width: 35px; accent-color: #367762; cursor: pointer; }
+    #time-value { min-width: 6ch; font-size: 15px; text-align: right; }
+    .frames { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .frames span { margin-right: 2px; font-size: 12px; color: var(--muted); }
+    .frames button { padding: 4px 10px; font: 13px var(--mono); }
+    .frames button[aria-pressed="true"] { background: #cedeca; border-color: #628570; }
+    .lesson h2 { font-size: clamp(25px, 2.3vw, 34px); line-height: 1.28; letter-spacing: -.035em; }
+    .lesson p { margin-top: 9px; font-size: 14px; line-height: 1.75; }
+    .lesson code, .reference code { font-size: .95em; }
+    .math { margin-top: 13px; padding: 10px 13px; background: #e8eddd; border-left: 3px solid #43816b; }
+    .math small { display: block; color: #406450; font-size: 12px; }
+    .math output { display: block; margin-top: 3px; font-size: 14px; line-height: 1.58; white-space: pre-line; overflow-wrap: anywhere; }
+    .lesson .action { color: #294e41; margin-top: 12px; }
+    .options { display: flex; flex-wrap: wrap; gap: 5px 16px; padding: 8px 11px; margin: 10px 0 0; border: 1px solid var(--line); border-radius: 3px; }
+    .options label { display: flex; gap: 6px; align-items: center; font-size: 14px; cursor: pointer; }
+    input[type=checkbox] { width: 17px; height: 17px; margin: 0; accent-color: #32715c; }
+    .snippet { margin-top: 13px; }
+    .snippet summary, .reference summary { cursor: pointer; font-weight: 650; font-size: 14px; }
+    pre { margin: 8px 0; padding: 10px 12px; border: 1px solid #d1d8c7; background: #f0f1e6; color: #234639; font: 12px/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+    .src { color: var(--muted); font-size: 12px; }
+    .next { display: inline-block; margin-top: 16px; font-size: 14px; font-weight: 700; color: #275f4e; text-decoration: none; }
+    .texture-strip { display: flex; align-items: center; gap: 16px; padding: 10px 19px; border-top: 1px solid #426459; }
+    .source-map { width: 46px; height: 92px; position: relative; flex: none; }
+    .source-map img { width: 100%; height: 100%; display: block; }
+    #uv-marker { position: absolute; left: 50%; width: 10px; height: 10px; border: 2px solid #253a2f; border-radius: 50%; background: var(--p); transform: translate(-50%, 50%); }
+    .texture-strip p, .shadow-strip p { font-size: 12px; margin: 4px 0; color: #c3d7c9; }
+    .strip-value { color: var(--p); font: 600 16px var(--mono); }
+    .shadow-strip { padding: 10px 19px; border-top: 1px solid #426459; }
+    .reference { margin: 4px 0 32px; padding-block: 14px; border-block: 1px solid var(--line); }
+    .reference summary { color: #355e4d; }
+    .reference p { max-width: 78em; font-size: 13px; line-height: 1.7; margin-top: 10px; color: var(--muted); }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 14px; }
+    th, td { padding: 7px 5px; border-bottom: 1px solid var(--line); text-align: left; }
+    th { color: #38594a; font-size: 13px; }
+    @media (max-width: 850px) {
+      .frame { width: calc(100% - 36px); }
+      .lab { grid-template-columns: minmax(0, 1.2fr) minmax(295px, 1fr); gap: 17px; }
+      .steps b { margin-right: 5px; }
+    }
+    @media (max-width: 700px) {
+      .frame { width: calc(100% - 28px); }
+      .intro { padding-block: 19px 16px; }
+      .steps a { padding: 9px 2px; text-align: center; font-size: 13px; }
+      .steps b { display: none; }
+      .lab { grid-template-columns: minmax(0, 1fr); gap: 18px; padding-top: 12px; }
+      #mesh { height: clamp(195px, 54vw, 255px); }
+      .instrument-head, .legend, .texture-strip, .shadow-strip { padding-inline: 12px; }
+      .scope { padding-inline: 12px; }
+      .time-line { gap: 8px; }
+      .reference th, .reference td { font-size: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="mast"><div class="frame">
+    <a href="README.md">← Shader 学习笔记</a>
+    <a href="Chapter11-ScrollingBackground.html">上一节 · 滚动背景</a>
+  </div></header>
+  <main class="frame">
+    <header class="intro">
+      <p class="chapter">第 11 章　/　顶点动画与阴影</p>
+      <h1>水面为什么会动起来？</h1>
+      <p>每一帧，Unity 都给 Shader 一个新的时间。每个顶点用这个时间和自己的原始位置算出左右位移，连起来的三角形就有了起伏的轮廓。</p>
+    </header>
+    <nav class="steps" aria-label="实验步骤">
+      <a href="#motion"><b>01</b>单点往返</a>
+      <a href="#phase"><b>02</b>相邻顶点</a>
+      <a href="#uv"><b>03</b>水纹滚动</a>
+      <a href="#shadow"><b>04</b>阴影轮廓</a>
+    </nav>
+    <section class="lab" aria-label="顶点动画实验">
+      <div class="experiment">
+        <figure class="instrument">
+          <div class="instrument-head">
+            <strong id="figure-title">模型空间中的水面</strong>
+            <label class="preset">参数 <select id="preset"><option value="study">手算参数</option><option value="material">材质 WaterMat 2</option></select></label>
+          </div>
+          <canvas id="mesh" role="img" aria-label="斜看 XZ 水面，黄色 P 沿水平 X 轴移动，空心圆是原位。"></canvas>
+          <figcaption class="legend">
+            <span><i class="swatch rest"></i>原始轮廓</span><span><i class="swatch"></i>当前网格</span>
+            <span><i class="swatch p"></i>顶点 P</span><span id="q-key" hidden><i class="swatch q"></i>顶点 Q</span>
+            <span id="shadow-key" hidden><i class="swatch shade"></i>地面投影</span>
+          </figcaption>
+          <div class="scope" id="scope">
+            <div class="scope-head"><span>横向位移 Δx 随时间的变化</span><output id="trace-value"></output></div>
+            <canvas id="trace" role="img" aria-label="横轴是秒，纵轴是模型空间 X 位移，圆点标记当前时刻。"></canvas>
+          </div>
+          <div class="texture-strip" id="texture-strip" hidden>
+            <div class="source-map"><img src="assets/chapter11-water.png" alt="water.psd 的完整水纹"><i id="uv-marker"></i></div>
+            <div><output id="texture-value" class="strip-value"></output><p>黄点是 P 在原图的取色位置。V 从底边的 0 向上量到 1。</p></div>
+          </div>
+          <div class="shadow-strip" id="shadow-strip" hidden>
+            <output id="shadow-value" class="strip-value"></output><p>黄点是水面上的 P，地面的方点是写入投影的 P。两层共用 X 标尺。</p>
+          </div>
+        </figure>
+        <div class="transport">
+          <div class="time-line">
+            <button type="button" id="play">▶ 播放</button>
+            <label for="time">时间 t</label><input id="time" type="range" min="0" max="4" step="0.01" value="1"><output for="time" id="time-value">1.00 s</output>
+          </div>
+          <div class="frames"><span>跳到一帧</span>
+            <button type="button" data-time="0">0 s</button><button type="button" data-time="1">1 s</button><button type="button" data-time="2">2 s</button><button type="button" data-time="3">3 s</button><button type="button" data-time="4">4 s</button>
+          </div>
+          <fieldset class="options" data-options="phase" aria-label="相邻顶点对照" hidden><label><input type="checkbox" id="position-term" checked>计入位置项</label></fieldset>
+          <fieldset class="options" data-options="uv" aria-label="分开观察两种运动" hidden>
+            <label><input type="checkbox" id="geometry" checked>顶点位移</label><label><input type="checkbox" id="scroll" checked>UV 滚动</label>
+          </fieldset>
+          <fieldset class="options" data-options="shadow" aria-label="阴影位移对照" hidden><label><input type="checkbox" id="caster" checked>ShadowCaster 也加顶点位移</label></fieldset>
+        </div>
+      </div>
+      <div class="lesson">
+        <article data-lesson="motion">
+          <h2>一个顶点怎样来回摆动？</h2>
+          <p>黄点 P 会左右往返，因为同一个正弦函数会随时间给出正、负位移。P 在网格里的原始坐标是 <code>(0, 0, 0)</code>。每帧都从这个原点沿模型 X 轴加上本帧位移。图里向右为 +X，斜向远处为 +Z，Y 高度始终为 0。</p>
+          <p>在原点，正弦的输入角 <code>φ</code> 只剩 <code>_Frequency × _Time.y</code>。时间以秒计，频率参数决定每秒走过多少弧度。<code>sin(φ)</code> 在 −1 到 +1 之间往返，乘振幅 <code>_Magnitude</code> 就得到左右能走多远。</p>
+          <pre>// 在 P 处，位置项为零，源码化简为
+offset.x = sin(_Frequency * _Time.y) * _Magnitude;
+o.pos = TransformObjectToHClip(v.vertex + offset);</pre>
+          <div class="math"><small>P 这一帧的模型坐标</small><output id="motion-math"></output></div>
+          <p class="action"><strong>试一遍</strong>　选「手算参数」，依次点 0、1、2、3 秒。看 P 从空心原点向右、回到原点、再向左，下面的曲线记下同一个位移。</p>
+          <details class="snippet"><summary>对照顶点源码</summary>
+            <pre>offset.yzw = float3(0.0, 0.0, 0.0);
+offset.x = sin(_Frequency * _Time.y
+    + v.vertex.x * _InvWaveLength
+    + v.vertex.y * _InvWaveLength
+    + v.vertex.z * _InvWaveLength) * _Magnitude;
+o.pos = TransformObjectToHClip(v.vertex + offset);</pre>
+            <p>输入 <code>v.vertex</code> 来自网格的 <code>POSITION</code>。加完位移才转到相机裁剪空间，屏幕上的三角形会使用这些新顶点。</p>
+            <a class="src" href="https://github.com/ding-yan-qing/UnityURPShader/blob/1742a1868a1ae68ec8fcb9b5db553088a3e82ec6/Assets/Shaders/Chapter11/Chapter11-VertexAnimationWIthShadow.shader#L59-L69">UniversalForward · 第 59–69 行</a>
+          </details>
+          <a class="next" href="#phase">下一步 · 比较同一帧里的两个点 →</a>
+        </article>
+        <article data-lesson="phase" hidden>
+          <h2>为什么各处会错开摆动？</h2>
+          <p>同一帧的时间相同，各点却有自己的起始角。源码把原始模型坐标的三个分量相加，再乘 <code>K = _InvWaveLength</code>。这个位置项让不同位置走到正弦曲线的不同段。</p>
+          <p>P 在 <code>(0, 0, 0)</code>，蓝点 Q 在 <code>(0, 0, 1)</code>。手算参数取 <code>K = π/2</code>，Q 的起始角就比 P 多 π/2，提前四分之一圈。两点都只沿 X 动，连接它们的网格边就会倾斜。</p>
+          <div class="math"><small>φ = 时间项 + (x + y + z) × K</small><output id="phase-math"></output></div>
+          <p class="action"><strong>试一遍</strong>　用手算参数点 0 秒，看 Q 摆到最右。点 1 秒，轮到 P 摆到最右。沿这列网格看，波峰从 Q 传到了 P，两个点各自的 Z 都没变。</p>
+          <p>停在 1 秒，关掉「计入位置项」，相当于 K 取 0。两条曲线重合，所有顶点向右走相同的距离，整张网格一起平移。</p>
+          <a class="next" href="#uv">下一步 · 分开看轮廓和水纹 →</a>
+        </article>
+        <article data-lesson="uv" hidden>
+          <h2>轮廓停住，水纹还能流吗？</h2>
+          <p>能。顶点有位置，也有一对用来读贴图的坐标 U、V。这里让 P 的基础 UV 为 <code>(0.5, 0.5)</code>，对应原图中心。材质的 Tiling 为 1，Offset 为 0。</p>
+          <pre>o.uv = TRANSFORM_TEX(v.texcoord, _MainTex);
+o.uv += float2(0.0, _Time.y * _Speed);</pre>
+          <p>片元用插值后的 UV 读取水纹。正的 <code>_Speed</code> 让 P 随时间读到原图更高的 V，同一条水纹便出现在网格上更低的 V 处。取样器按 Repeat 把超出一张图的坐标绕回。</p>
+          <div class="math"><small>P 的取色坐标 · U 始终是 0.50</small><output id="uv-math"></output></div>
+          <p class="action"><strong>试一遍</strong>　关掉「顶点位移」，在手算参数下从 1 秒点到 2 秒。P 留在原地，原图的黄点从 V = 0.75 绕回 0。然后只开顶点位移，水纹会跟着网格一起变形。</p>
+          <a class="next" href="#shadow">下一步 · 看灯光画出的轮廓 →</a>
+        </article>
+        <article data-lesson="shadow" hidden>
+          <h2>阴影怎么跟上水面？</h2>
+          <p>相机画一次水面，灯光还要单独画一次深度。两个 Pass 都从原网格取顶点，因此 <code>ShadowCaster</code> 也用同一时间和原始位置重算 <code>offset</code>，再把新位置送去画阴影。</p>
+          <pre>float3 worldPos = TransformObjectToWorld(v.vertex.xyz + offset.xyz);
+o.pos = TransformWorldToHClip(ApplyShadowBias(worldPos, worldNormal, _LightDirection));</pre>
+          <p>第一行转到世界空间，第二行将位置略微推开以减轻自阴影瑕疵，再转到灯光裁剪空间。投影片元直接 <code>return 0</code>，此 Pass 开着 <code>ZWrite On</code>，整片三角形的深度都会写入，水纹透明度没有参与裁剪。</p>
+          <div class="math"><small>教学竖直平行光 · 投到下方平面，X 坐标可直接对照</small><output id="shadow-math"></output></div>
+          <p class="action"><strong>试一遍</strong>　在手算参数的 1 秒处切换这个开关。看水面上的 P 与地面方点能否沿竖直光线对齐。勾选时对应参考源码中的做法。</p>
+          <a class="src" href="https://github.com/ding-yan-qing/UnityURPShader/blob/1742a1868a1ae68ec8fcb9b5db553088a3e82ec6/Assets/Shaders/Chapter11/Chapter11-VertexAnimationWIthShadow.shader#L83-L126">ShadowCaster · 第 83–126 行</a>
+        </article>
+      </div>
+    </section>
+    <details class="reference">
+      <summary>对照手算参数、参考材质与源码</summary>
+      <table>
+        <thead><tr><th>Shader 参数</th><th>手算值</th><th>WaterMat 2</th><th>在公式里决定什么</th></tr></thead>
+        <tbody>
+          <tr><td><code>_Magnitude</code></td><td>0.50</td><td>1.24</td><td>单侧最大 X 位移，模型单位</td></tr>
+          <tr><td><code>_Frequency</code></td><td>π/2</td><td>5.94</td><td>每秒推进的角度，rad/s</td></tr>
+          <tr><td><code>_InvWaveLength</code></td><td>π/2</td><td>5.63</td><td>原始 x + y + z 每增加 1，起始角增加多少弧度</td></tr>
+          <tr><td><code>_Speed</code></td><td>0.25</td><td>0.80</td><td>每秒沿 V 多读多少张贴图</td></tr>
+        </tbody>
+      </table>
+      <p>图中采用细分的教学 XZ 平面，U 沿 +X、V 沿 +Z，地面投影只比较几何轮廓。切换材质会代入参考工程的四个实值。水纹取自该章的 <code>water.psd</code>，以原图颜色显示取样位置。</p>
+      <p><a href="https://github.com/ding-yan-qing/UnityURPShader/blob/1742a1868a1ae68ec8fcb9b5db553088a3e82ec6/Assets/Materials/Chapter11/WaterMat%202.mat#L92-L106">参考材质 WaterMat 2</a> · <a href="https://docs.unity3d.com/2022.3/Documentation/Manual/SL-UnityShaderVariables.html">Unity 的时间变量</a> · <a href="https://docs.unity3d.com/Packages/com.unity.render-pipelines.universal@14.0/manual/urp-shaders/urp-shaderlab-pass-tags.html">URP 的 ShadowCaster</a> · <a href="Chapter11-VertexAnimationWithShadow.md">本节笔记</a></p>
+    </details>
+    <noscript><p>开启 JavaScript 即可操作网格、时间轴与取样实验。</p></noscript>
+  </main>
+  <script src="assets/chapter11-vertex-wave.js"></script>
+</body>
+</html>
