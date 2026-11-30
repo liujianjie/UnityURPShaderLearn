@@ -1,22 +1,34 @@
 # Chapter 11 · 水面顶点动画与投影
 
-[打开 HTML 交互教程](Chapter11-VertexAnimationWithShadow.html) · [同一帧比较相邻顶点](Chapter11-VertexAnimationWithShadow.html#phase)
+[打开 HTML 交互教程](Chapter11-VertexAnimationWithShadow.html) · [逐项拆解 offset.x](Chapter11-VertexAnimationWithShadow.html#phase)
 
 ## 水面为什么会动起来？
 
-每个顶点每帧都从网格提供的原始位置出发。Shader 用 Unity 的秒数 `_Time.y` 和这个点的模型坐标算出一个角度，再把正弦值换成沿模型 X 轴的位移。位移有正有负，顶点就会左右往返。Y、Z 坐标保持原值。下面把源码中的正弦输入提出来，便于复算。[参考工程的顶点函数](https://github.com/ding-yan-qing/UnityURPShader/blob/1742a1868a1ae68ec8fcb9b5db553088a3e82ec6/Assets/Shaders/Chapter11/Chapter11-VertexAnimationWIthShadow.shader#L59-L69) · [Unity 时间变量](https://docs.unity3d.com/2022.3/Documentation/Manual/SL-UnityShaderVariables.html)
+每个顶点每帧都从网格提供的原始位置出发。Shader 用 Unity 的秒数 `_Time.y` 和这个点的模型坐标算出一个角度，再把正弦值换成沿模型 X 轴的位移。位移有正有负，顶点就会左右往返。Y、Z 坐标保持原值。[参考工程的顶点函数](https://github.com/ding-yan-qing/UnityURPShader/blob/1742a1868a1ae68ec8fcb9b5db553088a3e82ec6/Assets/Shaders/Chapter11/Chapter11-VertexAnimationWIthShadow.shader#L59-L69) · [Unity 时间变量](https://docs.unity3d.com/2022.3/Documentation/Manual/SL-UnityShaderVariables.html)
 
 ```hlsl
-float phase = _Frequency * _Time.y
-            + (v.vertex.x + v.vertex.y + v.vertex.z) * _InvWaveLength;
-float dx = sin(phase) * _Magnitude;
+offset.x = sin(_Frequency * _Time.y
+    + v.vertex.x * _InvWaveLength
+    + v.vertex.y * _InvWaveLength
+    + v.vertex.z * _InvWaveLength) * _Magnitude;
 ```
 
 以网格原点 P = (0, 0, 0) 为例，位置项为 0。手算取 `_Frequency = π/2` 弧度/秒、`_Magnitude = 0.5` 模型单位。到第 1 秒，角度为 π/2，位移为 `sin(π/2) × 0.5 = +0.5`。第 2 秒重新从原点算，`sin(π) = 0`，P 回到原点。第 3 秒 P 到 −0.5。顶点函数将 `v.vertex + offset` 转到裁剪空间，光栅化按这些新位置连接三角形。[逐帧追踪 P](Chapter11-VertexAnimationWithShadow.html#motion)
 
-## 为什么各处会错开摆动，波峰还会往前传？
+## 三个坐标都参与计算，为什么只沿 X 动？
 
-同一帧中，各点的时间项相同，位置项可以不同。取 Q = (0, 0, 1)，`_InvWaveLength = π/2`，Q 的正弦输入比 P 多 π/2。第 0 秒 Q 已经向右摆到最大位移 0.5。第 1 秒轮到 P 向右 0.5，Q 的角度已到 π、位移回到 0。沿这列网格观察，最大右偏移从 Q 传到了 P，两个顶点各自的 Z 都没变。将 `_InvWaveLength` 设为 0，所有点共享一个位移，整片水面只会平移。[开关位置项并对照 P、Q](Chapter11-VertexAnimationWithShadow.html#phase)
+右侧的 `v.vertex.xyz` 是从模型原点量出的网格原始坐标，它们共同决定这个点从正弦曲线的哪个角度开始摆。左侧的 `offset.x` 才决定位移加到哪根轴。源码把 `offset.yzw` 置零，最后用 `v.vertex + offset` 把算出的位移加回去。
+
+沿模型 +Z 从 P 走 1 单位，取同一列的蓝点 Q = (0, 0, 1)。固定在第 1 秒，用教程的手算参数逐项读同一行。
+
+| 在算什么 | 原始坐标代入后的结果 |
+| --- | --- |
+| 时间给的角度 | `_Frequency × _Time.y = (π/2) × 1 = π/2` 弧度。每秒走过四分之一圈，所有点共用。 |
+| Q 的起始角度 | `_InvWaveLength = π/2` 弧度/模型单位。三个坐标依次给出 `0 × (π/2) + 0 × (π/2) + 1 × (π/2) = π/2`。这三项的共同乘数也可以提出来写成 `(x + y + z) × _InvWaveLength`。 |
+| 合起来查正弦 | `sin(π/2 + π/2) = sin(π) = 0`。 |
+| 从比例换成位移 | `offset.x = 0 × 0.5 = 0`，所以 Q 本帧还在 (0, 0, 1)。 |
+
+同一秒换成 P = (0, 0, 0)，时间项仍是 π/2，位置项成了 0。P 得到 `sin(π/2 + 0) × 0.5 = +0.5`，所以 P 向右、Q 留在原位。到了第 2 秒，Q 才算出 `sin(π + π/2) × 0.5 = −0.5`，向左摆。各点错开到达同一摆幅，就能看到波形沿网格传播。实验中把位置项关掉，所有点的起始角都变成 0，整片水面一起平移。[逐项代入并切换位置项](Chapter11-VertexAnimationWithShadow.html#phase)
 
 ## 水纹和阴影各跟着什么动？
 

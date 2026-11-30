@@ -61,6 +61,7 @@
     .scope-head span { color: #c3d7c9; font-size: 12px; }
     #trace-value { color: var(--p); font: 600 15px var(--mono); }
     #trace { display: block; width: 100%; height: 74px; }
+    #scope-formula { display: block; margin: 4px 0; color: var(--q); font-size: 13px; }
     .transport { padding: 13px 3px 0; }
     .time-line { display: flex; align-items: center; gap: 12px; }
     button { border: 1px solid #a8b8a8; background: #f8f8ef; border-radius: 3px; color: var(--ink); padding: 6px 11px; }
@@ -89,6 +90,26 @@
     pre { margin: 8px 0; padding: 10px 12px; border: 1px solid #d1d8c7; background: #f0f1e6; color: #234639; font: 12px/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
     .src { color: var(--muted); font-size: 12px; }
     .next { display: inline-block; margin-top: 16px; font-size: 14px; font-weight: 700; color: #275f4e; text-decoration: none; }
+    .source-caption { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-top: 12px; font-size: 13px; }
+    .source-caption output { color: var(--muted); font-size: 12px; }
+    .wave-source { margin-top: 5px; font-size: 14px; }
+    .wave-source code { font: inherit; }
+    #reader[data-part="time"] .code-time, #reader[data-part="position"] .code-position,
+    #reader[data-part="offset"] .code-offset, #reader[data-part="compare"] .code-z {
+      color: #452c14; background: #ffdfa5; box-shadow: 0 1px 0 #ab6921; font-weight: 700;
+    }
+    .reader-nav { display: flex; flex-wrap: wrap; gap: 5px; }
+    .reader-nav button { padding: 5px 8px; font-size: 13px; }
+    .reader-nav button[aria-pressed="true"] { background: #215244; color: #fff; border-color: #215244; }
+    .reader-panel h3 { margin: 13px 0 0; font-size: 17px; }
+    .reader-panel .math { margin-top: 8px; }
+    .reader-panel .math output { font-size: 13px; }
+    .pair-math { table-layout: fixed; margin-top: 8px; }
+    .pair-math th:first-child { width: 28%; }
+    .pair-math th, .pair-math td { padding: 5px 4px; vertical-align: top; font-size: 12px; }
+    .pair-math td { font-family: var(--mono); overflow-wrap: anywhere; }
+    .pair-math tbody tr:last-child { background: #e8eddd; font-weight: 700; }
+    #reader-next { margin-top: 10px; font-size: 14px; font-weight: 700; }
     .texture-strip { display: flex; align-items: center; gap: 16px; padding: 10px 19px; border-top: 1px solid #426459; }
     .source-map { width: 46px; height: 92px; position: relative; flex: none; }
     .source-map img { width: 100%; height: 100%; display: block; }
@@ -113,6 +134,8 @@
       .steps a { padding: 9px 2px; text-align: center; font-size: 13px; }
       .steps b { display: none; }
       .lab { grid-template-columns: minmax(0, 1fr); gap: 18px; padding-top: 12px; }
+      .lab[data-step="phase"] .lesson { grid-row: 1; }
+      .wave-source { padding: 8px; font-size: 13px; }
       #mesh { height: clamp(195px, 54vw, 255px); }
       .instrument-head, .legend, .texture-strip, .shadow-strip { padding-inline: 12px; }
       .scope { padding-inline: 12px; }
@@ -134,7 +157,7 @@
     </header>
     <nav class="steps" aria-label="实验步骤">
       <a href="#motion"><b>01</b>单点往返</a>
-      <a href="#phase"><b>02</b>相邻顶点</a>
+      <a href="#phase"><b>02</b>拆解 offset.x</a>
       <a href="#uv"><b>03</b>水纹滚动</a>
       <a href="#shadow"><b>04</b>阴影轮廓</a>
     </nav>
@@ -154,6 +177,7 @@
           <div class="scope" id="scope">
             <div class="scope-head"><span>横向位移 Δx 随时间的变化</span><output id="trace-value"></output></div>
             <canvas id="trace" role="img" aria-label="横轴是秒，纵轴是模型空间 X 位移，圆点标记当前时刻。"></canvas>
+            <output id="scope-formula" hidden></output>
           </div>
           <div class="texture-strip" id="texture-strip" hidden>
             <div class="source-map"><img src="assets/chapter11-water.png" alt="water.psd 的完整水纹"><i id="uv-marker"></i></div>
@@ -171,7 +195,7 @@
           <div class="frames"><span>跳到一帧</span>
             <button type="button" data-time="0">0 s</button><button type="button" data-time="1">1 s</button><button type="button" data-time="2">2 s</button><button type="button" data-time="3">3 s</button><button type="button" data-time="4">4 s</button>
           </div>
-          <fieldset class="options" data-options="phase" aria-label="相邻顶点对照" hidden><label><input type="checkbox" id="position-term" checked>计入位置项</label></fieldset>
+          <fieldset class="options" data-options="phase" aria-label="比较两个顶点的输入" hidden><label><input type="checkbox" id="position-term" checked>计入位置项（关掉相当于 _InvWaveLength = 0）</label></fieldset>
           <fieldset class="options" data-options="uv" aria-label="分开观察两种运动" hidden>
             <label><input type="checkbox" id="geometry" checked>顶点位移</label><label><input type="checkbox" id="scroll" checked>UV 滚动</label>
           </fieldset>
@@ -198,16 +222,58 @@ o.pos = TransformObjectToHClip(v.vertex + offset);</pre>
             <p>输入 <code>v.vertex</code> 来自网格的 <code>POSITION</code>。加完位移才转到相机裁剪空间，屏幕上的三角形会使用这些新顶点。</p>
             <a class="src" href="https://github.com/ding-yan-qing/UnityURPShader/blob/1742a1868a1ae68ec8fcb9b5db553088a3e82ec6/Assets/Shaders/Chapter11/Chapter11-VertexAnimationWIthShadow.shader#L59-L69">UniversalForward · 第 59–69 行</a>
           </details>
-          <a class="next" href="#phase">下一步 · 比较同一帧里的两个点 →</a>
+          <a class="next" href="#phase">下一步 · 把完整的 offset.x 逐项算一遍 →</a>
         </article>
-        <article data-lesson="phase" hidden>
-          <h2>为什么各处会错开摆动？</h2>
-          <p>同一帧的时间相同，各点却有自己的起始角。源码把原始模型坐标的三个分量相加，再乘 <code>K = _InvWaveLength</code>。这个位置项让不同位置走到正弦曲线的不同段。</p>
-          <p>P 在 <code>(0, 0, 0)</code>，蓝点 Q 在 <code>(0, 0, 1)</code>。手算参数取 <code>K = π/2</code>，Q 的起始角就比 P 多 π/2，提前四分之一圈。两点都只沿 X 动，连接它们的网格边就会倾斜。</p>
-          <div class="math"><small>φ = 时间项 + (x + y + z) × K</small><output id="phase-math"></output></div>
-          <p class="action"><strong>试一遍</strong>　用手算参数点 0 秒，看 Q 摆到最右。点 1 秒，轮到 P 摆到最右。沿这列网格看，波峰从 Q 传到了 P，两个点各自的 Z 都没变。</p>
-          <p>停在 1 秒，关掉「计入位置项」，相当于 K 取 0。两条曲线重合，所有顶点向右走相同的距离，整张网格一起平移。</p>
-          <a class="next" href="#uv">下一步 · 分开看轮廓和水纹 →</a>
+        <article data-lesson="phase" id="reader" data-part="time" hidden>
+          <h2>这行 <code>offset.x</code> 在算什么？</h2>
+          <p>它算<strong>当前这个顶点，这一帧沿模型 X 轴挪多远</strong>。每个顶点独立算一遍。图上从空心原位到实心点的水平位移就是答案，向右为正。先算蓝点 Q，再换黄点 P，对照同一行的结果。</p>
+          <div class="source-caption"><a class="src" href="https://github.com/ding-yan-qing/UnityURPShader/blob/1742a1868a1ae68ec8fcb9b5db553088a3e82ec6/Assets/Shaders/Chapter11/Chapter11-VertexAnimationWIthShadow.shader#L64">顶点源码 · 第 64 行</a><output id="reader-frame"></output></div>
+          <pre class="wave-source"><code><span class="code-offset">offset.x</span> = <span class="code-offset">sin(</span><span class="code-time">_Frequency * _Time.y</span>
+    <span class="code-position">+ v.vertex.x * _InvWaveLength</span>
+    <span class="code-position">+ v.vertex.y * _InvWaveLength</span>
+    <span class="code-position">+ <span class="code-z">v.vertex.z</span> * _InvWaveLength</span>
+<span class="code-offset">) * _Magnitude</span>;</code></pre>
+          <div class="reader-nav" role="group" aria-label="逐项读源码">
+            <button type="button" data-read="time" aria-pressed="true">1 算时间项</button>
+            <button type="button" data-read="position" aria-pressed="false">2 代入坐标</button>
+            <button type="button" data-read="offset" aria-pressed="false">3 得到位移</button>
+            <button type="button" data-read="compare" aria-pressed="false">4 换点比较</button>
+          </div>
+          <section class="reader-panel" data-panel="time">
+            <h3>到了这一帧，正弦的角度走了多少？</h3>
+            <p><code>_Time.y</code> 取 Unity 时间向量的第二个分量，值是经过的秒数。材质参数 <code>_Frequency</code> 决定每秒走多少弧度。两者相乘，得到随时间推进的角度，同一帧的 P 和 Q 共用这个数。</p>
+            <div class="math"><small>每秒推进的角度 × 时间</small><output id="time-term-math"></output></div>
+            <p>一圈是 2π 弧度。手算参数取每秒 π/2 弧度，所以点「1 s」时走过四分之一圈。</p>
+          </section>
+          <section class="reader-panel" data-panel="position" hidden>
+            <h3>为什么还要加 x、y、z 这三项？</h3>
+            <p>只用时间，所有点都会一起平移。加上这三项，各点就能有自己的<strong>起始角</strong>。<code>v.vertex</code> 是网格通过 <code>POSITION</code> 传入的原始模型坐标。Q 位于原点沿 +Z 一单位处，读到 <code>(0, 0, 1)</code>。沿任一轴每隔一个单位，角度就增加 <code>_InvWaveLength</code> 弧度。</p>
+            <div class="math"><small>逐项代入蓝点 Q 的原始坐标</small><output id="position-term-math"></output></div>
+            <p>三个乘数相同，所以也能写成 <code>(x + y + z) × _InvWaveLength</code>。坐标和相同的点从同一个角度起步。这个数只加进 <code>sin</code> 的括号，Q 的 Z 坐标仍是 1。</p>
+          </section>
+          <section class="reader-panel" data-panel="offset" hidden>
+            <h3>怎么把角度变成左右位移？</h3>
+            <p>先加上前两步的角度，再取 <code>sin</code>。正弦在 0、π/2、π、3π/2 处依次给出 0、1、0、−1。乘材质的振幅 <code>_Magnitude</code>，就把这个比例换成模型单位。手算振幅是 0.5，两边最远各能挪 0.5，正值向右，负值向左。</p>
+            <div class="math"><small>蓝点 Q 本帧的位移与位置</small><output id="offset-term-math"></output></div>
+            <p>源码先令 <code>offset.yzw</code> 全为 0，随后用 <code>v.vertex + offset</code> 把位移加回原始位置。试着从手算参数的 1 秒点到 2 秒，看蓝点从原位移向左边。</p>
+          </section>
+          <section class="reader-panel" data-panel="compare" hidden>
+            <h3>同一行代码，为什么 P、Q 摆得不一样？</h3>
+            <p>时间和材质都相同。换成同一列的 P，原始 Z 从 1 变成 0，只有高亮的 <code>v.vertex.z</code> 换了输入。两点因此可以在同一时刻读到不同的正弦值，各自挪动不同的距离，这一列网格就弯了。</p>
+            <table id="pair-math" class="pair-math">
+              <thead><tr><th scope="col">同一帧</th><th scope="col">黄点 P (0, 0, 0)</th><th scope="col">蓝点 Q (0, 0, 1)</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">时间给的角</th><td></td><td></td></tr>
+                <tr><th scope="row">位置给的角</th><td></td><td></td></tr>
+                <tr><th scope="row">两个角相加</th><td></td><td></td></tr>
+                <tr><th scope="row">取 sin</th><td></td><td></td></tr>
+                <tr><th scope="row"><code>offset.x</code></th><td></td><td></td></tr>
+              </tbody>
+            </table>
+            <p class="action"><strong>试一遍</strong>　用手算参数停在 1 秒，P 向右 0.5，Q 在原位。关掉「计入位置项」，看 Q 的位置角变成 0，两个点现在都向右 0.5。再播放，整张网格一起平移。</p>
+            <a class="next" href="#uv">下一节 · 分开看轮廓和水纹 →</a>
+          </section>
+          <button type="button" id="reader-next">下一步 · 代入 Q 的坐标 →</button>
         </article>
         <article data-lesson="uv" hidden>
           <h2>轮廓停住，水纹还能流吗？</h2>

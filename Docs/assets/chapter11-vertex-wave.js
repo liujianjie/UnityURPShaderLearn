@@ -13,11 +13,13 @@
     uv: "将原图贴在各三角形上。黄色 P 是网格中心顶点，下面的原图标出它的采样位置。",
     shadow: "上层是水面，下层是竖直平行光在地面的投影。比较水面黄点与地面方点的横坐标。"
   };
-  const state = { step: "motion", time: 1 };
+  const state = { step: "motion", time: 1, part: "time" };
   const mesh = byId("mesh");
   const trace = byId("trace");
   const texture = document.querySelector(".source-map img");
   const frameButtons = [...document.querySelectorAll("[data-time]")];
+  const readerButtons = [...document.querySelectorAll("[data-read]")];
+  const quarterAngles = ["0", "π/2", "π", "3π/2", "2π", "5π/2"];
   const amber = "#ffc77c";
   const blue = "#bad5ff";
   const mint = "#a4e7ca";
@@ -45,8 +47,12 @@
     return params;
   }
 
+  function positionAngle(vertex, params) {
+    return (vertex.x + vertex.y + vertex.z) * params.spatial;
+  }
+
   function phaseAt(vertex, t, params) {
-    return params.frequency * t + (vertex.x + vertex.y + vertex.z) * params.spatial;
+    return params.frequency * t + positionAngle(vertex, params);
   }
 
   function displacement(vertex, t, params) {
@@ -63,6 +69,12 @@
 
   function factor(value) {
     return value === Math.PI / 2 ? "(π/2)" : fixed(value);
+  }
+
+  function formatAngle(value) {
+    const quarter = Math.round(value / (Math.PI / 2));
+    if (quarterAngles[quarter] && Math.abs(value - quarter * Math.PI / 2) < 1e-9) return quarterAngles[quarter];
+    return fixed(value);
   }
 
   function repeat(value) {
@@ -332,6 +344,55 @@
     if (state.step === "phase") curve(q, blue, true);
   }
 
+  function renderReader(params, t) {
+    const timeAngle = formatAngle(params.frequency * t);
+    const startAngle = formatAngle(positionAngle(q, params));
+    const sum = phaseAt(q, t, params);
+    const spatial = factor(params.spatial);
+    const amplitude = fixed(params.magnitude);
+    const dx = displacement(q, t, params);
+    const preset = byId("preset");
+    byId("reader-frame").textContent = preset.selectedOptions[0].textContent + " · " + fixed(t) + " s";
+    byId("scope-formula").textContent = "Q　sin(" + timeAngle + " + " + startAngle + ") × " + amplitude + " → " + signed(dx);
+    switch (state.part) {
+      case "time":
+        byId("time-term-math").textContent = factor(params.frequency) + " 弧度/秒 × " + fixed(t) + " 秒 → " + timeAngle + " 弧度";
+        break;
+      case "position": {
+        const lines = ["x", "y", "z"].map(axis => axis + " 项　" + q[axis] + " × " + spatial + " → " + formatAngle(q[axis] * params.spatial));
+        const terms = [q.x, q.y, q.z].map(value => formatAngle(value * params.spatial));
+        lines.push("起始角　" + terms.join(" + ") + " → " + startAngle + " 弧度");
+        byId("position-term-math").textContent = lines.join("\n");
+        break;
+      }
+      case "offset":
+        byId("offset-term-math").textContent = [
+          "送入 sin 的角　" + timeAngle + " + " + startAngle + " → " + formatAngle(sum) + " 弧度",
+          "取正弦　sin(" + formatAngle(sum) + ") → " + fixed(Math.sin(sum)),
+          "offset.x　" + fixed(Math.sin(sum)) + " × " + amplitude + " → " + signed(dx),
+          "本帧 Q　(" + signed(q.x + dx) + ", " + q.y + ", " + q.z + ")"
+        ].join("\n");
+        break;
+      case "compare": {
+        const rows = byId("pair-math").tBodies[0].rows;
+        for (const [column, vertex] of [p, q].entries()) {
+          const start = formatAngle(positionAngle(vertex, params));
+          const total = phaseAt(vertex, t, params);
+          const sine = fixed(Math.sin(total));
+          const values = [
+            timeAngle,
+            "(" + [vertex.x, vertex.y, vertex.z].join(" + ") + ") × " + spatial + " → " + start,
+            timeAngle + " + " + start + " → " + formatAngle(total),
+            "sin(" + formatAngle(total) + ") → " + sine,
+            sine + " × " + amplitude + " → " + signed(displacement(vertex, t, params))
+          ];
+          values.forEach((value, row) => { rows[row].cells[column + 1].textContent = value; });
+        }
+        break;
+      }
+    }
+  }
+
   function render() {
     const params = parameters();
     const t = state.time;
@@ -356,12 +417,7 @@
         ].join("\n");
         break;
       case "phase":
-        byId("phase-math").textContent = [p, q].map((vertex, i) => {
-          const originAngle = (vertex.x + vertex.y + vertex.z) * params.spatial;
-          const phase = phaseAt(vertex, t, params);
-          return (i ? "Q" : "P") + "　φ ≈ " + fixed(timeAngle) + " + " + fixed(originAngle) + " ≈ " + fixed(phase)
-            + " rad\n　 Δx = sin(φ) × " + fixed(params.magnitude) + " ≈ " + signed(displacement(vertex, t, params));
-        }).join("\n");
+        renderReader(params, t);
         break;
       case "uv": {
         const sampleV = p.v + t * params.speed;
@@ -390,6 +446,7 @@
   function selectStep(navigate) {
     const hash = location.hash.slice(1);
     state.step = Object.hasOwn(titles, hash) ? hash : "motion";
+    document.querySelector(".lab").dataset.step = state.step;
     stop();
     for (const link of document.querySelectorAll(".steps a")) {
       if (link.hash === "#" + state.step) link.setAttribute("aria-current", "step");
@@ -402,11 +459,39 @@
     byId("q-key").hidden = state.step !== "phase";
     byId("shadow-key").hidden = byId("shadow-strip").hidden = state.step !== "shadow";
     byId("texture-strip").hidden = state.step !== "uv";
+    byId("scope-formula").hidden = state.step !== "phase";
     byId("scope").hidden = !["motion", "phase"].includes(state.step);
     render();
     const nav = document.querySelector(".steps");
     if (navigate && nav.getBoundingClientRect().top < 0) nav.scrollIntoView({ block: "start" });
   }
+
+  function selectPart(part) {
+    stop();
+    state.part = part;
+    byId("reader").dataset.part = part;
+    for (const button of readerButtons) button.setAttribute("aria-pressed", button.dataset.read === part);
+    for (const panel of byId("reader").querySelectorAll("[data-panel]")) panel.hidden = panel.dataset.panel !== part;
+    const next = byId("reader-next");
+    next.hidden = part === "compare";
+    if (!next.hidden) {
+      const labels = { time: "代入 Q 的坐标", position: "用 sin 求位移", offset: "同一帧换成 P" };
+      next.textContent = "下一步 · " + labels[part] + " →";
+    }
+    render();
+  }
+
+  for (const button of readerButtons) {
+    button.addEventListener("click", () => selectPart(button.dataset.read));
+  }
+  byId("reader-next").addEventListener("click", () => {
+    const current = readerButtons.findIndex(button => button.dataset.read === state.part);
+    const nextButton = readerButtons[current + 1];
+    selectPart(nextButton.dataset.read);
+    nextButton.focus({ preventScroll: true });
+    const source = byId("reader").querySelector(".wave-source");
+    if (source.getBoundingClientRect().top < 0) source.scrollIntoView({ block: "start" });
+  });
 
   byId("play").addEventListener("click", () => {
     if (animation !== null) { stop(); return; }
