@@ -1,0 +1,720 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>背景为什么会循环滚动？ · Unity URP 第 11 章</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #f5f1e5;
+      --surface: #fdfaf0;
+      --ink: #202e25;
+      --muted: #526154;
+      --line: #c9cbb8;
+      --forest: #162a21;
+      --on-forest: #f2f4e8;
+      --muted-light: #c0d0bf;
+      --mint: #b9dfa7;
+      --orange: #ffb278;
+      --rust: #98401f;
+      --mono: "Cascadia Mono", Consolas, monospace;
+      --serif: "Noto Serif SC", "Source Han Serif SC", "Songti SC", SimSun, serif;
+      font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; color: var(--ink); background: var(--paper); }
+    a { color: inherit; text-underline-offset: .2em; }
+    a:hover { text-decoration-thickness: 2px; }
+    button, input { font: inherit; }
+    button { cursor: pointer; }
+    button:disabled { cursor: default; }
+    :focus-visible { outline: 2px solid var(--rust); outline-offset: 3px; }
+    .instrument :focus-visible { outline-color: var(--orange); }
+    code, .numeric { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+    figure, fieldset, p { margin: 0; }
+    .frame { width: min(1280px, calc(100% - 72px)); margin-inline: auto; }
+
+    .masthead { border-bottom: 1px solid var(--line); }
+    .masthead .frame {
+      min-height: 54px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      font-size: 13px;
+    }
+    .masthead a:first-child { font-weight: 700; text-decoration: none; }
+    .masthead a:first-child:hover { text-decoration: underline; }
+    .masthead a:last-child { color: var(--muted); }
+    .intro { padding: 33px 0 25px; }
+    .chapter { color: var(--rust); font-size: 12px; font-weight: 700; letter-spacing: .15em; }
+    h1, h2 { font-family: var(--serif); }
+    h1 { margin: 8px 0 13px; font-size: clamp(38px, 5vw, 68px); line-height: 1.12; letter-spacing: -.045em; }
+    .intro p:last-child { max-width: 70em; color: var(--muted); font-size: 15px; line-height: 1.8; }
+    .intro code { color: var(--ink); font-weight: 700; }
+
+    .step-nav { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-block: 1px solid var(--line); }
+    .step-nav a {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-height: 51px;
+      padding: 8px 12px;
+      border-bottom: 2px solid transparent;
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 700;
+      text-decoration: none;
+    }
+    .step-nav a:hover { background: #e9ebdb; }
+    .step-nav a[aria-current="step"] { border-color: var(--rust); background: #e5e9d7; color: var(--ink); }
+    .step-nav a span { color: var(--rust); font: 12px var(--mono); }
+    .workspace { display: grid; grid-template-columns: minmax(0, .94fr) minmax(0, 1.6fr); align-items: start; gap: 22px; padding-block: 22px; }
+    .lesson { min-width: 0; background: var(--surface); border: 1px solid var(--line); }
+    .lesson article { padding: clamp(19px, 2.1vw, 30px); }
+    h2 { margin: 0 0 13px; font-size: clamp(25px, 2.35vw, 35px); line-height: 1.23; letter-spacing: -.025em; }
+    .lesson p { font-size: 14px; line-height: 1.78; }
+    .lesson p + p { margin-top: 10px; }
+    .lesson .note { margin-top: 12px; color: var(--muted); font-size: 13px; }
+    pre {
+      margin: 14px 0;
+      padding: 12px 13px;
+      border-left: 3px solid #668362;
+      background: #e9ecdd;
+      font: 12px/1.55 var(--mono);
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    .calculation { margin-top: 13px; padding: 11px 12px; border: 1px solid #cfd6bd; background: #f0f3e3; }
+    .calculation small { display: block; margin-bottom: 4px; color: var(--muted); }
+    .calculation strong { color: #28482e; font: 700 15px/1.5 var(--mono); overflow-wrap: anywhere; }
+    .time-buttons { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 12px; }
+    .letter { color: var(--rust); font-weight: 700; }
+    .lesson button {
+      min-height: 36px;
+      border: 1px solid var(--line);
+      border-radius: 3px;
+      background: var(--surface);
+      color: var(--ink);
+      padding: 5px 10px;
+      font-size: 13px;
+    }
+    .lesson button:hover:not(:disabled), .lesson button[data-current="true"] { border-color: #658063; background: #e6edd9; }
+    .lesson button:disabled { opacity: .47; }
+    .paging { display: flex; justify-content: space-between; gap: 8px; border-top: 1px solid var(--line); padding: 13px 18px; }
+    .paging .next { border-color: var(--forest); background: var(--forest); color: var(--on-forest); }
+    .paging .next:hover:not(:disabled) { background: #34503d; color: #fff; }
+    .comparison { width: 100%; margin: 13px 0 9px; border-collapse: collapse; text-align: left; font-size: 12px; }
+    .comparison th, .comparison td { padding: 6px 5px; border-bottom: 1px solid var(--line); }
+    .comparison th { color: var(--muted); }
+    .comparison th:first-child, .comparison td:first-child { padding-left: 0; }
+    .comparison td { font-family: var(--mono); }
+    .comparison button { font-family: inherit; white-space: nowrap; }
+    .comparison td:last-child { color: #2a5135; font-weight: 700; }
+
+    .instrument { min-width: 0; padding: 16px; background: var(--forest); color: var(--on-forest); box-shadow: 0 12px 24px #263a2617; }
+    .instrument-header, .figure-caption { display: flex; align-items: baseline; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; }
+    .instrument-header { padding: 0 0 10px; font-size: 13px; }
+    .instrument-header span, .figure-caption span { color: var(--muted-light); font-size: 12px; }
+    .viewer {
+      position: relative;
+      isolation: isolate;
+      overflow: hidden;
+      border: 1px solid #81937e;
+      background: conic-gradient(#314239 25%, #24362e 0 50%, #314239 0 75%, #24362e 0) 0 0 / 20px 20px;
+    }
+    #preview { display: block; width: 100%; height: auto; }
+    .probe {
+      position: absolute;
+      left: var(--probe-x);
+      top: 50%;
+      width: 12px;
+      height: 12px;
+      border: 2px solid #22291f;
+      border-radius: 50%;
+      background: var(--orange);
+      box-shadow: 0 0 0 1px #fff5da;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+    }
+    .probe span {
+      position: absolute;
+      top: -11px;
+      left: 13px;
+      padding: 4px 6px;
+      border-radius: 2px;
+      background: #17281e;
+      color: var(--orange);
+      white-space: nowrap;
+      font: 12px/1.3 var(--mono);
+    }
+    .asset-status { padding: 8px 0; color: var(--muted-light); font-size: 13px; }
+    .transport { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 8px; align-items: center; padding: 12px 0; }
+    .transport button { min-height: 38px; min-width: 58px; padding: 5px 9px; border: 1px solid #708575; border-radius: 3px; background: transparent; color: var(--on-forest); font-size: 13px; }
+    .transport button:hover { background: #2f4a3b; }
+    #play { border-color: var(--mint); background: var(--mint); color: #192c21; font-weight: 700; }
+    #play:hover { background: #d4edc7; }
+    .timeline { min-width: 0; padding-left: 7px; }
+    .timeline label { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 3px 10px; color: var(--on-forest); font-size: 12px; }
+    .timeline input { display: block; width: 100%; margin: 5px 0 0; accent-color: var(--mint); cursor: ew-resize; }
+    .timeline .ticks { display: flex; justify-content: space-between; margin-top: 3px; color: var(--muted-light); font-size: 11px; }
+    .diagram { padding-top: 11px; border-top: 1px solid #536a59; }
+    .figure-caption { margin-bottom: 8px; font-size: 13px; }
+    #offset-chart { display: block; width: 100%; height: auto; background: #1c3227; }
+    .chart-key { display: inline-flex; align-items: center; gap: 7px; }
+    .chart-key i { width: 18px; height: 2px; background: var(--mint); }
+    .chart-key i.wrapped-key { background: var(--orange); }
+    .options { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 18px; padding: 0 0 12px; }
+    .options fieldset { min-width: 0; border: 0; padding: 0; }
+    .options legend { padding: 0; margin: 0 0 4px; font-size: 12px; color: var(--muted-light); }
+    .choice { display: inline-flex; gap: 5px; align-items: center; min-height: 33px; font-size: 13px; cursor: pointer; }
+    .choice + .choice { margin-left: 9px; }
+    .choice input { margin: 0; accent-color: var(--mint); }
+    .sampling-strip { position: relative; height: clamp(74px, 9vw, 114px); display: grid; grid-template-columns: 1fr 1fr; border: 1px solid #81937e; }
+    .tile {
+      position: relative;
+      background: #536650 url("../Assets/Textures/Chapter11/far_background.png") center / cover no-repeat;
+    }
+    .tile + .tile { border-left: 1px dashed #1a2d21; }
+    .tile[data-edge="true"] { background: repeating-linear-gradient(125deg, #61725e 0 6px, #6b7d68 6px 12px); }
+    .tile span { position: absolute; top: 6px; left: 6px; padding: 3px 5px; background: #17281e; font-size: 11px; }
+    #sampling-window { position: absolute; inset: 30% auto 0 var(--window-start); width: 50%; border: 2px solid var(--orange); background: #ffb27820; }
+    #sampling-window .probe { top: 51%; left: 25%; }
+    #local-marker { position: absolute; inset: 36% auto 1px var(--local-u); width: 0; border-left: 2px dashed #225d42; filter: drop-shadow(1px 0 #ddf4cc); }
+    .ruler { display: flex; justify-content: space-between; gap: 8px; margin-top: 6px; color: var(--muted-light); font-size: 12px; }
+    .sample-status { margin-top: 9px; color: var(--on-forest); font-size: 13px; line-height: 1.65; }
+    .sample-status strong { color: var(--orange); }
+    .layer-values { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .layer-values div { padding: 9px 8px; background: #243d30; }
+    .layer-values strong { display: block; margin-bottom: 5px; font-size: 13px; }
+    .layer-values span { color: var(--muted-light); font-size: 12px; line-height: 1.6; }
+
+    .references { display: flex; flex-wrap: wrap; gap: 7px 16px; padding-block: 15px 26px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+    @media (max-width: 950px) {
+      .frame { width: calc(100% - 36px); }
+      .workspace { gap: 13px; grid-template-columns: minmax(0, 1fr) minmax(0, 1.32fr); }
+      .instrument { padding: 12px; }
+    }
+    @media (max-width: 760px) {
+      .workspace { grid-template-columns: minmax(0, 1fr); }
+      .intro { padding: 24px 0 19px; }
+      h1 { font-size: clamp(28px, 8.2vw, 38px); text-wrap: balance; }
+      .step-nav a { justify-content: center; gap: 4px; padding-inline: 3px; font-size: 12px; }
+      .step-nav a span { display: none; }
+    }
+    @media (max-width: 380px) {
+      .frame { width: calc(100% - 24px); }
+      .step-nav a { font-size: 11px; }
+      .transport button { min-width: 48px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="masthead">
+    <div class="frame">
+      <a href="README.md">← Shader 学习笔记</a>
+      <a href="../Assets/Shaders/Chapter11/Chapter11-ScrollingBackground.shader#L47">Scrolling Background 源码 ↗</a>
+    </div>
+  </header>
+
+  <main class="frame">
+    <div class="intro">
+      <p class="chapter">CHAPTER 11 / UNITY URP</p>
+      <h1>背景为什么会循环滚动？</h1>
+      <p>时间推动取色位置横向移动。<code>frac</code> 让偏移每走一张贴图就回零，<code>Repeat</code> 让相差一张图宽的坐标读到同一个地方，所以画面跨过回零点时还能接着走。</p>
+    </div>
+
+    <nav class="step-nav" aria-label="教程步骤">
+      <a href="#time" aria-current="step"><span>01</span>时间 × 速度</a>
+      <a href="#frac"><span>02</span>偏移取小数</a>
+      <a href="#sample"><span>03</span>UV 取色</a>
+      <a href="#repeat"><span>04</span>循环接缝</a>
+      <a href="#layers"><span>05</span>两层叠加</a>
+    </nav>
+
+    <div class="workspace">
+      <section class="lesson" aria-label="逐步讲解">
+        <article id="time" data-lesson>
+          <h2 tabindex="-1">时间怎样变成横向偏移？</h2>
+          <p>每次绘制都用 Unity 给的当前时间 <code>_Time.y</code>（秒）乘横向速度 <code>_ScrollX</code>，得到累计走过多少张图宽。图中的 <code>t</code> 是时间，<code>s</code> 是每秒走的图宽。</p>
+          <p>贴图左边是 <code>U = 0</code>，右边是 <code>U = 1</code>。U 增加 1 就往右走一张图宽。V 从底边向上量，乘法的第二项为 0，纵向偏移一直是 0。</p>
+          <pre><code>float2(_ScrollX, 0.0) * _Time.y
+// (速度 × 时间, 0)</code></pre>
+          <div class="calculation">
+            <small>底图的累计横向偏移</small>
+            <strong id="speed-calculation"></strong>
+          </div>
+          <p class="note">前四步单看底图，教学速度设为每秒 0.50 张图宽。点「播放」或拖动时间轴，观察累计偏移和画面如何一起变化。</p>
+        </article>
+
+        <article id="frac" data-lesson hidden>
+          <h2 tabindex="-1"><code>frac</code> 为什么每圈回零？</h2>
+          <p>它从累计偏移里扣掉已走完的整张图宽，只留下这一圈走了多少。<code>floor</code> 向下取整，因此偏移始终在 <code>[0, 1)</code>。</p>
+          <pre><code>frac(x) = x − floor(x)
+frac(float2(x, 0.0)) = float2(frac(x), 0.0)</code></pre>
+          <div class="calculation">
+            <small>这一帧实际加到 U 的偏移</small>
+            <strong id="frac-calculation"></strong>
+          </div>
+          <div class="time-buttons" aria-label="回零附近的时刻">
+            <button type="button" data-time="1.98">1.98 s · 回零前</button>
+            <button type="button" data-time="2">2.00 s · 回零点</button>
+            <button type="button" data-time="2.02">2.02 s · 回零后</button>
+          </div>
+          <p class="note">按顺序点这三个时刻，橙线上的偏移从 0.99 回到 0.00，再增加到 0.01。下一步把它加到平面上的 UV。</p>
+        </article>
+
+        <article id="sample" data-lesson hidden>
+          <h2 tabindex="-1">UV 往右读，画面为什么往左？</h2>
+          <p>偏移加到整个 Quad 的 UV 上，取色范围就沿贴图往右移。平面的位置仍由 <code>o.pos</code> 决定，所以橙点 <b class="letter">P</b> 留在 Quad 上的同一位置，每帧换一个贴图位置取色。</p>
+          <pre><code>o.uv.xy = TRANSFORM_TEX(v.texcoord, _MainTex)
+        + frac(float2(_ScrollX, 0.0) * _Time.y);</code></pre>
+          <p><code>TRANSFORM_TEX</code> 先算网格 UV × Tiling + Offset。本章材质的 Tiling 为 <code>(1, 1)</code>、Offset 为 <code>(0, 0)</code>，所以 P 的起始 UV 为 <code>(0.25, 0.50)</code>，即从 Quad 左边量四分之一、从底边量一半。</p>
+          <div class="calculation">
+            <small>P 的起始 U + 横向偏移 = 送去取色的 U</small>
+            <strong id="uv-calculation"></strong>
+          </div>
+          <div class="time-buttons" aria-label="取色示例">
+            <button type="button" data-time="0">0.00 s</button>
+            <button type="button" data-time="0.5">0.50 s</button>
+            <button type="button" data-time="1.6">1.60 s</button>
+          </div>
+          <p class="note">原图 <code>U = 0.50</code> 的内容起初出现在 Quad 正中。0.50 秒时每个点都加 0.25，这块内容现在出现在 P，因为 <code>0.25 + 0.25 = 0.50</code>。点 1.60 秒，观察橙点怎样读到下一份贴图。</p>
+        </article>
+
+        <article id="repeat" data-lesson hidden>
+          <h2 tabindex="-1"><code>frac</code> 回零时怎么接得上？</h2>
+          <p><code>Repeat</code> 相当于把同一张贴图一份接一份地铺开。<code>U = 1.24</code> 和 <code>U = 0.24</code> 都是在一份里往右走 0.24 张图宽。<code>frac</code> 回零时扣掉一整张图宽，两处取色结果相同，所以画面仍能接着走。</p>
+          <table class="comparison">
+            <thead><tr><th scope="col">点击时间</th><th scope="col">偏移</th><th scope="col">送入 U</th><th scope="col">原图 U</th></tr></thead>
+            <tbody id="wrap-frames">
+              <tr><td><button type="button" data-time="1.98">1.98 s</button></td><td></td><td></td><td></td></tr>
+              <tr><td><button type="button" data-time="2">2.00 s</button></td><td></td><td></td><td></td></tr>
+              <tr><td><button type="button" data-time="2.02">2.02 s</button></td><td></td><td></td><td></td></tr>
+            </tbody>
+          </table>
+          <p>按默认设置逐帧点过去，橙点换到另一份图，绿线上的原图落点依次是 <code>0.24 → 0.25 → 0.26</code>。其他点也按同一规则推进。</p>
+          <p class="note">切到 <code>Clamp</code>，超界部分会拉展右边缘，偏移回零时画面会跳回。再选 <code>Repeat</code> 并关闭 <code>frac</code>，累计偏移会越过 1，采样器接着读下一份图，画面照样循环。</p>
+        </article>
+
+        <article id="layers" data-lesson hidden>
+          <h2 tabindex="-1">两层为什么会相对移动？</h2>
+          <p>两张图各用自己的速度算一套 UV。底图的 U、V 放在 <code>o.uv.xy</code>，第二层的 U、V 放在 <code>o.uv.zw</code>，经插值交给片元分别取色。</p>
+          <pre><code>o.uv.xy = TRANSFORM_TEX(v.texcoord, _MainTex)
+        + frac(float2(_ScrollX, 0.0) * _Time.y);
+o.uv.zw = TRANSFORM_TEX(v.texcoord, _DetailTex)
+        + frac(float2(_Scroll2X, 0.0) * _Time.y);</code></pre>
+          <p>片元用 <code>lerp(firstLayer, secondLayer, secondLayer.a)</code> 叠两层。第二层的 Alpha 为 0 时露出底图，为 1 时显示第二层。两层速度有差，树影便会彼此错开。</p>
+          <p class="note">选单层观察，再切回合成。项目材质速度为底图 0.07、第二层 0.05 UV/s。每层的循环时间等于一张图宽除以该层速度。</p>
+        </article>
+
+        <div class="paging">
+          <button type="button" id="previous" disabled>← 上一步</button>
+          <button type="button" id="next" class="next">下一步 →</button>
+        </div>
+      </section>
+
+      <section class="instrument" aria-label="滚动和取色演示">
+        <div class="instrument-header"><strong>Quad 上看到的画面</strong><span id="preview-label">底图 · 0.50 UV/s</span></div>
+        <div class="viewer">
+          <canvas id="preview" width="1440" height="560" aria-label="用项目原始森林贴图绘制的滚动预览"></canvas>
+          <div class="probe" id="screen-probe" style="--probe-x:25%" aria-hidden="true" hidden><span>P (0.25, 0.50)</span></div>
+        </div>
+        <p class="asset-status" id="asset-status" role="status" hidden></p>
+
+        <div class="transport">
+          <button type="button" id="play">▶ 播放</button>
+          <button type="button" id="reset">归零</button>
+          <div class="timeline">
+            <label for="time-slider"><span><code>_Time.y</code> 时间</span><span class="numeric" id="time-readout">0.50 s</span></label>
+            <input type="range" id="time-slider" min="0" max="4" step="0.01" value="0.5">
+            <div class="ticks numeric" aria-hidden="true"><span>0 s</span><span id="end-time">4 s</span></div>
+          </div>
+        </div>
+
+        <figure class="diagram" id="graph-panel">
+          <figcaption class="figure-caption">
+            <strong>偏移量 · 以一张图宽为 1</strong>
+            <span class="chart-key"><i></i><code>s × t</code><i id="frac-key" class="wrapped-key" hidden></i><code id="frac-caption" hidden>frac(s × t)</code></span>
+          </figcaption>
+          <canvas id="offset-chart" width="720" height="154" aria-label="横轴为时间，纵轴为 U 的偏移量"></canvas>
+        </figure>
+
+        <div class="options" id="wrap-options" hidden>
+          <fieldset>
+            <legend>U 超出原图时</legend>
+            <label class="choice"><input type="radio" name="wrap" value="repeat" checked> Repeat</label>
+            <label class="choice"><input type="radio" name="wrap" value="clamp"> Clamp</label>
+          </fieldset>
+          <label class="choice"><input type="checkbox" id="use-frac" checked> 保留 <code>frac</code></label>
+        </div>
+
+        <figure class="diagram" id="sample-panel" hidden>
+          <figcaption class="figure-caption"><strong>纹理 U 标尺</strong><span>橙框 = Quad 的取色范围 · 橙点 = P<span id="local-marker-key" hidden> · 绿线 = 单份图内的 U</span></span></figcaption>
+          <div class="sampling-strip" aria-hidden="true">
+            <div class="tile" id="first-tile"><span></span></div>
+            <div class="tile" id="second-tile"><span></span></div>
+            <div id="local-marker" hidden></div>
+            <div id="sampling-window" style="--window-start:0%"><div class="probe"></div></div>
+          </div>
+          <div class="ruler numeric" aria-hidden="true"><span id="ruler-start"></span><span id="ruler-middle"></span><span id="ruler-end"></span></div>
+          <p class="sample-status">取色范围 <code id="window-values"></code>。P 送入 <code id="submitted-u"></code>，经 <span id="wrap-label"></span> 读到原图 <strong class="numeric" id="landed-u"></strong>。</p>
+        </figure>
+
+        <div class="options" id="layer-options" hidden>
+          <fieldset>
+            <legend>显示图层</legend>
+            <label class="choice"><input type="radio" name="layers" value="both" checked> 合成</label>
+            <label class="choice"><input type="radio" name="layers" value="main"> 底图</label>
+            <label class="choice"><input type="radio" name="layers" value="detail"> 第二层</label>
+          </fieldset>
+          <label class="choice"><input type="checkbox" id="material-speeds"> 使用材质速度</label>
+        </div>
+
+        <div class="diagram layer-values" id="layer-values" hidden>
+          <div><strong>底图 <code>o.uv.xy</code></strong><span id="base-values"></span></div>
+          <div><strong>第二层 <code>o.uv.zw</code></strong><span id="detail-values"></span></div>
+        </div>
+        <noscript><p class="asset-status">启用 JavaScript 后可播放画面和拖动时间轴。</p></noscript>
+      </section>
+    </div>
+
+    <footer class="references" aria-label="本课资料">
+      <a href="Chapter11-ScrollingBackground.md">配套笔记</a>
+      <a href="../Assets/Materials/Chapter11/ScrollingBackgroundMat.mat#L74">本章材质参数</a>
+      <a href="https://docs.unity3d.com/2022.3/Documentation/Manual/SL-UnityShaderVariables.html">Unity 的时间变量</a>
+      <a href="https://docs.unity3d.com/2022.3/Documentation/ScriptReference/TextureWrapMode.Repeat.html">Unity 的 Repeat 规则</a>
+      <a href="https://learn.microsoft.com/en-us/windows/win32/direct3dhlsl/dx-graphics-hlsl-frac">HLSL 的 frac</a>
+    </footer>
+  </main>
+
+  <script>
+    const byId = (id) => document.getElementById(id);
+    const lessons = [...document.querySelectorAll("[data-lesson]")];
+    const stepLinks = [...document.querySelectorAll(".step-nav a")];
+    const presetButtons = [...document.querySelectorAll("[data-time]")];
+    const wrapRows = [...byId("wrap-frames").rows];
+    const lessonTimes = [0.50, 1.98, 0.50, 1.98, 1.00];
+    const probeU = 0.25;
+    const teachingSpeeds = { main: 0.50, detail: 0.25 };
+    const materialSpeeds = { main: 0.07, detail: 0.05 };
+    const state = { step: -1, time: 0, duration: 4, wrap: "repeat", useFrac: true, layers: "both", speeds: teachingSpeeds };
+    const slider = byId("time-slider");
+    const playButton = byId("play");
+    const previousButton = byId("previous");
+    const nextButton = byId("next");
+    const fracToggle = byId("use-frac");
+    const speedToggle = byId("material-speeds");
+    const preview = byId("preview");
+    const screen = preview.getContext("2d");
+    const chart = byId("offset-chart").getContext("2d");
+    const sourceTiles = [byId("first-tile"), byId("second-tile")];
+    const uvFormat = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 4, useGrouping: false });
+    let textures;
+    let request = null;
+
+    const fmt = (value) => uvFormat.format(value);
+    const seconds = (value) => `${value.toFixed(2)} s`;
+    const frac = (value) => value - Math.floor(value);
+
+    function sampleLayer(speed, time) {
+      const raw = speed * time;
+      const offset = state.useFrac ? frac(raw) : raw;
+      const u = probeU + offset;
+      const sampledU = state.wrap === "repeat" ? frac(u) : Math.min(u, 1);
+      return { raw, offset, u, sampledU };
+    }
+
+    async function prepareTexture(name) {
+      const source = new Image();
+      await new Promise((resolve, reject) => {
+        source.onload = resolve;
+        source.onerror = reject;
+        source.src = `../Assets/Textures/Chapter11/${name}_background.png`;
+      });
+      const tile = document.createElement("canvas");
+      tile.width = preview.width;
+      tile.height = Math.round(tile.width * source.height / source.width);
+      const graphics = tile.getContext("2d");
+      graphics.imageSmoothingQuality = "high";
+      graphics.drawImage(source, 0, 0, tile.width, tile.height);
+      return { tile, pattern: screen.createPattern(tile, "repeat-x") };
+    }
+
+    function paintLayer({ tile, pattern }, offset) {
+      const { width, height } = preview;
+      if (state.wrap === "repeat") {
+        pattern.setTransform(new DOMMatrix([width / tile.width, 0, 0, height / tile.height, -frac(offset) * width, 0]));
+        screen.fillStyle = pattern;
+        screen.fillRect(0, 0, width, height);
+        return;
+      }
+
+      // Offsets here are nonnegative. Each pixel past U = 1 reads the last column.
+      const edge = Math.max(0, Math.round((1 - offset) * width));
+      if (edge > 0) {
+        const sourceX = offset * tile.width;
+        screen.drawImage(tile, sourceX, 0, tile.width - sourceX, tile.height, 0, 0, edge, height);
+      }
+      if (edge < width) {
+        screen.drawImage(tile, tile.width - 1, 0, 1, tile.height, edge, 0, width - edge, height);
+      }
+    }
+
+    function paintPreview(main, detail) {
+      if (!textures) return;
+      screen.clearRect(0, 0, preview.width, preview.height);
+      if (state.step !== 4 || state.layers !== "detail") paintLayer(textures.main, main.offset);
+      if (state.step === 4 && state.layers !== "main") paintLayer(textures.detail, detail.offset);
+    }
+
+    function paintChart(main) {
+      const { width, height } = chart.canvas;
+      const showFrac = state.step === 1;
+      const bottom = height - 26;
+      const left = 37;
+      const right = width - 24;
+      const marginTop = 13;
+      const x = (time) => left + (right - left) * time / state.duration;
+      const y = (offset) => bottom - (bottom - marginTop) * offset / 2;
+      const line = (x1, y1, x2, y2) => {
+        chart.beginPath();
+        chart.moveTo(x1, y1);
+        chart.lineTo(x2, y2);
+        chart.stroke();
+      };
+      const dot = (offset, color) => {
+        chart.beginPath();
+        chart.arc(x(state.time), y(offset), 5, 0, 2 * Math.PI);
+        chart.fillStyle = color;
+        chart.fill();
+      };
+
+      chart.clearRect(0, 0, width, height);
+      chart.font = "16px Consolas, monospace";
+      chart.fillStyle = "#c0d0bf";
+      chart.strokeStyle = "#4a6451";
+      chart.lineWidth = 1;
+      for (const offset of [0, 1, 2]) {
+        line(left, y(offset), right, y(offset));
+        chart.fillText(offset, 14, y(offset) + 5);
+      }
+      for (const time of [0, 1, 2, 3, 4]) {
+        line(x(time), marginTop, x(time), bottom);
+        chart.fillText(time === 4 ? "4 s" : time, x(time) - (time === 4 ? 18 : 4), height - 7);
+      }
+      chart.strokeStyle = "#e3ebd997";
+      chart.setLineDash([4, 4]);
+      line(x(state.time), marginTop, x(state.time), bottom);
+      chart.setLineDash([]);
+
+      chart.lineWidth = 2;
+      chart.strokeStyle = "#b9dfa7";
+      line(x(0), y(0), x(4), y(2));
+      dot(main.raw, "#b9dfa7");
+      if (showFrac) {
+        chart.strokeStyle = "#ffb278";
+        line(x(0), y(0), x(2), y(1));
+        line(x(2), y(0), x(4), y(1));
+        dot(main.offset, "#ffb278");
+      }
+    }
+
+    function updateRuler(main) {
+      const start = Math.floor(main.offset);
+      for (const [index, tile] of sourceTiles.entries()) {
+        const copy = start + index;
+        const atEdge = state.wrap === "clamp" && copy > 0;
+        tile.dataset.edge = String(atEdge);
+        tile.firstElementChild.textContent = atEdge ? "右边缘延展" : copy === 0 ? "原图" : "Repeat 的一份";
+      }
+      byId("sampling-window").style.setProperty("--window-start", `${frac(main.offset) * 50}%`);
+      const showLocalMarker = state.step === 3 && state.wrap === "repeat";
+      byId("local-marker").hidden = byId("local-marker-key").hidden = !showLocalMarker;
+      byId("local-marker").style.setProperty("--local-u", `${main.sampledU * 50}%`);
+      byId("ruler-start").textContent = `U = ${start}`;
+      byId("ruler-middle").textContent = start + 1;
+      byId("ruler-end").textContent = start + 2;
+      byId("window-values").textContent = `[${fmt(main.offset)}, ${fmt(main.offset + 1)}]`;
+      byId("submitted-u").textContent = `U = ${fmt(main.u)}`;
+      byId("wrap-label").textContent = state.wrap === "repeat" ? "Repeat" : "Clamp";
+      byId("landed-u").textContent = `U = ${fmt(main.sampledU)}`;
+    }
+
+    function updateComparison() {
+      for (const row of wrapRows) {
+        const time = Number(row.querySelector("button").dataset.time);
+        const point = sampleLayer(state.speeds.main, time);
+        row.cells[1].textContent = fmt(point.offset);
+        row.cells[2].textContent = fmt(point.u);
+        row.cells[3].textContent = fmt(point.sampledU);
+      }
+    }
+
+    function render() {
+      const { step, time, speeds } = state;
+      const main = sampleLayer(speeds.main, time);
+      const detail = sampleLayer(speeds.detail, time);
+      slider.value = time;
+      slider.setAttribute("aria-valuetext", `${time.toFixed(2)} 秒`);
+      byId("time-readout").textContent = seconds(time);
+      paintPreview(main, detail);
+      for (const button of presetButtons) {
+        button.dataset.current = String(Number(button.dataset.time) === time);
+      }
+
+      if (step === 0) {
+        byId("speed-calculation").textContent = `${fmt(speeds.main)} UV/s × ${seconds(time)} = ${fmt(main.raw)} UV`;
+      } else if (step === 1) {
+        byId("frac-calculation").textContent = `frac(${fmt(main.raw)}) = ${fmt(main.raw)} − ${Math.floor(main.raw)} = ${fmt(main.offset)}`;
+      } else if (step === 2) {
+        byId("uv-calculation").textContent = `${fmt(probeU)} + ${fmt(main.offset)} = ${fmt(main.u)}`;
+      } else if (step === 4) {
+        byId("base-values").textContent = `${fmt(speeds.main)} UV/s · ${seconds(1 / speeds.main)} 一轮 · 偏移 ${fmt(main.offset)}`;
+        byId("detail-values").textContent = `${fmt(speeds.detail)} UV/s · ${seconds(1 / speeds.detail)} 一轮 · 偏移 ${fmt(detail.offset)}`;
+      }
+
+      if (step < 2) paintChart(main);
+      if (step === 2 || step === 3) updateRuler(main);
+    }
+
+    function updateControls() {
+      slider.max = state.duration;
+      byId("end-time").textContent = `${state.duration} s`;
+      const layer = state.step !== 4 ? "main" : state.layers;
+      byId("preview-label").textContent = {
+        main: `底图 · ${fmt(state.speeds.main)} UV/s`,
+        detail: `第二层 · ${fmt(state.speeds.detail)} UV/s`,
+        both: `合成 · ${state.speeds === materialSpeeds ? "材质速度" : "教学速度"}`
+      }[layer];
+      if (state.step === 3) updateComparison();
+    }
+
+    function stopPlayback() {
+      if (request !== null) cancelAnimationFrame(request);
+      request = null;
+      playButton.textContent = "▶ 播放";
+    }
+
+    function seek(time) {
+      stopPlayback();
+      state.time = time;
+      render();
+    }
+
+    function activateStep(index, navigate = false) {
+      if (index === state.step) return;
+      state.step = index;
+      const showSampling = index === 2 || index === 3;
+      const showLayers = index === 4;
+
+      state.wrap = "repeat";
+      state.useFrac = true;
+      state.layers = "both";
+      state.speeds = teachingSpeeds;
+      state.duration = 4;
+      document.querySelector('input[name="wrap"][value="repeat"]').checked = true;
+      document.querySelector('input[name="layers"][value="both"]').checked = true;
+      fracToggle.checked = true;
+      speedToggle.checked = false;
+      for (const [i, lesson] of lessons.entries()) {
+        lesson.hidden = i !== index;
+        if (i === index) stepLinks[i].setAttribute("aria-current", "step");
+        else stepLinks[i].removeAttribute("aria-current");
+      }
+      previousButton.disabled = index === 0;
+      nextButton.textContent = showLayers ? "回到第一步 ↺" : "下一步 →";
+      byId("screen-probe").hidden = !showSampling;
+      byId("graph-panel").hidden = index >= 2;
+      byId("frac-key").hidden = byId("frac-caption").hidden = index !== 1;
+      byId("sample-panel").hidden = !showSampling;
+      byId("wrap-options").hidden = index !== 3;
+      byId("layer-options").hidden = byId("layer-values").hidden = !showLayers;
+      updateControls();
+      seek(lessonTimes[index]);
+
+      if (navigate) {
+        history.pushState(null, "", `#${lessons[index].id}`);
+        lessons[index].querySelector("h2").focus();
+      }
+    }
+
+    function syncHash() {
+      const index = lessons.findIndex((lesson) => `#${lesson.id}` === location.hash);
+      activateStep(Math.max(0, index));
+    }
+
+    for (const [index, link] of stepLinks.entries()) {
+      link.addEventListener("click", (event) => {
+        if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        activateStep(index, true);
+      });
+    }
+    window.addEventListener("hashchange", syncHash);
+    previousButton.addEventListener("click", () => activateStep(state.step - 1, true));
+    nextButton.addEventListener("click", () => activateStep((state.step + 1) % lessons.length, true));
+    slider.addEventListener("input", () => seek(slider.valueAsNumber));
+    byId("reset").addEventListener("click", () => seek(0));
+    for (const button of presetButtons) {
+      button.addEventListener("click", () => seek(Number(button.dataset.time)));
+    }
+
+    playButton.addEventListener("click", () => {
+      if (request !== null) {
+        stopPlayback();
+        return;
+      }
+      const start = state.time >= state.duration ? 0 : Math.round(state.time * 100);
+      const firstFrame = performance.now();
+      playButton.textContent = "Ⅱ 暂停";
+      const tick = (now) => {
+        const elapsed = Math.floor(Math.max(0, now - firstFrame) / 10);
+        const nextTime = Math.min(state.duration, (start + elapsed) / 100);
+        if (nextTime !== state.time) {
+          state.time = nextTime;
+          render();
+        }
+        if (nextTime === state.duration) stopPlayback();
+        else request = requestAnimationFrame(tick);
+      };
+      request = requestAnimationFrame(tick);
+    });
+
+    byId("wrap-options").addEventListener("change", (event) => {
+      if (event.target === fracToggle) state.useFrac = fracToggle.checked;
+      else state.wrap = event.target.value;
+      updateComparison();
+      render();
+    });
+
+    byId("layer-options").addEventListener("change", (event) => {
+      if (event.target === speedToggle) {
+        state.speeds = speedToggle.checked ? materialSpeeds : teachingSpeeds;
+        state.duration = speedToggle.checked ? 22 : 4;
+        state.time = Math.min(state.time, state.duration);
+        stopPlayback();
+      } else {
+        state.layers = event.target.value;
+      }
+      updateControls();
+      render();
+    });
+
+    syncHash();
+    const assetStatus = byId("asset-status");
+    assetStatus.textContent = "正在读取本章贴图…";
+    assetStatus.hidden = false;
+    Promise.all([prepareTexture("far"), prepareTexture("near")]).then(([main, detail]) => {
+      textures = { main, detail };
+      render();
+      assetStatus.hidden = true;
+    }).catch(() => {
+      assetStatus.textContent = "贴图未加载。请在仓库的 Docs 目录中打开本页，以读取 Assets 下的两张原图。";
+    });
+  </script>
+</body>
+</html>
