@@ -811,10 +811,12 @@ uv.y /= _VerticalAmount;</code></pre>
           </article>
 
           <article id="change-uv" data-visual="lab" data-caption="Quad 上的圆圈标出正在观察的片元。目标格里的虚线从该格左下角出发，先走 i.uv.x，再走 i.uv.y。整张 boom.png 上的点给出最终取色位置。">
-            <h2 tabindex="-1">同一帧里，为什么每个点的 i.uv 都可以不同？</h2>
-            <p><strong>滑块让你在 Quad 上挑一个点观察。</strong>Unity 绘制平面时，每个片元都运行 <code>frag</code> 取自己的颜色，拼起来就是一整帧爆炸。四角带着网格 UV，GPU 在三角形内插值得到每个片元自己的值。本章材质平铺为 1、偏移为 0，因此滑块选的位置就等于这个片元的 <code>i.uv</code>。</p>
-            <p>把时间停在 0.26 秒，所有片元共用 <code>half2(column, -row) = (2, −1)</code>。从图集左下角往右 2 格、往下 1 格，就到目标格的左下角。Repeat 让底边下的这一格对应原图顶排第 3 格。从这个格角再走 <code>i.uv</code>，就到当前片元的取色点。依次点 P、只改 U、再改 V 到 Q，观察哪一项在变。</p>
+            <h2 tabindex="-1">加上行列偏移，整个 UV 方格去了哪里？</h2>
+            <p><strong>整个方格平移到目标格。原来的中心仍在新格的中心，原来的四个角仍在新格的四个角。</strong>因为每个点都加同一个偏移，输入 UV 在 0～1 时，整块方格恰好填满目标格。</p>
+            <p>第 10 帧加的是 <code>(2, −1)</code>。左下角从 <code>(0, 0)</code> 到 <code>(2, −1)</code>，右上角从 <code>(1, 1)</code> 到 <code>(3, 0)</code>。从原点量，坐标已经变了；从新格左下角量，横纵仍各是 0～1。</p>
+            <p>下面的滑块让你在整块 Quad 上挑一个点。依次点 P、只改 U、再改 V 到 Q，看圆圈怎样在目标格里找到相同的相对位置。</p>
             <details><summary>滑块对应 Shader 的哪几行？</summary>
+              <p>四角带着网格 UV，GPU 在三角形内插值得到每个片元自己的值。本章材质平铺为 1、偏移为 0，因此滑块选的位置就等于这个片元的 <code>i.uv</code>。</p>
               <pre><code>// 第 42 行，网格顶点带来的 UV
 float2 texcoord:TEXCOORD0;
 // 第 53 行，vert 对每个顶点应用材质 Tiling 和 Offset
