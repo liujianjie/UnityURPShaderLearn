@@ -763,11 +763,11 @@ float column = time - row * _HorizontalAmount;</code></pre>
             <p>一整块平面要显示一小格。我们就在那格里找<strong>同样离左边四分之一、离底边一半</strong>的位置。</p>
           </article>
 
-          <article id="offset" data-visual="coordinates" data-caption="图中放大了图集的左下角。空心点从左下第一格出发，右移两格、下移一格，到了实心点。">
-            <h2 tabindex="-1">按行列把 P 移到目标格</h2>
-            <p>前面算出 <code>column = 2</code>、<code>row = 1</code>。源码在横向加列号、纵向减行号，因此这次<strong>右移 2 格、下移 1 格</strong>。先拿一小格的宽和高当作单位 1，坐标从<strong>整张图集的左下角</strong>起量。左下第一格里的 P 此时是 <code>(0.25, 0.5)</code> 格。</p>
+          <article id="offset" data-visual="coordinates" data-caption="两块底色分别标出平移前后的整个方格。空心点与实心点是同一个 P，都在各自格子里四分之一宽、半高的位置。">
+            <h2 tabindex="-1">加上行列偏移，整个 UV 方格怎么移动？</h2>
+            <p><strong>整个方格向右移 2 格、向下移 1 格。每个点相对新格左下角的位置仍在 0～1，所以都落在新格内或边上。</strong>图中两块底色一样大，因为所有点都加上了同一个偏移 <code>(2, −1)</code>。</p>
             <pre><code>half2 uv = i.uv + half2(column, -row);</code></pre>
-            <p><code>half2(column, -row)</code> 把两个偏移写成一对，前一个加在横向 U，后一个加在纵向 V。</p>
+            <p>从整张图集的左下角量，以一格的宽、高为单位，新格的横坐标是 2～3，纵坐标是 −1～0。现在只挑原格里的 P <code>(0.25, 0.5)</code> 验算。</p>
             <div class="calculation">
               <div>横向 0.25 + 2 = 2.25 格</div>
               <div>纵向 0.5 − 1 = −0.5 格</div>
@@ -822,7 +822,7 @@ float2 texcoord:TEXCOORD0;
 // 第 53 行，vert 对每个顶点应用材质 Tiling 和 Offset
 o.uv = TRANSFORM_TEX(v.texcoord, _MainTex);
 // GPU 在三角形内插值，第 56 行 frag(v2f i) 接收结果
-// 第 61～63 行，当前片元的 i.uv 与本帧的格偏移逐分量相加，再换成整图 UV
+// frag 内：先加上本帧的格偏移，再分别除以列数和行数
 half2 uv = i.uv + half2(column, -row);
 uv.x /= _HorizontalAmount;
 uv.y /= _VerticalAmount;</code></pre>
@@ -956,7 +956,7 @@ uv.y /= _VerticalAmount;</code></pre>
                   <p id="uv-origin"></p>
                   <div class="uv-add">
                     <code>half2 uv = i.uv + half2(column, -row);</code>
-                    <small>第 61 行 · 当前片元从格角走的距离 + 本帧共用的格角坐标 = 取色点的坐标（以格为单位）</small>
+                    <small>当前片元从格角走的距离 + 本帧共用的格角坐标 = 取色点的坐标（以格为单位）</small>
                     <output id="uv-sum"></output>
                     <div class="uv-components"><span id="uv-sum-x"></span><span id="uv-sum-y"></span></div>
                   </div>

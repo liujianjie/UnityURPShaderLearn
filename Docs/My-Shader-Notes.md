@@ -14,3 +14,7 @@
 矩阵做好以后，我再引入待转换的 A。`R · A − R · O` 是先在同一刻度上读 A 和 O，再用差值读出 A 的灯光横坐标。[只用 O 推出第四列的算式](Chapter09-Shadow-QA.md#view-first-row)
 
 回看：[第 9 章的矩阵推导](Chapter09-Shadow-QA.md#light-matrix-walkthrough) · [同一刻度上相减](Chapter09-Shadow-QA.md#same-right-axis-scale) · [题外 · 灯光到世界](Chapter09-Shadow-QA.md#light-to-world-use) · [Three.js 交互演示](Chapter09-Shadow-Mapping-3D.html)
+
+## Chapter 11 · 整个 UV 方格只是换了格子
+
+当 `i.uv` 在 0～1 时，`i.uv + half2(column, -row)` 就是把整个方格搬到目标格。我说的“没有超出 0～1”，是相对新格的左下角量：原来在中心的点，搬过去仍在中心。从整张图的原点量，坐标已经加上了行列偏移。[第 5 步看整格平移](Chapter11-ImageSequenceAnimation.html#offset) · [第 9 步换点验证](Chapter11-ImageSequenceAnimation.html#change-uv)

@@ -40,7 +40,7 @@ uv.y /= _VerticalAmount;
 
 ### 本章应该用 `row` 还是 `-row`？
 
-按这张 `boom.png` 的美术顺序，换排要减 `row`。左上角是刚亮起的小火点，每一排从左往右播放，下一排在它下面。V 从图集底边向上量，向下一格就要减去一格高。起点要单独定。源码里的 `-row` 和 `+row` 在帧 0 都等于 0，因此两种写法都从底排起播。本项目已导入的 `boom` 纹理，U、V 的 Wrap Mode 均为 Repeat。 [原图](../Assets/Textures/Chapter11/boom.png) · [Shader 的纵向偏移](../Assets/Shaders/Chapter11/Chapter11-ImageSequenceAnimation.shader#L61)
+按这张 `boom.png` 的美术顺序，换排要减 `row`。左上角是刚亮起的小火点，每一排从左往右播放，下一排在它下面。V 从图集底边向上量，向下一格就要减去一格高。起点要单独定。源码里的 `-row` 和 `+row` 在帧 0 都等于 0，因此两种写法都从底排起播。本项目已导入的 `boom` 纹理，U、V 的 Wrap Mode 均为 Repeat。 [原图](../Assets/Textures/Chapter11/boom.png) · [frag 中的纵向偏移](../Assets/Shaders/Chapter11/Chapter11-ImageSequenceAnimation.shader#L56)
 
 为了分清「时间播到第几帧」和「实际取到哪张小图」，给原图从左上往右、逐排向下编号 0～63。固定同一个片元 `i.uv = (0.25, 0.5)`，每过 0.025 秒，时间帧号加 1。
 
@@ -65,6 +65,6 @@ uv.y /= _VerticalAmount;
 
 固定在 0.26 秒，`row = 1`、`column = 2`。源码选中顶排第 3 格，即图 2。片元 P 的格内 UV 为 `(0.25, 0.5)`，整图取色点 `(0.28125, 0.9375)` 落在透明处。换到片元 Q 的格内 UV `(0.5, 0.25)`，整图取色点变为 `((2 + 0.5)/8, 1 + (0.25 − 1)/8) = (0.3125, 0.90625)`，落在火点的亮部。它们显示的都是图 2，各自从这张小图的不同位置取色。 [固定时间，更换 UV](Chapter11-ImageSequenceAnimation.html#change-uv)
 
-固定输入 V 为 0.5，只沿水平方向看。第 3 格占据整图的 `2/8` 到 `3/8`，而采样 U 等于 `(2 + i.uv.x) / 8`。从左边线出发，输入 U 是 0.25 就走四分之一格，是 1 就到右边线，是 1.25 就穿过右边线、进入第 4 格四分之一格。列号一直是 2。纵向同理，从目标格的底边起算。 [Shader 的 UV 计算](../Assets/Shaders/Chapter11/Chapter11-ImageSequenceAnimation.shader#L61)
+固定输入 V 为 0.5，只沿水平方向看。第 3 格占据整图的 `2/8` 到 `3/8`，而采样 U 等于 `(2 + i.uv.x) / 8`。从左边线出发，输入 U 是 0.25 就走四分之一格，是 1 就到右边线，是 1.25 就穿过右边线、进入第 4 格四分之一格。列号一直是 2。纵向同理，从目标格的底边起算。 [frag 中的 UV 计算](../Assets/Shaders/Chapter11/Chapter11-ImageSequenceAnimation.shader#L56)
 
 本例 Quad 的两个输入分量都在 0～1，所以采样中心落在目标格内部或边上。换用超出这个范围的网格 UV，或通过材质 Tiling、Offset 把 UV 移出范围，就可能取到邻格。即使中心仍在格内，靠近格边时双线性过滤也可能混入邻格纹素的颜色。 [材质的 Tiling 与 Offset](../Assets/Materials/Chapter11/ImageSequenceAnimationMat.mat#L43) · [Unity 的纹理过滤](https://docs.unity3d.com/2022.3/Documentation/Manual/texture-type-default.html)
