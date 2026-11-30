@@ -25,3 +25,18 @@ float dx = sin(phase) * _Magnitude;
 投影由灯光单独绘制。`ShadowCaster` 对原始顶点重算同样的 `offset`，把变形后的位置转到世界空间，施加阴影偏移，再从灯光视角写深度。参考源码的阴影片元未采样贴图或执行 `clip`，因此阴影跟着三角形轮廓变化。实验用竖直平行光，方便对照水面与地面的同一个 X 坐标。[同一帧切换投影用的顶点](Chapter11-VertexAnimationWithShadow.html#shadow) · [参考工程的 ShadowCaster](https://github.com/ding-yan-qing/UnityURPShader/blob/1742a1868a1ae68ec8fcb9b5db553088a3e82ec6/Assets/Shaders/Chapter11/Chapter11-VertexAnimationWIthShadow.shader#L83-L126)
 
 教程右上角可切换参考工程的材质 `WaterMat 2`。它的振幅为 1.24、时间系数为 5.94、空间系数为 5.63、UV 速度为 0.80。图中仍使用同一张教学网格，便于只观察换参数带来的变化。[材质实值](https://github.com/ding-yan-qing/UnityURPShader/blob/1742a1868a1ae68ec8fcb9b5db553088a3e82ec6/Assets/Materials/Chapter11/WaterMat%202.mat#L92-L106)
+
+## 阴影 Pass 写了 `#pragma vertex` 和 `#pragma fragment`，为什么还提示缺少入口？
+
+这次 Unity 首先报 `Unterminated conditional expression`。`ShadowCaster` 根据深度方向选择 `min` 或 `max`，但 `#else` 后漏了 `#endif`。预处理器读到程序末尾时，条件块仍然开着，Unity 随后又报告缺少顶点和片元入口。把 `#endif` 放在 `max(...)` 后面，两条分支就都能走到同一个 `return o;`。
+
+```hlsl
+#if UNITY_REVERSED_Z
+    o.pos.z = min(o.pos.z, o.pos.w * UNITY_NEAR_CLIP_VALUE);
+#else
+    o.pos.z = max(o.pos.z, o.pos.w * UNITY_NEAR_CLIP_VALUE);
+#endif
+return o;
+```
+
+单独补上 `#endif` 后，D3D11 编译器接着报 `unrecognized identifier 'appdata_base'`。旧管线在 `UnityCG.cginc` 里定义了这个顶点输入类型。改用本章的 URP 14.0.12 头文件后，两个 Pass 可以共用 `HLSLINCLUDE` 中的 `a2v`。给 `a2v` 增加 `float3 normal : NORMAL;`，再把阴影入口改成 `v2f vert(a2v v)`。这样网格的模型空间法线就会传给 `v.normal`，后面的 `TransformObjectToWorldNormal(v.normal)` 才有数据可读。[Unity 的 URP 顶点输入示例](https://docs.unity3d.com/Packages/com.unity.render-pipelines.universal@14.0/manual/writing-shaders-urp-basic-unlit-structure.html)
