@@ -48,7 +48,18 @@ P 向右 0.5，Q 留在原位，连着这两个位置的一列网格就弯了。
 
 ## 水纹和阴影各跟着什么动？
 
-水纹还会随取色坐标变化。P 的基础 UV 为 (0.5, 0.5) 时，传入采样器的 V 为 `0.5 + _Time.y × _Speed`。手算取 `_Speed = 0.25`，从 1 秒到 2 秒，V 从 0.75 走到 1.00，Repeat 让 1.00 读回原图底边的 0。关掉顶点位移，仍能看到水纹流动。将速度设为 0，P 始终读同一处水纹，网格仍可摆动。[用章节水纹做取样实验](Chapter11-VertexAnimationWithShadow.html#uv)
+顶点位移改变水面网格的位置和形状。UV 滚动改变网格上同一点读取纹理的位置，使水纹相对网格流动。这两处计算分别在顶点函数里完成，最后同一片水面会同时呈现两种变化。[参考 Shader](https://github.com/ding-yan-qing/UnityURPShader/blob/1742a1868a1ae68ec8fcb9b5db553088a3e82ec6/Assets/Shaders/Chapter11/Chapter11-VertexAnimationWIthShadow.shader#L62-L68)
+
+| 顶点位移 | UV 滚动 | 随时间观察到的效果 |
+| --- | --- | --- |
+| 关 | 关 | 网格固定，水纹也固定。 |
+| 开 | 关 | 网格摆动，水纹贴在网格上跟着变形。 |
+| 关 | 开 | 网格固定，水纹沿网格流动。 |
+| 开 | 开 | 网格摆动，同时水纹在其表面流动。 |
+
+交互页用黄点 P 表示跟着网格的点，粉色 R 表示原图上 V = 0.75 的固定参考点。设 P 的基础 UV 为 (0.5, 0.5)，手算速度 `_Speed = 0.25` 时，0 秒 P 读 V = 0.50，1 秒 P 读 V = 0.75。此时 P 读到 R，两者在网格上重合。2 秒 P 读 V = 1.00，Repeat 让它回到原图 V = 0，R 仍在原图 V = 0.75，因而 P 和 R 又分开。关掉 UV 滚动后，R 固定在网格上的相同位置，随网格一起摆动。[对照四种组合](Chapter11-VertexAnimationWithShadow.html#uv)
+
+「顶点位移」和「各处按坐标错开」控制不同部分。关闭前者相当于振幅为 0，网格不动。只关闭后者相当于空间系数为 0，各顶点依然移动，但位移相同，整张网格一起往返平移。
 
 投影由灯光单独绘制。`ShadowCaster` 对原始顶点重算同样的 `offset`，把变形后的位置转到世界空间，施加阴影偏移，再从灯光视角写深度。参考源码的阴影片元未采样贴图或执行 `clip`，因此阴影跟着三角形轮廓变化。实验用竖直平行光，方便对照水面与地面的同一个 X 坐标。[同一帧切换投影用的顶点](Chapter11-VertexAnimationWithShadow.html#shadow) · [参考工程的 ShadowCaster](https://github.com/ding-yan-qing/UnityURPShader/blob/1742a1868a1ae68ec8fcb9b5db553088a3e82ec6/Assets/Shaders/Chapter11/Chapter11-VertexAnimationWIthShadow.shader#L83-L126)
 

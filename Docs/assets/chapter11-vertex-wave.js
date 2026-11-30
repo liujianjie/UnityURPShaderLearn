@@ -30,6 +30,8 @@
     }))
   );
   const p = grid[middle][middle];
+  const qRow = middle + divisions / 4;
+  const q = grid[qRow][middle];
   let waterPattern;
   let animation = null;
 
@@ -37,6 +39,7 @@
     const params = { ...presets[byId("preset").value] };
     if (state.step === "uv") {
       if (!byId("geometry").checked) params.magnitude = 0;
+      if (!byId("uv-spatial").checked) params.spatial = 0;
       if (!byId("scroll").checked) params.speed = 0;
     }
     return params;
@@ -285,6 +288,39 @@
     wireframe(ctx, current, textured);
     outline(ctx, rest, "#cfdecbbe", true);
     probe(ctx, rest[middle][middle], actualP, amber, "P");
+    if (state.step === "uv") {
+      const actualQ = current[qRow][middle];
+      probe(ctx, rest[qRow][middle], actualQ, "#bad5ff", "Q");
+      // R is a fixed point on the repeating source image. Its mesh V changes
+      // in the opposite direction to the UV sampling offset.
+      const meshV = repeat(0.75 - state.time * params.speed);
+      const row = Math.floor(meshV * divisions);
+      const weight = meshV * divisions - row;
+      const lower = current[row][middle];
+      const upper = current[row + 1][middle];
+      const ref = {
+        x: lower.x + (upper.x - lower.x) * weight,
+        y: lower.y + (upper.y - lower.y) * weight
+      };
+      const overlaps = Math.hypot(ref.x - actualP.x, ref.y - actualP.y) < 10
+        || Math.hypot(ref.x - actualQ.x, ref.y - actualQ.y) < 10;
+      ctx.beginPath();
+      ctx.arc(ref.x, ref.y, overlaps ? 9 : 5, 0, Math.PI * 2);
+      ctx.strokeStyle = "#f3a4c4";
+      ctx.lineWidth = 2;
+      if (!overlaps) {
+        ctx.fillStyle = "#f3a4c4";
+        ctx.fill();
+      }
+      ctx.stroke();
+      ctx.font = 'bold 13px "Cascadia Mono", Consolas, monospace';
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = "#163a31";
+      ctx.lineJoin = "round";
+      ctx.strokeText("R", ref.x + 9, ref.y + 14);
+      ctx.fillStyle = "#f3a4c4";
+      ctx.fillText("R", ref.x + 9, ref.y + 14);
+    }
     axes(ctx, height, depth);
   }
 
@@ -357,8 +393,18 @@
         break;
       case "uv": {
         const sampleV = p.v + t * params.speed;
-        byId("uv-math").textContent = "V = 0.50 + " + fixed(t) + " × " + fixed(params.speed) + " ≈ " + fixed(sampleV)
-          + "\nRepeat 后 V ≈ " + repeat(sampleV).toFixed(3) + "　 P 的 Δx ≈ " + signed(dt);
+        const meshV = repeat(0.75 - t * params.speed);
+        let shape = "网格停住。";
+        if (byId("geometry").checked) {
+          shape = byId("uv-spatial").checked ? "网格各处错开摆动。" : "网格各处一起移动，整体平移。";
+        }
+        const textureMotion = byId("scroll").checked
+          ? "R 相对网格流动。"
+          : "R 固定在网格上，跟着网格走。";
+        byId("uv-effect").textContent = shape + textureMotion;
+        byId("uv-math").textContent = "P 的 X 位移 ≈ " + signed(dt) + "，Q 的 X 位移 ≈ " + signed(displacement(q, t, params))
+          + "\nP 读取原图 V = Repeat(0.50 + " + fixed(t) + " × " + fixed(params.speed) + ") ≈ " + repeat(sampleV).toFixed(3)
+          + "\n原图 R 固定 V = 0.750，在网格上的 V ≈ " + meshV.toFixed(3);
         byId("texture-value").textContent = "原图 V ≈ " + repeat(sampleV).toFixed(3);
         byId("uv-marker").style.bottom = repeat(sampleV) * 100 + "%";
         break;
@@ -393,6 +439,8 @@
     byId("figure-title").textContent = titles[state.step];
     mesh.setAttribute("aria-label", descriptions[state.step]);
     byId("shadow-key").hidden = byId("shadow-strip").hidden = state.step !== "shadow";
+    byId("uv-reference-key").hidden = state.step !== "uv";
+    byId("uv-q-key").hidden = state.step !== "uv";
     byId("texture-strip").hidden = state.step !== "uv";
     byId("scope").hidden = !["motion", "phase"].includes(state.step);
     document.querySelector(".experiment").hidden = state.step === "phase";

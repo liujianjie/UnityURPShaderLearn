@@ -114,6 +114,7 @@
     .source-map { width: 46px; height: 92px; position: relative; flex: none; }
     .source-map img { width: 100%; height: 100%; display: block; }
     #uv-marker { position: absolute; left: 50%; width: 10px; height: 10px; border: 2px solid #253a2f; border-radius: 50%; background: var(--p); transform: translate(-50%, 50%); }
+    #uv-reference { position: absolute; left: 50%; bottom: 75%; width: 15px; height: 15px; border: 2px solid #d24d7c; border-radius: 50%; transform: translate(-50%, 50%); }
     .texture-strip p, .shadow-strip p { font-size: 12px; margin: 4px 0; color: #c3d7c9; }
     .strip-value { color: var(--p); font: 600 16px var(--mono); }
     .shadow-strip { padding: 10px 19px; border-top: 1px solid #426459; }
@@ -172,7 +173,7 @@
           <canvas id="mesh" role="img" aria-label="斜看 XZ 水面，黄色 P 沿水平 X 轴移动，空心圆是原位。"></canvas>
           <figcaption class="legend">
             <span><i class="swatch rest"></i>原始轮廓</span><span><i class="swatch"></i>当前网格</span>
-            <span><i class="swatch p"></i>顶点 P</span>
+            <span><i class="swatch p"></i>网格点 P</span><span id="uv-q-key" hidden><i class="swatch q"></i>网格点 Q</span><span id="uv-reference-key" hidden><i class="swatch" style="border-color:#f3a4c4"></i>纹理参考点 R</span>
             <span id="shadow-key" hidden><i class="swatch shade"></i>地面投影</span>
           </figcaption>
           <div class="scope" id="scope">
@@ -180,8 +181,8 @@
             <canvas id="trace" role="img" aria-label="横轴是秒，纵轴是模型空间 X 位移，圆点标记当前时刻。"></canvas>
           </div>
           <div class="texture-strip" id="texture-strip" hidden>
-            <div class="source-map"><img src="assets/chapter11-water.png" alt="water.psd 的完整水纹"><i id="uv-marker"></i></div>
-            <div><output id="texture-value" class="strip-value"></output><p>黄点是 P 在原图的取色位置。V 从底边的 0 向上量到 1。</p></div>
+            <div class="source-map"><img src="assets/chapter11-water.png" alt="water.psd 的完整水纹"><i id="uv-reference"></i><i id="uv-marker"></i></div>
+            <div><output id="texture-value" class="strip-value"></output><p>黄点是 P 正在原图取色的位置。粉圈 R 固定在原图 V = 0.75。</p></div>
           </div>
           <div class="shadow-strip" id="shadow-strip" hidden>
             <output id="shadow-value" class="strip-value"></output><p>黄点是水面上的 P，地面的方点是写入投影的 P。两层共用 X 标尺。</p>
@@ -196,7 +197,7 @@
             <button type="button" data-time="0">0 s</button><button type="button" data-time="1">1 s</button><button type="button" data-time="2">2 s</button><button type="button" data-time="3">3 s</button><button type="button" data-time="4">4 s</button>
           </div>
           <fieldset class="options" data-options="uv" aria-label="分开观察两种运动" hidden>
-            <label><input type="checkbox" id="geometry" checked>顶点位移</label><label><input type="checkbox" id="scroll" checked>UV 滚动</label>
+            <label><input type="checkbox" id="geometry" checked>顶点位移</label><label><input type="checkbox" id="scroll" checked>UV 滚动</label><label><input type="checkbox" id="uv-spatial" checked>各处按坐标错开</label>
           </fieldset>
           <fieldset class="options" data-options="shadow" aria-label="阴影位移对照" hidden><label><input type="checkbox" id="caster" checked>ShadowCaster 也加顶点位移</label></fieldset>
         </div>
@@ -256,13 +257,19 @@ o.pos = TransformObjectToHClip(v.vertex + offset);</pre>
           </section>
         </article>
         <article data-lesson="uv" hidden>
-          <h2>轮廓停住，水纹还能流吗？</h2>
-          <p>能。顶点有位置，也有一对用来读贴图的坐标 U、V。这里让 P 的基础 UV 为 <code>(0.5, 0.5)</code>，对应原图中心。材质的 Tiling 为 1，Offset 为 0。</p>
-          <pre>o.uv = TRANSFORM_TEX(v.texcoord, _MainTex);
+          <h2>顶点和水纹一起动，看到什么？</h2>
+          <p>网格的顶点移动会改变水面形状。UV 随时间变化会让水面上的同一处读取原图的不同位置，水纹就在网格上流动。两者同时开启，看到的是<strong>水面摆动，水纹也在表面流动</strong>。</p>
+          <p>沿用黄点 P、蓝点 Q，它们跟着网格走。粉色 R 是额外标出的<strong>原图上的同一个参考点</strong>，V 固定为 0.75。左下原图的黄点表示 P 此刻从哪里取色，粉圈表示 R。水面上也画了 R，方便看它相对 P、Q 的位置。</p>
+          <div class="math"><small>当前开关下看到的效果</small><output id="uv-effect"></output></div>
+          <p class="action"><strong>试一遍</strong>　选手算参数，拖动时间从 0 到 1 秒，看 P 与 R 从分开变成重合。保持时间，用「顶点位移」「UV 滚动」各自开关，试四种组合。再播放或拖动，观察随时间的变化。</p>
+          <div class="math"><small>同一帧 P 的位移与取色</small><output id="uv-math"></output></div>
+          <p>「各处按坐标错开」控制上一节的坐标项。关闭后顶点仍一起往返，网格整体平移；关闭「顶点位移」才是整张网格停住。</p>
+          <details class="snippet"><summary>两种运动对应的源码</summary>
+            <pre>o.pos = TransformObjectToHClip(v.vertex + offset);
+o.uv = TRANSFORM_TEX(v.texcoord, _MainTex);
 o.uv += float2(0.0, _Time.y * _Speed);</pre>
-          <p>片元用插值后的 UV 读取水纹。正的 <code>_Speed</code> 让 P 随时间读到原图更高的 V，同一条水纹便出现在网格上更低的 V 处。取样器按 Repeat 把超出一张图的坐标绕回。</p>
-          <div class="math"><small>P 的取色坐标 · U 始终是 0.50</small><output id="uv-math"></output></div>
-          <p class="action"><strong>试一遍</strong>　关掉「顶点位移」，在手算参数下从 1 秒点到 2 秒。P 留在原地，原图的黄点从 V = 0.75 绕回 0。然后只开顶点位移，水纹会跟着网格一起变形。</p>
+            <p>上面图示简化了网格与参数，R 是教学标记。原图使用 Repeat，滚出一张图后从下一份重复图继续读取。</p>
+          </details>
           <a class="next" href="#shadow">下一步 · 看灯光画出的轮廓 →</a>
         </article>
         <article data-lesson="shadow" hidden>
