@@ -582,14 +582,40 @@
     .crop-dot { width: 0.85rem; height: 0.85rem; border: 2px solid var(--pin); background: transparent; }
     .cell-move { margin: 0.5rem 0 0.25rem; }
     .sample-math { white-space: pre-line; font: 0.84rem/1.65 "Cascadia Mono", Consolas, "Microsoft YaHei UI", monospace; color: var(--quiet); }
-    .atlas-lab[data-lesson="change-uv"] .lab-maps { grid-template-columns: minmax(0, 1fr); max-width: 44rem; margin-inline: auto; }
-    .atlas-lab[data-lesson="change-uv"] .sample-images { grid-template-columns: 1fr 1fr; }
+    .atlas-lab[data-lesson="change-uv"] .lab-maps { grid-template-columns: minmax(0, 1fr); }
+    .atlas-lab[data-lesson="change-uv"] .sample-images { grid-template-columns: repeat(3, minmax(0,1fr)); gap: 1rem; }
+    .atlas-lab[data-lesson="change-uv"] .sample-map { margin: 0; }
+    .atlas-lab[data-lesson="change-uv"] .sample-images > div { min-width: 0; }
+    .atlas-lab[data-lesson="change-uv"] .sample-math { margin-top: 0.3rem; }
+    .uv-add { margin: 0.65rem 0; padding: 0.65rem 0.9rem; border-left: 3px solid var(--focus); background: var(--focus-fill); }
+    .uv-add code { display: block; background: none; padding: 0; }
+    .uv-add output { display: block; font-size: clamp(1rem, 2.2vw, 1.45rem); font-weight: 700; font-variant-numeric: tabular-nums; }
+    .uv-components { display: flex; flex-wrap: wrap; gap: 0 1.5rem; font-variant-numeric: tabular-nums; }
+    .quad-surface { position: relative; aspect-ratio: 1; background: #1d2825 var(--lesson-atlas-image) repeat; background-size: 800% 800%; }
+    .quad-surface::before { content: ""; position: absolute; inset: 0; border: 1px solid var(--atlas-grid);
+      background-image: linear-gradient(to right, var(--atlas-grid) 1px, transparent 1px), linear-gradient(to top, var(--atlas-grid) 1px, transparent 1px);
+      background-size: 25% 25%; }
+    .quad-corner { position: absolute; padding: 0 0.22rem; color: #d5e6dd; background: #1d2825; font-size: 0.72rem; }
+    .quad-corner:first-child { left: 0; bottom: 0; }
+    .quad-corner:nth-child(2) { right: 0; top: 0; }
+    .quad-probe { position: absolute; width: 0.85rem; height: 0.85rem; transform: translate(-50%, -50%);
+      border: 2px solid var(--pin); border-radius: 50%; box-shadow: 0 0 0 1px #101916; }
+    .uv-leg { position: absolute; border-color: var(--pin); opacity: 0.8; }
+    .uv-leg-x { border-top: 1px dashed; color: var(--pin); }
+    .uv-leg-y { border-left: 1px dashed; color: var(--pin); }
+    .crop-origin { position: absolute; top: 75%; left: 25%; padding: 0 0.2rem; background: #1d2825; color: #ffdf76; font: 0.75rem/1.4 monospace; }
+    .cell-crop .uv-leg { color: #ffdf76; opacity: 1; }
+    .atlas-lab[data-lesson="change-uv"] .sample-case h3 { display: none; }
+    .uv-offsets { margin: 0.55rem 0; }
+    .uv-offsets select { font: inherit; color: var(--ink); background: var(--sheet); }
     .atlas-lab[data-lesson="change-uv"] .cell-crop { outline: 0; background-size: 400% 400%; }
     .atlas-lab[data-lesson="change-uv"] .cell-crop::before {
       content: ""; position: absolute; inset: 25%; border: 2px solid var(--pin);
     }
     @media (max-width: 680px) {
       .lab-maps { grid-template-columns: minmax(0, 1fr); }
+      .atlas-lab[data-lesson="change-uv"] .sample-images { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.65rem; }
+      .atlas-lab[data-lesson="change-uv"] .sample-images > :last-child { width: min(100%, 16rem); grid-column: 1 / -1; justify-self: center; }
       .sample-case + .sample-case { border-left: 0; border-top: 1px solid var(--rule); padding: 0.8rem 0 0; }
     }
 
@@ -784,12 +810,22 @@ uv.y /= _VerticalAmount;</code></pre>
             <p>原图左上角记作图 0，从左到右、从上到下数到图 63。先点一次「下一帧」看 <b>7 → 8</b>，两边都从最右列回到最左列，再看框各自落在哪一排。接着试 <b>15 → 16</b>，看下一次换排。</p>
           </article>
 
-          <article id="change-uv" data-visual="lab" data-caption="亮框标出帧号 10 的目标格，圆点是实际取色位置。放大图在框外多显示半格。顶排上方接着重复图的底排。">
-            <h2 tabindex="-1">行列定了，UV 还能跑出这格吗？</h2>
-            <p>暂停在 <strong>0.26 秒，帧号 10</strong>。目标是顶排第 3 格。先只看横向：它左边已有 2 格，所以左边线在整图的 <code>2/8</code>，右边线在 <code>3/8</code>。整图采样坐标是 <strong><code>U = (2 + i.uv.x) / 8</code></strong>。</p>
-            <p><code>i.uv.x</code> 表示从这格左边起，再往右走几格。先点「原来的 P」走 0.25 格，再点「右边线」走满 1 格，最后点「越过右边」走 1.25 格。三次的列号都是 2，看圆点怎样穿过同一个框。</p>
-            <p>纵向也一样，从格子底边往上量。本例 Quad 的 UV 范围是 0～1，材质平铺为 (1, 1)、偏移为 (0, 0)，因此采样中心落在目标格内部或边上。滑块也能试格外输入，例如增大材质平铺后传进来的 UV。</p>
-            <details><summary>圆点在格边时，会读到哪边的颜色？</summary><p>圆点表示采样中心。使用双线性过滤时，GPU 会按距离混合周围纹素的颜色；靠近两格共用的边线时，邻格也可能参与取色。</p></details>
+          <article id="change-uv" data-visual="lab" data-caption="Quad 上的圆圈标出正在观察的片元。目标格里的虚线从该格左下角出发，先走 i.uv.x，再走 i.uv.y。整张 boom.png 上的点给出最终取色位置。">
+            <h2 tabindex="-1">同一帧里，为什么每个点的 i.uv 都可以不同？</h2>
+            <p><strong>滑块让你在 Quad 上挑一个点观察。</strong>Unity 绘制平面时，每个片元都运行 <code>frag</code> 取自己的颜色，拼起来就是一整帧爆炸。四角带着网格 UV，GPU 在三角形内插值得到每个片元自己的值。本章材质平铺为 1、偏移为 0，因此滑块选的位置就等于这个片元的 <code>i.uv</code>。</p>
+            <p>把时间停在 0.26 秒，所有片元共用 <code>half2(column, -row) = (2, −1)</code>。从图集左下角往右 2 格、往下 1 格，就到目标格的左下角。Repeat 让底边下的这一格对应原图顶排第 3 格。从这个格角再走 <code>i.uv</code>，就到当前片元的取色点。依次点 P、只改 U、再改 V 到 Q，观察哪一项在变。</p>
+            <details><summary>滑块对应 Shader 的哪几行？</summary>
+              <pre><code>// 第 42 行，网格顶点带来的 UV
+float2 texcoord:TEXCOORD0;
+// 第 53 行，vert 对每个顶点应用材质 Tiling 和 Offset
+o.uv = TRANSFORM_TEX(v.texcoord, _MainTex);
+// GPU 在三角形内插值，第 56 行 frag(v2f i) 接收结果
+// 第 61～63 行，当前片元的 i.uv 与本帧的格偏移逐分量相加，再换成整图 UV
+half2 uv = i.uv + half2(column, -row);
+uv.x /= _HorizontalAmount;
+uv.y /= _VerticalAmount;</code></pre>
+              <p>页面的 U、V 滑块分别是 <code>lab-u</code>、<code>lab-v</code>。拖动触发 <code>drawLab()</code>，它把所选网格 UV 加上示例材质偏移，交给 <code>sampleAt()</code> 复算这三行。Unity 中的各个片元会在同一帧分别完成这次取色。 <a href="../Assets/Shaders/Chapter11/Chapter11-ImageSequenceAnimation.shader">查看本章 Shader</a></p>
+            </details>
           </article>
 
           <article id="top-start" data-visual="lab" data-caption="两种写法都向下换排，右边把第 0 帧放到了顶排。拖到帧 63 再前进一帧，可以看到完整一轮如何接回左上角。">
@@ -892,17 +928,35 @@ uv.y /= _VerticalAmount;</code></pre>
                   </div>
                 </div>
                 <div class="uv-controls" id="uv-controls" hidden>
-                  <div class="lab-toolbar"><strong>改变输入 i.uv</strong>
+                  <div class="lab-toolbar"><strong>在 Quad 上选片元</strong>
                     <div class="nav-actions">
-                      <button type="button" data-uv="0.25,0.5">原来的 P</button>
-                      <button type="button" data-uv="0.5,0.25">火点上的 Q</button>
-                      <button type="button" data-uv="1,0.5">右边线 · U = 1</button>
-                      <button type="button" data-uv="1.25,0.5">越过右边 · U = 1.25</button>
+                      <button type="button" data-uv="0.25,0.5">P · 透明处</button>
+                      <button type="button" data-uv="0.5,0.5">只改 U 到 0.5</button>
+                      <button type="button" data-uv="0.5,0.25">再改 V · Q 的火点</button>
                     </div>
                   </div>
                   <div class="uv-ranges">
-                    <label>U 向右 <input id="lab-u" type="range" min="-0.25" max="1.25" step="0.05" value="0.25"><output for="lab-u" id="read-u">0.25</output></label>
-                    <label>V 向上 <input id="lab-v" type="range" min="-0.25" max="1.25" step="0.05" value="0.5"><output for="lab-v" id="read-v">0.5</output></label>
+                    <label>网格 U 向右 <input id="lab-u" type="range" min="0" max="1" step="0.05" value="0.25"><output for="lab-u" id="read-u">0.25</output></label>
+                    <label>网格 V 向上 <input id="lab-v" type="range" min="0" max="1" step="0.05" value="0.5"><output for="lab-v" id="read-v">0.5</output></label>
+                  </div>
+                  <details class="uv-offsets" id="offset-experiment"><summary>网格 UV 是 0～1，怎样得到 i.uv.x = 1.25？</summary>
+                    <p>这块 Quad 的网格坐标固定在 0～1。Shader 用浮点数存 UV，第 53 行直接计算 <code>网格 UV × Tiling + Offset</code>，结果可以超过 1。本实验保持 Tiling 为 (1, 1)。先点「右边线」，再点「同一点加偏移」，Quad 上的圆圈留在同一处，目标格里的取色点会向右走四分之一格。</p>
+                    <div class="nav-actions">
+                      <button type="button" data-uv="1,0.5">右边线 · U = 1</button>
+                      <button type="button" data-uv="1,0.5" data-offset-x="0.25">同一点加偏移 · U = 1.25</button>
+                    </div>
+                    <div class="uv-ranges">
+                      <label>Offset U <select id="offset-u"><option>-0.25</option><option selected>0</option><option>0.25</option></select></label>
+                      <label>Offset V <select id="offset-v"><option>-0.25</option><option selected>0</option><option>0.25</option></select></label>
+                    </div>
+                    <small>偏移实验只作用于网页。圆点表示采样中心，靠近格边时，双线性过滤可能混入邻格纹素的颜色。</small>
+                  </details>
+                  <p id="uv-origin"></p>
+                  <div class="uv-add">
+                    <code>half2 uv = i.uv + half2(column, -row);</code>
+                    <small>第 61 行 · 当前片元从格角走的距离 + 本帧共用的格角坐标 = 取色点的坐标（以格为单位）</small>
+                    <output id="uv-sum"></output>
+                    <div class="uv-components"><span id="uv-sum-x"></span><span id="uv-sum-y"></span></div>
                   </div>
                 </div>
                 <p class="lab-state" id="lab-state"></p>
@@ -918,6 +972,11 @@ uv.y /= _VerticalAmount;</code></pre>
                     <p class="cell-move"></p>
                     <div class="sample-math"></div>
                   </section>
+                </template>
+                <template id="quad-view">
+                  <div><div class="quad-surface" role="img">
+                    <span class="quad-corner">(0, 0)</span><span class="quad-corner">(1, 1)</span><i class="quad-probe"></i>
+                  </div><small>Quad 上的片元 · 圆圈标出所选位置</small></div>
                 </template>
               </div>
             </div>
@@ -1060,6 +1119,8 @@ uv.y /= _VerticalAmount;</code></pre>
       const timeline = byId("lab-frame");
       const uInput = byId("lab-u");
       const vInput = byId("lab-v");
+      const offsetU = byId("offset-u");
+      const offsetV = byId("offset-v");
       const cycle = columns * rows;
       const timeFrames = { "row-sign": columns - 1, "top-start": 0 };
       const modes = {
@@ -1076,12 +1137,14 @@ uv.y /= _VerticalAmount;</code></pre>
         const group = Math.floor(index / columns);
         const col = index % columns;
         const offset = modes[mode].offset(group);
-        const x = (col + u) / columns;
-        const y = (offset + v) / rows;
+        const cellX = u + col;
+        const cellY = v + offset;
+        const x = cellX / columns;
+        const y = cellY / rows;
         const sampledY = repeatCoordinate(y);
         const bottomRow = ((offset % rows) + rows) % rows;
         const topRow = rows - 1 - bottomRow;
-        return { col, x, y, sampledY, topRow, picture: topRow * columns + col };
+        return { col, offset, cellX, cellY, x, y, sampledY, topRow, picture: topRow * columns + col };
       }
 
       function place(node, x, y) {
@@ -1100,7 +1163,7 @@ uv.y /= _VerticalAmount;</code></pre>
         const p = sampleAt(index, mode, u, v);
         const group = Math.floor(index / columns);
         const address = "图 " + p.picture + " · 从上第 " + (p.topRow + 1) + " 排，从左第 " + (p.col + 1) + " 列";
-        card.querySelector(".cell-address").textContent = address;
+        card.querySelector(".cell-address").textContent = uvOnly ? "本帧共用的目标格　" + address : address;
         const map = card.querySelector(".sample-map");
         const crop = card.querySelector(".cell-crop");
         map.setAttribute("aria-label", "整图选中" + address + "，取色 UV " + pair(p.x, p.sampledY));
@@ -1119,6 +1182,26 @@ uv.y /= _VerticalAmount;</code></pre>
         ghost.hidden = uvOnly || index === 0;
         let movement;
         if (uvOnly) {
+          const meshU = Number(uInput.value);
+          const meshV = Number(vInput.value);
+          const du = Number(offsetU.value);
+          const dv = Number(offsetV.value);
+          const quad = card.querySelector(".quad-surface");
+          quad.setAttribute("aria-label", "Quad 上网格 UV 为 " + pair(meshU, meshV) + " 的片元");
+          quad.style.backgroundPosition = (100 * (p.col + du) / (columns - 1)) + "% " + (100 * (p.topRow - dv) / (rows - 1)) + "%";
+          place(quad.querySelector(".quad-probe"), meshU, 1 - meshV);
+
+          // 虚线在目标格内从左下角出发；偏移实验允许沿两根轴走到格外。
+          const legX = crop.querySelector(".uv-leg-x");
+          const legY = crop.querySelector(".uv-leg-y");
+          place(legX, (Math.min(u, 0) + margin) / span, (1 + margin) / span);
+          place(legY, (u + margin) / span, (1 + margin - Math.max(v, 0)) / span);
+          legX.style.width = Math.abs(u) * 100 / span + "%";
+          legY.style.height = Math.abs(v) * 100 / span + "%";
+          byId("uv-origin").textContent = "网格 UV " + pair(meshU, meshV) + " × (1, 1) + Offset " + pair(du, dv) + " = 片元 i.uv " + pair(u, v);
+          byId("uv-sum").textContent = pair(u, v) + " + " + pair(p.col, p.offset) + " = " + pair(p.cellX, p.cellY) + " 格";
+          byId("uv-sum-x").textContent = "横向　" + number(u) + " + " + p.col + " = " + number(p.cellX) + " 格";
+          byId("uv-sum-y").textContent = "纵向　" + number(v) + " − " + group + " = " + number(p.cellY) + " 格";
           const outside = u < 0 || u > 1 || v < 0 || v > 1;
           const onGridLine = Number.isInteger(u) || Number.isInteger(v);
           if (onGridLine) {
@@ -1160,17 +1243,19 @@ uv.y /= _VerticalAmount;</code></pre>
       function drawLab() {
         const uvOnly = labLesson === "change-uv";
         const index = uvOnly ? frame : timeFrames[labLesson];
-        const u = uvOnly ? Number(uInput.value) : localU;
-        const v = uvOnly ? Number(vInput.value) : localV;
+        const u = uvOnly ? Number(uInput.value) + Number(offsetU.value) : localU;
+        const v = uvOnly ? Number(vInput.value) + Number(offsetV.value) : localV;
         const sec = uvOnly ? seconds : index / framesPerSecond;
         byId("lab-state").textContent = sec.toFixed(3) + " 秒 × 40 = " + number(sec * framesPerSecond) + " → 帧号 " + index
           + "　·　row = " + Math.floor(index / columns) + "，column = " + (index % columns)
           + "　·　输入 UV " + pair(u, v);
         if (uvOnly) {
-          byId("read-u").textContent = number(u);
-          byId("read-v").textContent = number(v);
+          byId("read-u").textContent = number(Number(uInput.value));
+          byId("read-v").textContent = number(Number(vInput.value));
           for (const button of lab.querySelectorAll("[data-uv]")) {
-            button.setAttribute("aria-pressed", String(button.dataset.uv === [u, v].join(",")));
+            const selected = button.dataset.uv === [uInput.value, vInput.value].join(",")
+              && offsetU.value === (button.dataset.offsetX || "0") && offsetV.value === "0";
+            button.setAttribute("aria-pressed", String(selected));
           }
         } else {
           timeline.value = index;
@@ -1200,7 +1285,22 @@ uv.y /= _VerticalAmount;</code></pre>
           const card = byId("lab-card").content.firstElementChild.cloneNode(true);
           card.dataset.mode = mode;
           card.querySelector("h3").textContent = modes[mode].title;
-          if (uvOnly) card.querySelector(".cell-crop + small").textContent = "框内宽 1 格 · 四周为邻格";
+          if (uvOnly) {
+            const images = card.querySelector(".sample-images");
+            images.prepend(byId("quad-view").content.cloneNode(true));
+            images.append(card.querySelector(".sample-map").parentElement);
+            card.querySelector(".cell-crop + small").textContent = "目标格放大 · 从框左下角走到圆圈";
+            const dot = card.querySelector(".crop-dot");
+            const originLabel = document.createElement("span");
+            originLabel.className = "crop-origin";
+            originLabel.textContent = "格角 " + pair(column, -row);
+            dot.before(originLabel);
+            for (const axis of ["x", "y"]) {
+              const leg = document.createElement("i");
+              leg.className = "uv-leg uv-leg-" + axis;
+              dot.before(leg);
+            }
+          }
           return card;
         });
         byId("lab-maps").replaceChildren(...cards);
@@ -1230,9 +1330,12 @@ uv.y /= _VerticalAmount;</code></pre>
         }, 550);
       });
       for (const input of [uInput, vInput]) input.addEventListener("input", drawLab);
+      for (const select of [offsetU, offsetV]) select.addEventListener("change", drawLab);
       for (const button of lab.querySelectorAll("[data-uv]")) {
         button.addEventListener("click", () => {
           [uInput.value, vInput.value] = button.dataset.uv.split(",");
+          offsetU.value = button.dataset.offsetX || "0";
+          offsetV.value = "0";
           drawLab();
         });
       }

@@ -57,6 +57,10 @@ uv.y /= _VerticalAmount;
 
 ### 行列确定后，输入 UV 能跑出目标格吗？
 
+第 9 步的滑块让你挑选 Quad 上的一个片元，U、V 分别表示从平面左边和底边起量的比例。Shader 第 42 行从网格读取顶点的 `v.texcoord`，第 53 行用 `TRANSFORM_TEX` 计算 `o.uv = 网格 UV × Tiling + Offset`。GPU 在三角形内插值，第 56 行的 `frag(v2f i)` 因而能在每个片元读到自己的 `i.uv`。本章材质使用单位平铺和零偏移，网格 UV 与 `i.uv` 数值相同。把网格 U 固定在 1，只把材质 Offset U 调到 0.25，同一片元的 `i.uv.x` 就是 1.25。 [顶点输入与变换](../Assets/Shaders/Chapter11/Chapter11-ImageSequenceAnimation.shader#L42) · [片元入口](../Assets/Shaders/Chapter11/Chapter11-ImageSequenceAnimation.shader#L56)
+
+加法这一行先用**格**量位置。固定帧号 10，右边的 `half2(column, -row) = (2, −1)` 是目标格左下角的位置。左边的 `i.uv` 给出从该格角继续走的距离。P 的 `(0.25, 0.5) + (2, −1) = (2.25, −0.5)`。只改 U 到 0.5，结果变成 `(2.5, −0.5)`；再只改 V 到 0.25，结果变成 `(2.5, −0.75)`。三个片元共用同一个格角，各自把不同位置的颜色画回平面。后两行才分别除以整图的列数和行数。 [跟着滑块看逐分量加法](Chapter11-ImageSequenceAnimation.html#change-uv)
+
 固定在 0.26 秒，`row = 1`、`column = 2`。源码选中顶排第 3 格，即图 2。片元 P 的格内 UV 为 `(0.25, 0.5)`，整图取色点 `(0.28125, 0.9375)` 落在透明处。换到片元 Q 的格内 UV `(0.5, 0.25)`，整图取色点变为 `((2 + 0.5)/8, 1 + (0.25 − 1)/8) = (0.3125, 0.90625)`，落在火点的亮部。它们显示的都是图 2，各自从这张小图的不同位置取色。 [固定时间，更换 UV](Chapter11-ImageSequenceAnimation.html#change-uv)
 
 固定输入 V 为 0.5，只沿水平方向看。第 3 格占据整图的 `2/8` 到 `3/8`，而采样 U 等于 `(2 + i.uv.x) / 8`。从左边线出发，输入 U 是 0.25 就走四分之一格，是 1 就到右边线，是 1.25 就穿过右边线、进入第 4 格四分之一格。列号一直是 2。纵向同理，从目标格的底边起算。 [Shader 的 UV 计算](../Assets/Shaders/Chapter11/Chapter11-ImageSequenceAnimation.shader#L61)
