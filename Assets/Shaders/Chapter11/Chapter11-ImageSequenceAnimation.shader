@@ -58,7 +58,10 @@ Shader "Unity Shaders Book/Chapter 11/Image Sequence Animation"
                  float row = floor(time / _HorizontalAmount); //函数floor 为向下取整
                  float column = time - row * _HorizontalAmount;
                  
-                 half2 uv = i.uv + half2(column, -row);  //大概是因为URP底层使用的是DX，所以row取负会出现问题  不能写-row
+                 /*
+                 i.uv在0-1范围，i.uv + half2(column, -row)后在图形上表达是整个i.uv只是换了格子，在格子下i.uv没有超出格子的范围（可以认为相对0-1没有超）
+                 */
+                 half2 uv = i.uv + half2(column, -row);  // 从底排起播，-row 向下换排，Repeat 越过底边接到顶排。如果是+row是往上走，不对
                  uv.x /= _HorizontalAmount;
                  uv.y /= _VerticalAmount;
 

@@ -10,16 +10,17 @@ Shader "Unity Shaders Book/Chapter 11/Scrolling Background"
     }
     SubShader
     {
-        Tags { "RenderType"="Opaque" "Queue" = "Geometry" }
+        Tags { "RenderPipeline"="UniversalPipeline" "RenderType"="Opaque" "Queue" = "Geometry" }
         Pass{
-            Tags{"LightMode" = "ForwardBase"}
+            Tags{"LightMode" = "UniversalForward"}
 
-            CGPROGRAM
+            HLSLPROGRAM
+
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+			#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
             #pragma vertex vert
             #pragma fragment frag
-
-            #include "UnityCG.cginc"
 
             sampler2D _MainTex;
             sampler2D _DetailTex;
@@ -58,8 +59,8 @@ Shader "Unity Shaders Book/Chapter 11/Scrolling Background"
 
                 return c;
             }
-            ENDCG
+            ENDHLSL
         }
     }
-    FallBack "VertexLit"
+    FallBack "Packages/com.unity.render-pipelines.universal/FallbackError"
 }

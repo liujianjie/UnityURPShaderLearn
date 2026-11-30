@@ -1024,7 +1024,7 @@ uv.y /= _VerticalAmount;</code></pre>
       const wrappedV = repeatCoordinate(rawV);
       const panel = (name) => root.querySelector('[data-panel="' + name + '"]');
       const element = (name) => root.querySelector("[data-" + name + "]");
-      const setPercent = (name, value) => root.style.setProperty(name, value * 100 + "%");
+      const setPercent = (name, value, target = root) => target.style.setProperty(name, value * 100 + "%");
       const number = (value) => String(Number(value.toFixed(5))).replace("-", "−");
       const pair = (x, y) => "(" + number(x) + ", " + number(y) + ")";
 
@@ -1109,11 +1109,12 @@ uv.y /= _VerticalAmount;</code></pre>
       }
 
       const heightWithRepeat = 1 + 1 / rows;
+      const plotY = (v) => (1 - v) / heightWithRepeat;
       setPercent("--atlas-edge", 1 / heightWithRepeat);
       setPercent("--atlas-x", rawU);
       setPercent("--atlas-cell-x", column / columns);
-      setPercent("--atlas-raw-y", (1 - rawV) / heightWithRepeat);
-      setPercent("--atlas-wrapped-y", (1 - wrappedV) / heightWithRepeat);
+      setPercent("--atlas-raw-y", plotY(rawV));
+      setPercent("--atlas-wrapped-y", plotY(wrappedV));
       setPercent("--atlas-move", (wrappedV - rawV) / heightWithRepeat);
 
       const lab = panel("lab");
