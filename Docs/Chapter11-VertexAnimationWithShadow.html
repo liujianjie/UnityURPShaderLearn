@@ -15,6 +15,8 @@
     }
     * { box-sizing: border-box; }
     [hidden] { display: none !important; }
+    /* Replacing the current calculation must not anchor the viewport to the mesh below it. */
+    html:has(.lab[data-step="phase"]) { overflow-anchor: none; }
     body { margin: 0; color: var(--ink); background: var(--paper); }
     .frame { width: min(1220px, calc(100% - 72px)); margin-inline: auto; }
     a { color: inherit; text-underline-offset: .23em; }
@@ -61,7 +63,8 @@
     .scope-head span { color: #c3d7c9; font-size: 12px; }
     #trace-value { color: var(--p); font: 600 15px var(--mono); }
     #trace { display: block; width: 100%; height: 74px; }
-    #scope-formula { display: block; margin: 4px 0; color: var(--q); font-size: 13px; }
+    #scope-formula { display: block; margin: 4px 0; color: var(--p); font-size: 13px; }
+    #scope-formula.compare { color: var(--q); }
     .transport { padding: 13px 3px 0; }
     .time-line { display: flex; align-items: center; gap: 12px; }
     button { border: 1px solid #a8b8a8; background: #f8f8ef; border-radius: 3px; color: var(--ink); padding: 6px 11px; }
@@ -109,7 +112,11 @@
     .pair-math th, .pair-math td { padding: 5px 4px; vertical-align: top; font-size: 12px; }
     .pair-math td { font-family: var(--mono); overflow-wrap: anywhere; }
     .pair-math tbody tr:last-child { background: #e8eddd; font-weight: 700; }
-    #reader-next { margin-top: 10px; font-size: 14px; font-weight: 700; }
+    #reader-next { font-weight: 700; }
+    #reader-next:disabled { color: var(--muted); background: transparent; cursor: default; opacity: .65; }
+    .sine-read { display: flex; align-items: center; gap: 12px; margin-top: 9px; }
+    #sine-circle { width: 108px; height: 94px; flex: none; }
+    .sine-read figcaption { font-size: 13px; line-height: 1.65; }
     .texture-strip { display: flex; align-items: center; gap: 16px; padding: 10px 19px; border-top: 1px solid #426459; }
     .source-map { width: 46px; height: 92px; position: relative; flex: none; }
     .source-map img { width: 100%; height: 100%; display: block; }
@@ -205,8 +212,8 @@
       <div class="lesson">
         <article data-lesson="motion">
           <h2>一个顶点怎样来回摆动？</h2>
-          <p>黄点 P 会左右往返，因为同一个正弦函数会随时间给出正、负位移。P 在网格里的原始坐标是 <code>(0, 0, 0)</code>。每帧都从这个原点沿模型 X 轴加上本帧位移。图里向右为 +X，斜向远处为 +Z，Y 高度始终为 0。</p>
-          <p>在原点，正弦的输入角 <code>φ</code> 只剩 <code>_Frequency × _Time.y</code>。时间以秒计，频率参数决定每秒走过多少弧度。<code>sin(φ)</code> 在 −1 到 +1 之间往返，乘振幅 <code>_Magnitude</code> 就得到左右能走多远。</p>
+          <p>看黄点 P，它在网格里的原始位置是模型原点 <code>(0, 0, 0)</code>。Shader 每帧算一次 <code>本帧 X = 原始 X + offset.x</code>。想让 P 来回摆，<code>offset.x</code> 就要一会儿为正、一会儿为负。图里 +X 向右，+Z 斜向远处。</p>
+          <p>手算例子让 P <strong>4 秒完成一次往返，左右最远各走 0.5 个模型单位</strong>。角度每转一圈，正弦值就沿 <code>0 → 1 → 0 → −1 → 0</code> 变化一次。一圈是 2π 弧度，4 秒走一圈，每秒就走 <code>2π ÷ 4 = π/2</code> 弧度。这个速度填进 <code>_Frequency</code>，再用 <code>_Magnitude = 0.5</code> 把摆幅缩到半个单位。</p>
           <pre>// 在 P 处，位置项为零，源码化简为
 offset.x = sin(_Frequency * _Time.y) * _Magnitude;
 o.pos = TransformObjectToHClip(v.vertex + offset);</pre>
@@ -222,11 +229,11 @@ o.pos = TransformObjectToHClip(v.vertex + offset);</pre>
             <p>输入 <code>v.vertex</code> 来自网格的 <code>POSITION</code>。加完位移才转到相机裁剪空间，屏幕上的三角形会使用这些新顶点。</p>
             <a class="src" href="https://github.com/ding-yan-qing/UnityURPShader/blob/1742a1868a1ae68ec8fcb9b5db553088a3e82ec6/Assets/Shaders/Chapter11/Chapter11-VertexAnimationWIthShadow.shader#L59-L69">UniversalForward · 第 59–69 行</a>
           </details>
-          <a class="next" href="#phase">下一步 · 把完整的 offset.x 逐项算一遍 →</a>
+          <a class="next" href="#phase">下一步 · 仍看 P，把完整的 offset.x 算一遍 →</a>
         </article>
         <article data-lesson="phase" id="reader" data-part="time" hidden>
           <h2>这行 <code>offset.x</code> 在算什么？</h2>
-          <p>它算<strong>当前这个顶点，这一帧沿模型 X 轴挪多远</strong>。每个顶点独立算一遍。图上从空心原位到实心点的水平位移就是答案，向右为正。先算蓝点 Q，再换黄点 P，对照同一行的结果。</p>
+          <p>仍看网格原点的黄点 <strong>P = (0, 0, 0)</strong>。下面这行要算的是 P 从空心原位向左或向右挪多远。<code>sin</code> 的括号里有四个加数，第一项用时间，后三项分别用原始 x、y、z。保持同一帧，沿源码顺序算到 P 的新位置。</p>
           <div class="source-caption"><a class="src" href="https://github.com/ding-yan-qing/UnityURPShader/blob/1742a1868a1ae68ec8fcb9b5db553088a3e82ec6/Assets/Shaders/Chapter11/Chapter11-VertexAnimationWIthShadow.shader#L64">顶点源码 · 第 64 行</a><output id="reader-frame"></output></div>
           <pre class="wave-source"><code><span class="code-offset">offset.x</span> = <span class="code-offset">sin(</span><span class="code-time">_Frequency * _Time.y</span>
     <span class="code-position">+ v.vertex.x * _InvWaveLength</span>
@@ -234,46 +241,55 @@ o.pos = TransformObjectToHClip(v.vertex + offset);</pre>
     <span class="code-position">+ <span class="code-z">v.vertex.z</span> * _InvWaveLength</span>
 <span class="code-offset">) * _Magnitude</span>;</code></pre>
           <div class="reader-nav" role="group" aria-label="逐项读源码">
-            <button type="button" data-read="time" aria-pressed="true">1 算时间项</button>
-            <button type="button" data-read="position" aria-pressed="false">2 代入坐标</button>
-            <button type="button" data-read="offset" aria-pressed="false">3 得到位移</button>
-            <button type="button" data-read="compare" aria-pressed="false">4 换点比较</button>
+            <button type="button" data-read="time" aria-pressed="true">1 时间</button>
+            <button type="button" data-read="position" aria-pressed="false">2 坐标</button>
+            <button type="button" data-read="offset" aria-pressed="false">3 位移</button>
+            <button type="button" data-read="compare" aria-pressed="false">4 比较</button>
+            <button type="button" id="reader-next">下一小步 →</button>
           </div>
           <section class="reader-panel" data-panel="time">
-            <h3>到了这一帧，正弦的角度走了多少？</h3>
-            <p><code>_Time.y</code> 取 Unity 时间向量的第二个分量，值是经过的秒数。材质参数 <code>_Frequency</code> 决定每秒走多少弧度。两者相乘，得到随时间推进的角度，同一帧的 P 和 Q 共用这个数。</p>
-            <div class="math"><small>每秒推进的角度 × 时间</small><output id="time-term-math"></output></div>
-            <p>一圈是 2π 弧度。手算参数取每秒 π/2 弧度，所以点「1 s」时走过四分之一圈。</p>
+            <h3>4 秒完成一次往返，第 1 秒走到哪儿？</h3>
+            <p>把一次完整往返看作 <code>sin</code> 输入角走一圈。手算例子让这一圈花 4 秒，所以材质里填的速度是 <code>_Frequency = 2π 弧度 ÷ 4 秒 = π/2 弧度/秒</code>。</p>
+            <p><code>_Time.y</code> 是 Unity 给这一帧的秒数。速度乘经过的秒数，就得到从开始到现在走过的角度。下一小步把 P 自己的坐标也放进括号。</p>
+            <div class="math"><small>本帧的时间项 · 每秒走多少 × 走了几秒</small><output id="time-term-math"></output></div>
           </section>
           <section class="reader-panel" data-panel="position" hidden>
-            <h3>为什么还要加 x、y、z 这三项？</h3>
-            <p>只用时间，所有点都会一起平移。加上这三项，各点就能有自己的<strong>起始角</strong>。<code>v.vertex</code> 是网格通过 <code>POSITION</code> 传入的原始模型坐标。Q 位于原点沿 +Z 一单位处，读到 <code>(0, 0, 1)</code>。沿任一轴每隔一个单位，角度就增加 <code>_InvWaveLength</code> 弧度。</p>
-            <div class="math"><small>逐项代入蓝点 Q 的原始坐标</small><output id="position-term-math"></output></div>
-            <p>三个乘数相同，所以也能写成 <code>(x + y + z) × _InvWaveLength</code>。坐标和相同的点从同一个角度起步。这个数只加进 <code>sin</code> 的括号，Q 的 Z 坐标仍是 1。</p>
+            <h3>把 P 的坐标放回原式，还要加多少角度？</h3>
+            <p><code>v.vertex</code> 是网格通过 <code>POSITION</code> 传进来的原始模型坐标。源码让 x、y、z 各贡献一个角度，加起来就是这个点的<strong>起始角</strong>。时间为 0 时，括号里就剩这个角。</p>
+            <p>沿一根模型轴走多远才重复一次波形，可以单独设定。手算例子选 4 个模型单位重复一圈，因此 <code>_InvWaveLength = 2π ÷ 4 = π/2</code> 弧度/模型单位。前面除以 4 秒求的是时间速度，这里除以 4 个单位求的是空间间隔对应的角度。</p>
+            <div class="math"><small>P 的原始 x、y、z 都是 0，逐项代入</small><output id="position-term-math"></output></div>
+            <p>三个乘积都是 0。这就解释了为什么第一节只用时间项就能算出 P。</p>
           </section>
           <section class="reader-panel" data-panel="offset" hidden>
-            <h3>怎么把角度变成左右位移？</h3>
-            <p>先加上前两步的角度，再取 <code>sin</code>。正弦在 0、π/2、π、3π/2 处依次给出 0、1、0、−1。乘材质的振幅 <code>_Magnitude</code>，就把这个比例换成模型单位。手算振幅是 0.5，两边最远各能挪 0.5，正值向右，负值向左。</p>
-            <div class="math"><small>蓝点 Q 本帧的位移与位置</small><output id="offset-term-math"></output></div>
-            <p>源码先令 <code>offset.yzw</code> 全为 0，随后用 <code>v.vertex + offset</code> 把位移加回原始位置。试着从手算参数的 1 秒点到 2 秒，看蓝点从原位移向左边。</p>
+            <h3>有了这个角，P 到底往哪边走？</h3>
+            <p>把时间角和刚算出的 0 相加，传给 <code>sin</code>。要读懂它给出的正负号，可以在半径为 1 的圆上看这个角。</p>
+            <figure class="sine-read">
+              <canvas id="sine-circle" role="img" aria-label="从圆的最右端逆时针量角，圆上标记相对圆心水平线的高度就是正弦值。"></canvas>
+              <figcaption>从圆最右端逆时针量角。圆上标记相对中心线的高度就是 <code>sin</code> 值。转四分之一圈在顶端，高度为 +1，转半圈回到中心线，高度为 0。</figcaption>
+            </figure>
+            <div class="math"><small>把读到的高度当作比例，乘振幅，再加回 P 的原始 X</small><output id="offset-term-math"></output></div>
+            <p>结果写进 <code>offset.x</code>，其余分量为 0。下一行的 <code>v.vertex + offset</code> 就得到 P 的新位置。如果整张网格每个点都挪同样的距离，它只会平移。要解释为什么能弯，下一小步才需要选第二个位置来对照。</p>
           </section>
           <section class="reader-panel" data-panel="compare" hidden>
-            <h3>同一行代码，为什么 P、Q 摆得不一样？</h3>
-            <p>时间和材质都相同。换成同一列的 P，原始 Z 从 1 变成 0，只有高亮的 <code>v.vertex.z</code> 换了输入。两点因此可以在同一时刻读到不同的正弦值，各自挪动不同的距离，这一列网格就弯了。</p>
+            <h3>固定这一帧，只换顶点，哪一项会变？</h3>
+            <p>保留 P 的结果。沿同一列的 +Z 再取一个点，叫它 Q，特意选在离原点 1 单位的 <code>(0, 0, 1)</code>。这样 x、y、时间、材质全都相同，只需追高亮的 <code>v.vertex.z</code> 从 0 变成 1。</p>
+            <p>开启位置项时，Q 比 P 多加一个 <code>1 × _InvWaveLength</code>。沿用刚才的加法、取正弦和乘振幅，就能在同一帧比较两点各挪了多少。</p>
             <table id="pair-math" class="pair-math">
               <thead><tr><th scope="col">同一帧</th><th scope="col">黄点 P (0, 0, 0)</th><th scope="col">蓝点 Q (0, 0, 1)</th></tr></thead>
               <tbody>
-                <tr><th scope="row">时间给的角</th><td></td><td></td></tr>
-                <tr><th scope="row">位置给的角</th><td></td><td></td></tr>
-                <tr><th scope="row">两个角相加</th><td></td><td></td></tr>
+                <tr><th scope="row">时间项</th><td></td><td></td></tr>
+                <tr><th scope="row">x 项</th><td></td><td></td></tr>
+                <tr><th scope="row">y 项</th><td></td><td></td></tr>
+                <tr><th scope="row">z 项</th><td></td><td></td></tr>
+                <tr><th scope="row">四项相加</th><td></td><td></td></tr>
                 <tr><th scope="row">取 sin</th><td></td><td></td></tr>
                 <tr><th scope="row"><code>offset.x</code></th><td></td><td></td></tr>
               </tbody>
             </table>
             <p class="action"><strong>试一遍</strong>　用手算参数停在 1 秒，P 向右 0.5，Q 在原位。关掉「计入位置项」，看 Q 的位置角变成 0，两个点现在都向右 0.5。再播放，整张网格一起平移。</p>
+            <p>到这里算出了网格轮廓。下一节继续看 P，单独追踪它身上那一小块水纹的颜色从哪里读来。</p>
             <a class="next" href="#uv">下一节 · 分开看轮廓和水纹 →</a>
           </section>
-          <button type="button" id="reader-next">下一步 · 代入 Q 的坐标 →</button>
         </article>
         <article data-lesson="uv" hidden>
           <h2>轮廓停住，水纹还能流吗？</h2>
