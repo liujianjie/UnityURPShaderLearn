@@ -1,6 +1,6 @@
 # Chapter 11 · 序列帧动画
 
-用「下一步」跟着同一个点完成七步计算。 [离线逐步教程（HTML）](Chapter11-ImageSequenceAnimation.html)
+跟着同一个点算出 UV，或直接进入 [第 8 节 · 时间换帧](Chapter11-ImageSequenceAnimation.html#row-sign)、[第 9 节 · 格内换点](Chapter11-ImageSequenceAnimation.html#change-uv)、[第 10 节 · 顶排起播](Chapter11-ImageSequenceAnimation.html#top-start)。
 
 ## 时间怎么变成图集上的一个取样位置？
 
@@ -37,3 +37,28 @@ uv.y /= _VerticalAmount;
 ### V 是负数时为什么还能读到一格？
 
 以 `Repeat` 采样为例，图集沿纵向重复。低于原图底边一点，等价于采样原图靠顶边的同一位置。`−0.0625 + 1 = 0.9375`，所以实际取到的是图集顶排第 3 格里的点，依旧在那格的四分之一宽、半高处。`row = 0` 读取底排，`row = 1` 越过底边后读取顶排，后续再向下移。行组号每增长 8，采样 V 少 1，`Repeat` 下就回到同一排。若使用 `Clamp`，负 V 会被限制在底边。 [Unity Repeat 采样规则](https://docs.unity3d.com/2022.3/Documentation/ScriptReference/TextureWrapMode.Repeat.html)
+
+### 本章应该用 `row` 还是 `-row`？
+
+按这张 `boom.png` 的美术顺序，换排要减 `row`。左上角是刚亮起的小火点，每一排从左往右播放，下一排在它下面。V 从图集底边向上量，向下一格就要减去一格高。起点要单独定。源码里的 `-row` 和 `+row` 在帧 0 都等于 0，因此两种写法都从底排起播。本项目已导入的 `boom` 纹理，U、V 的 Wrap Mode 均为 Repeat。 [原图](../Assets/Textures/Chapter11/boom.png) · [Shader 的纵向偏移](../Assets/Shaders/Chapter11/Chapter11-ImageSequenceAnimation.shader#L61)
+
+为了分清「时间播到第几帧」和「实际取到哪张小图」，给原图从左上往右、逐排向下编号 0～63。固定同一个片元 `i.uv = (0.25, 0.5)`，每过 0.025 秒，时间帧号加 1。
+
+| 时刻 | 时间帧号 | 源码 `-row` | 改为 `+row` | 顶排起播 `7 - row` |
+| --- | ---: | --- | --- | --- |
+| 0.000 秒 | 0 | 图 56，左下 | 图 56，左下 | 图 0，左上 |
+| 0.175 秒 | 7 | 图 63，右下 | 图 63，右下 | 图 7，右上 |
+| 0.200 秒 | 8 | 图 0，越过底边接到顶排 | 图 48，底排往上一排 | 图 8，顶排往下一排 |
+| 0.400 秒 | 16 | 图 8，顶排往下一排 | 图 40，再往上一排 | 图 16，再往下一排 |
+
+以帧 8 为例，两边都回到最左列。源码把 V 从 `0.5/8` 减到 `(0.5 − 1)/8 = −0.0625`，Repeat 后是 `0.9375`，所以视觉上会从底排跳到顶排。改用加号，`(0.5 + 1)/8 = 0.1875`，落在从底往上第 2 排。到了下一次换排，源码继续向下，从顶排进入第 2 排。 [逐帧对照](Chapter11-ImageSequenceAnimation.html#row-sign)
+
+如果帧号 0 就要对应图 0，纵向偏移用 `_VerticalAmount - 1.0 - row`。顶排的底边比图集底边高 7 格，所以偏移依次为 7、6、5……0。播完 64 帧，Repeat 接回顶排。 [顶排起播演示](Chapter11-ImageSequenceAnimation.html#top-start)
+
+### 行列确定后，输入 UV 能跑出目标格吗？
+
+固定在 0.26 秒，`row = 1`、`column = 2`。源码选中顶排第 3 格，即图 2。片元 P 的格内 UV 为 `(0.25, 0.5)`，整图取色点 `(0.28125, 0.9375)` 落在透明处。换到片元 Q 的格内 UV `(0.5, 0.25)`，整图取色点变为 `((2 + 0.5)/8, 1 + (0.25 − 1)/8) = (0.3125, 0.90625)`，落在火点的亮部。它们显示的都是图 2，各自从这张小图的不同位置取色。 [固定时间，更换 UV](Chapter11-ImageSequenceAnimation.html#change-uv)
+
+固定输入 V 为 0.5，只沿水平方向看。第 3 格占据整图的 `2/8` 到 `3/8`，而采样 U 等于 `(2 + i.uv.x) / 8`。从左边线出发，输入 U 是 0.25 就走四分之一格，是 1 就到右边线，是 1.25 就穿过右边线、进入第 4 格四分之一格。列号一直是 2。纵向同理，从目标格的底边起算。 [Shader 的 UV 计算](../Assets/Shaders/Chapter11/Chapter11-ImageSequenceAnimation.shader#L61)
+
+本例 Quad 的两个输入分量都在 0～1，所以采样中心落在目标格内部或边上。换用超出这个范围的网格 UV，或通过材质 Tiling、Offset 把 UV 移出范围，就可能取到邻格。即使中心仍在格内，靠近格边时双线性过滤也可能混入邻格纹素的颜色。 [材质的 Tiling 与 Offset](../Assets/Materials/Chapter11/ImageSequenceAnimationMat.mat#L43) · [Unity 的纹理过滤](https://docs.unity3d.com/2022.3/Documentation/Manual/texture-type-default.html)

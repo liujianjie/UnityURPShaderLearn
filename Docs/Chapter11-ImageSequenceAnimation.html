@@ -69,7 +69,7 @@
 
     .step-index {
       display: grid;
-      grid-template-columns: repeat(7, minmax(0, 1fr));
+      grid-template-columns: repeat(10, minmax(0, 1fr));
       padding: 0;
       margin: 0 0 clamp(1.5rem, 3vw, 2.5rem);
       border-block: 1px solid var(--rule);
@@ -217,10 +217,10 @@
       font-size: 0.87rem;
     }
 
-    @media (max-width: 850px) {
-      .step-index { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-      .step-index li:nth-child(n+5) { border-top: 1px solid var(--rule); }
-      .step-index li:nth-child(5) { border-left: 0; }
+    @media (max-width: 1050px) {
+      .step-index { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+      .step-index li:nth-child(n+6) { border-top: 1px solid var(--rule); }
+      .step-index li:nth-child(6) { border-left: 0; }
     }
     @media (max-width: 720px) {
       .lesson-body { grid-template-columns: minmax(0, 1fr); gap: 1.15rem; }
@@ -229,8 +229,8 @@
       .page { width: calc(100% - 1.75rem); }
       .step-index { grid-template-columns: repeat(3, minmax(0, 1fr)); }
       .step-index li:nth-child(n+4) { border-top: 1px solid var(--rule); }
-      .step-index li:nth-child(5) { border-left: 1px solid var(--rule); }
-      .step-index li:nth-child(4), .step-index li:nth-child(7) { border-left: 0; }
+      .step-index li:nth-child(6) { border-left: 1px solid var(--rule); }
+      .step-index li:nth-child(3n+1) { border-left: 0; }
       .step-index a { gap: 0.38rem; padding-inline: 0.44rem; }
       .material-settings > div { grid-template-columns: minmax(0, 1fr); }
     }
@@ -537,6 +537,62 @@
     }
     #chapter11-sequence-uv .sequence-atlas-source { background: var(--atlas-ground); }
 
+    .lesson[data-visual="lab"] .lesson-body { grid-template-columns: minmax(0, 1fr); gap: 0.7rem; }
+    .lesson[data-visual="lab"] article p { max-width: 60em; margin: 0.42rem 0; }
+    .lesson[data-visual="lab"] article h2 { margin-bottom: 0.65rem; }
+    .atlas-lab { width: 100%; }
+    .lab-toolbar, .timeline-presets, .uv-ranges, .uv-ranges label {
+      display: flex; align-items: center; flex-wrap: wrap; gap: 0.45rem 0.85rem;
+    }
+    .lab-toolbar { justify-content: space-between; }
+    .lab-toolbar label { font-weight: 700; }
+    .atlas-lab small { font-size: 0.8rem; font-weight: 400; color: var(--quiet); }
+    .atlas-lab input[type="range"] { accent-color: var(--focus); cursor: pointer; }
+    .lab-toolbar .nav-actions { flex-wrap: wrap; }
+    .lab-toolbar .nav-actions button { min-height: 2.35rem; padding: 0.25rem 0.65rem; }
+    #lab-frame { display: block; width: 100%; margin: 0.55rem 0; }
+    .timeline-presets button {
+      padding: 0.1rem 0.45rem; border: 1px solid var(--rule); border-radius: 0.2rem;
+      background: var(--sheet); color: var(--focus); font: inherit; font-size: 0.82rem; cursor: pointer;
+    }
+    .timeline-presets button:hover, .atlas-lab button[aria-pressed="true"] { background: var(--focus-fill); border-color: var(--focus); }
+    .uv-ranges { margin: 0.8rem 0; gap: 0.5rem 2rem; }
+    .uv-ranges output { min-width: 3em; font-variant-numeric: tabular-nums; }
+    .lab-state { margin: 0.85rem 0; padding: 0.45rem 0.7rem; background: var(--muted); border-left: 3px solid var(--focus); font-variant-numeric: tabular-nums; }
+    .lab-maps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.1rem 1.5rem; }
+    .sample-case { min-width: 0; --pin: #83ffe1; }
+    .sample-case + .sample-case { --pin: #ffdf76; }
+    .sample-case h3 { margin: 0; font-size: 1.07rem; }
+    .cell-address { margin: 0.2rem 0 0.5rem; font-weight: 700; color: var(--focus); }
+    .sample-images { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 0.7rem; align-items: end; }
+    .sample-map, .cell-crop { position: relative; aspect-ratio: 1; background-color: #1d2825; background-image: var(--lesson-atlas-image); }
+    .sample-map { margin-left: 0.75rem; background-size: 100% 100%; }
+    .row-arrow { position: absolute; left: -0.57rem; border-left: 2px solid var(--focus); }
+    .row-arrow::after { content: ""; position: absolute; bottom: 0; left: -0.23rem;
+      border: 0.18rem solid transparent; border-bottom: 0; border-top: 0.3rem solid var(--focus); }
+    [data-mode="plus"] .row-arrow::after { top: 0; bottom: auto; transform: rotate(180deg); }
+    .sample-map::before { content: ""; position: absolute; inset: 0; pointer-events: none;
+      background-image: linear-gradient(to right, var(--atlas-grid) 1px, transparent 1px), linear-gradient(to bottom, var(--atlas-grid) 1px, transparent 1px);
+      background-size: 12.5% 12.5%; }
+    .cell-crop { background-size: 800% 800%; outline: 2px solid var(--pin); outline-offset: -2px; }
+    .now-cell, .last-cell { position: absolute; width: 12.5%; height: 12.5%; border: 2px solid var(--pin); }
+    .last-cell { border: 1px dashed white; }
+    .map-dot, .crop-dot { position: absolute; width: 0.38rem; height: 0.38rem; border-radius: 50%;
+      transform: translate(-50%, -50%); background: var(--pin); box-shadow: 0 0 0 1px #101916; }
+    .crop-dot { width: 0.85rem; height: 0.85rem; border: 2px solid var(--pin); background: transparent; }
+    .cell-move { margin: 0.5rem 0 0.25rem; }
+    .sample-math { white-space: pre-line; font: 0.84rem/1.65 "Cascadia Mono", Consolas, "Microsoft YaHei UI", monospace; color: var(--quiet); }
+    .atlas-lab[data-lesson="change-uv"] .lab-maps { grid-template-columns: minmax(0, 1fr); max-width: 44rem; margin-inline: auto; }
+    .atlas-lab[data-lesson="change-uv"] .sample-images { grid-template-columns: 1fr 1fr; }
+    .atlas-lab[data-lesson="change-uv"] .cell-crop { outline: 0; background-size: 400% 400%; }
+    .atlas-lab[data-lesson="change-uv"] .cell-crop::before {
+      content: ""; position: absolute; inset: 25%; border: 2px solid var(--pin);
+    }
+    @media (max-width: 680px) {
+      .lab-maps { grid-template-columns: minmax(0, 1fr); }
+      .sample-case + .sample-case { border-left: 0; border-top: 1px solid var(--rule); padding: 0.8rem 0 0; }
+    }
+
     .atlas-preview {
       width: min(100%, 23rem);
       aspect-ratio: 1;
@@ -614,7 +670,7 @@
     <header class="masthead">
       <p class="chapter">Unity URP · 第 11 章</p>
       <h1>时间怎样变成图集 UV？</h1>
-      <p class="lead">跟着一帧爆炸动画，算出平面上的一个点该去贴图哪里取颜色。用「下一步」依次看图和计算。</p>
+      <p class="lead">跟着一帧爆炸动画，算出平面上的一个点该去贴图哪里取颜色。点「下一节」跟着推导，也可以从第 8 节开始逐帧比较换排方向。</p>
     </header>
 
     <nav aria-label="教程步骤">
@@ -626,6 +682,9 @@
         <li><a href="#offset"><span class="step-number">5</span> 挪格子</a></li>
         <li><a href="#atlas-uv"><span class="step-number">6</span> 换刻度</a></li>
         <li><a href="#repeat"><span class="step-number">7</span> 重复取色</a></li>
+        <li><a href="#row-sign"><span class="step-number">8</span> 时间换帧</a></li>
+        <li><a href="#change-uv"><span class="step-number">9</span> 格内换点</a></li>
+        <li><a href="#top-start"><span class="step-number">10</span> 顶排起播</a></li>
       </ol>
     </nav>
 
@@ -680,7 +739,7 @@ float column = time - row * _HorizontalAmount;</code></pre>
 
           <article id="offset" data-visual="coordinates" data-caption="图中放大了图集的左下角。空心点从左下第一格出发，右移两格、下移一格，到了实心点。">
             <h2 tabindex="-1">按行列把 P 移到目标格</h2>
-            <p>已知要<strong>右移 2 格、下移 1 格</strong>。先拿一小格的宽和高当作单位 1，坐标从<strong>整张图集的左下角</strong>起量。左下第一格里的 P 此时是 <code>(0.25, 0.5)</code> 格。</p>
+            <p>前面算出 <code>column = 2</code>、<code>row = 1</code>。源码在横向加列号、纵向减行号，因此这次<strong>右移 2 格、下移 1 格</strong>。先拿一小格的宽和高当作单位 1，坐标从<strong>整张图集的左下角</strong>起量。左下第一格里的 P 此时是 <code>(0.25, 0.5)</code> 格。</p>
             <pre><code>half2 uv = i.uv + half2(column, -row);</code></pre>
             <p><code>half2(column, -row)</code> 把两个偏移写成一对，前一个加在横向 U，后一个加在纵向 V。</p>
             <div class="calculation">
@@ -717,6 +776,29 @@ uv.y /= _VerticalAmount;</code></pre>
               <summary>播完 64 帧后怎样回到原来的格？</summary>
               <p>帧号每加 64，列号相同，行号加 8。换成整图 UV 后，V 刚好少 1，等于向下移了一张完整贴图。Repeat 会取到同一位置。采样若用 Clamp，负 V 会限制在底边。</p>
             </details>
+          </article>
+
+          <article id="row-sign" data-visual="lab" data-caption="实线框是当前帧，虚线框是对照帧。图左的箭头标出换排方向，越过边缘时箭头分在上下两端。点「同列 +8 帧」可以只看纵向变化。">
+            <h2 tabindex="-1">时间走一帧，框会跳到哪里？</h2>
+            <p><strong>这张爆炸图从左上角的小火点开始，逐排向下播。V 向上增大，所以换排要减 <code>row</code>。</strong>但源码从底排起步。下面两边都固定平面上的 P = (0.25, 0.5)，只有时间在走。</p>
+            <p>原图左上角记作图 0，从左到右、从上到下数到图 63。先点一次「下一帧」看 <b>7 → 8</b>，两边都从最右列回到最左列，再看框各自落在哪一排。接着试 <b>15 → 16</b>，看下一次换排。</p>
+          </article>
+
+          <article id="change-uv" data-visual="lab" data-caption="亮框标出帧号 10 的目标格，圆点是实际取色位置。放大图在框外多显示半格。顶排上方接着重复图的底排。">
+            <h2 tabindex="-1">行列定了，UV 还能跑出这格吗？</h2>
+            <p>暂停在 <strong>0.26 秒，帧号 10</strong>。目标是顶排第 3 格。先只看横向：它左边已有 2 格，所以左边线在整图的 <code>2/8</code>，右边线在 <code>3/8</code>。整图采样坐标是 <strong><code>U = (2 + i.uv.x) / 8</code></strong>。</p>
+            <p><code>i.uv.x</code> 表示从这格左边起，再往右走几格。先点「原来的 P」走 0.25 格，再点「右边线」走满 1 格，最后点「越过右边」走 1.25 格。三次的列号都是 2，看圆点怎样穿过同一个框。</p>
+            <p>纵向也一样，从格子底边往上量。本例 Quad 的 UV 范围是 0～1，材质平铺为 (1, 1)、偏移为 (0, 0)，因此采样中心落在目标格内部或边上。滑块也能试格外输入，例如增大材质平铺后传进来的 UV。</p>
+            <details><summary>圆点在格边时，会读到哪边的颜色？</summary><p>圆点表示采样中心。使用双线性过滤时，GPU 会按距离混合周围纹素的颜色；靠近两格共用的边线时，邻格也可能参与取色。</p></details>
+          </article>
+
+          <article id="top-start" data-visual="lab" data-caption="两种写法都向下换排，右边把第 0 帧放到了顶排。拖到帧 63 再前进一帧，可以看到完整一轮如何接回左上角。">
+            <h2 tabindex="-1">怎样让第 0 帧就播左上角的火点？</h2>
+            <p>先定起点。把每格高度当作 1，从图集<strong>底边</strong>往上量，8 排的底边刻度依次是 0 到 7。顶排从 <b>7</b> 开始，下一排从 <b>6</b> 开始，所以第 <code>row</code> 组的纵向偏移就是 <strong>7 − row</strong>。</p>
+            <pre><code>half2 uv = i.uv + half2(column, _VerticalAmount - 1.0 - row);
+uv.x /= _HorizontalAmount;
+uv.y /= _VerticalAmount;</code></pre>
+            <p>对照下面的第 0 帧，再试一次 <b>7 → 8</b>。「顶排起播」依次取图 0 到图 63，正好从火点播到余火。这里采样的是普通 PNG 图集，按原图的排布和网格 UV 的 V 轴方向就能定符号。</p>
           </article>
         </div>
 
@@ -789,6 +871,55 @@ uv.y /= _VerticalAmount;</code></pre>
                 </div>
                 <div class="local-axis"><span>U 向右</span><span>V 向上</span></div>
               </div>
+              <div class="atlas-lab" data-panel="lab" hidden>
+                <div class="time-controls" id="time-controls">
+                  <div class="lab-toolbar">
+                    <label for="lab-frame">时间轴 <small>每帧 0.025 秒</small></label>
+                    <div class="nav-actions">
+                      <button type="button" id="back-frame">上一帧</button>
+                      <button type="button" id="advance-frame" class="next">下一帧</button>
+                      <button type="button" id="skip-row">同列 +8 帧</button>
+                      <button type="button" id="play-frames">慢放</button>
+                    </div>
+                  </div>
+                  <input type="range" id="lab-frame" min="0" max="64" step="1" value="7">
+                  <div class="timeline-presets" aria-label="跳到换排前一帧">
+                    <small>跳到起始帧</small>
+                    <button type="button" data-jump="0">起点 0</button>
+                    <button type="button" data-jump="7">7 → 8</button>
+                    <button type="button" data-jump="15">15 → 16</button>
+                    <button type="button" data-jump="63">63 → 64</button>
+                  </div>
+                </div>
+                <div class="uv-controls" id="uv-controls" hidden>
+                  <div class="lab-toolbar"><strong>改变输入 i.uv</strong>
+                    <div class="nav-actions">
+                      <button type="button" data-uv="0.25,0.5">原来的 P</button>
+                      <button type="button" data-uv="0.5,0.25">火点上的 Q</button>
+                      <button type="button" data-uv="1,0.5">右边线 · U = 1</button>
+                      <button type="button" data-uv="1.25,0.5">越过右边 · U = 1.25</button>
+                    </div>
+                  </div>
+                  <div class="uv-ranges">
+                    <label>U 向右 <input id="lab-u" type="range" min="-0.25" max="1.25" step="0.05" value="0.25"><output for="lab-u" id="read-u">0.25</output></label>
+                    <label>V 向上 <input id="lab-v" type="range" min="-0.25" max="1.25" step="0.05" value="0.5"><output for="lab-v" id="read-v">0.5</output></label>
+                  </div>
+                </div>
+                <p class="lab-state" id="lab-state"></p>
+                <div class="lab-maps" id="lab-maps"></div>
+                <template id="lab-card">
+                  <section class="sample-case">
+                    <h3></h3>
+                    <p class="cell-address"></p>
+                    <div class="sample-images">
+                      <div><div class="sample-map" role="img"><i class="last-cell"></i><i class="now-cell"></i><i class="map-dot"></i><i class="row-arrow" hidden></i><i class="row-arrow" hidden></i></div><small>boom.png 整图 · V ↑</small></div>
+                      <div><div class="cell-crop" role="img"><i class="crop-dot"></i></div><small>选中格放大 · U →</small></div>
+                    </div>
+                    <p class="cell-move"></p>
+                    <div class="sample-math"></div>
+                  </section>
+                </template>
+              </div>
             </div>
           </div>
           <figcaption id="figure-caption">本章真实使用的 boom.png。每一格是一张小图，完整贴图共有 8 列、8 行。</figcaption>
@@ -796,7 +927,7 @@ uv.y /= _VerticalAmount;</code></pre>
       </div>
 
       <div class="lesson-navigation" id="lesson-navigation" hidden>
-        <span id="step-count" class="step-count" role="status">第 1 步 / 共 7 步</span>
+        <span id="step-count" class="step-count" role="status">第 1 步 / 共 10 步</span>
         <div class="nav-actions" role="group" aria-label="切换教程步骤">
           <button type="button" id="previous" disabled>← 上一步</button>
           <button type="button" id="next" class="next">下一步 →</button>
@@ -828,7 +959,8 @@ uv.y /= _VerticalAmount;</code></pre>
       const cellY = localV - row;
       const rawU = cellX / columns;
       const rawV = cellY / rows;
-      const wrappedV = rawV - Math.floor(rawV);
+      const repeatCoordinate = (value) => value - Math.floor(value);
+      const wrappedV = repeatCoordinate(rawV);
       const panel = (name) => root.querySelector('[data-panel="' + name + '"]');
       const element = (name) => root.querySelector("[data-" + name + "]");
       const setPercent = (name, value) => root.style.setProperty(name, value * 100 + "%");
@@ -923,6 +1055,189 @@ uv.y /= _VerticalAmount;</code></pre>
       setPercent("--atlas-wrapped-y", (1 - wrappedV) / heightWithRepeat);
       setPercent("--atlas-move", (wrappedV - rawV) / heightWithRepeat);
 
+      const lab = panel("lab");
+      const byId = (id) => document.getElementById(id);
+      const timeline = byId("lab-frame");
+      const uInput = byId("lab-u");
+      const vInput = byId("lab-v");
+      const cycle = columns * rows;
+      const timeFrames = { "row-sign": columns - 1, "top-start": 0 };
+      const modes = {
+        source: { title: "源码 · −row", offset: (r) => -r },
+        plus: { title: "改用 +row", offset: (r) => r },
+        top: { title: "顶排起播 · 7 − row", offset: (r) => rows - 1 - r }
+      };
+      let labLesson;
+      let cards = [];
+      let compareDistance = 1;
+      let playTimer = null;
+
+      function sampleAt(index, mode, u, v) {
+        const group = Math.floor(index / columns);
+        const col = index % columns;
+        const offset = modes[mode].offset(group);
+        const x = (col + u) / columns;
+        const y = (offset + v) / rows;
+        const sampledY = repeatCoordinate(y);
+        const bottomRow = ((offset % rows) + rows) % rows;
+        const topRow = rows - 1 - bottomRow;
+        return { col, x, y, sampledY, topRow, picture: topRow * columns + col };
+      }
+
+      function place(node, x, y) {
+        node.style.left = (x * 100) + "%";
+        node.style.top = (y * 100) + "%";
+      }
+
+      function rowArrow(node, from, to) {
+        node.style.top = (Math.min(from, to) * 100 / rows) + "%";
+        node.style.height = (Math.abs(to - from) * 100 / rows) + "%";
+        node.hidden = false;
+      }
+
+      function paintCard(card, index, u, v, uvOnly) {
+        const mode = card.dataset.mode;
+        const p = sampleAt(index, mode, u, v);
+        const group = Math.floor(index / columns);
+        const address = "图 " + p.picture + " · 从上第 " + (p.topRow + 1) + " 排，从左第 " + (p.col + 1) + " 列";
+        card.querySelector(".cell-address").textContent = address;
+        const map = card.querySelector(".sample-map");
+        const crop = card.querySelector(".cell-crop");
+        map.setAttribute("aria-label", "整图选中" + address + "，取色 UV " + pair(p.x, p.sampledY));
+        crop.setAttribute("aria-label", "图 " + p.picture + " 放大，输入 UV " + pair(u, v));
+        // 第 9 步在目标格四周各显示半格，整个放大窗口横纵各宽两格。
+        const margin = uvOnly ? 0.5 : 0;
+        const span = 1 + 2 * margin;
+        crop.style.backgroundPosition = (100 * (p.col - margin) / (columns - span)) + "% " + (100 * (p.topRow - margin) / (rows - span)) + "%";
+        place(card.querySelector(".now-cell"), p.col / columns, p.topRow / rows);
+        place(card.querySelector(".map-dot"), p.x, 1 - p.sampledY);
+        place(card.querySelector(".crop-dot"), (u + margin) / span, (1 - v + margin) / span);
+
+        const ghost = card.querySelector(".last-cell");
+        const arrows = card.querySelectorAll(".row-arrow");
+        for (const arrow of arrows) arrow.hidden = true;
+        ghost.hidden = uvOnly || index === 0;
+        let movement;
+        if (uvOnly) {
+          const outside = u < 0 || u > 1 || v < 0 || v > 1;
+          const onGridLine = Number.isInteger(u) || Number.isInteger(v);
+          if (onGridLine) {
+            movement = outside ? "格外 · 圆点落在邻格的边线上。" : "格边 · 圆点正好落在目标格的边线上。";
+          } else {
+            const sampledRow = rows - 1 - Math.floor(p.sampledY * rows);
+            const sampledCol = Math.floor(p.x * columns);
+            movement = (outside ? "格外" : "格内") + " · 圆点落在从上第 " + (sampledRow + 1) + " 排、第 " + (sampledCol + 1) + " 列（图 " + (sampledRow * columns + sampledCol) + "）。";
+          }
+          if (v === 1) movement += " 这里是整图接缝：顶边与底边相接。";
+        } else if (index === 0) {
+          movement = mode === "top" ? "起点在左上，先播刚点亮的小火点。" : "起点在左下，先播爆炸末段的余火。";
+        } else {
+          const prior = sampleAt(index - compareDistance, mode, u, v);
+          place(ghost, prior.col / columns, prior.topRow / rows);
+          let direction = "同排向右一格";
+          if (prior.topRow !== p.topRow) {
+            const columnMove = prior.col === p.col ? "列不变，" : "回到最左列，";
+            direction = columnMove + (mode === "plus" ? "V 向上一格" : "V 向下一格");
+            if (Math.abs(prior.topRow - p.topRow) === rows - 1) {
+              rowArrow(arrows[0], prior.topRow + 0.5, mode === "plus" ? 0 : rows);
+              rowArrow(arrows[1], mode === "plus" ? rows : 0, p.topRow + 0.5);
+              direction += mode === "plus" ? "，越过顶边后 Repeat 接到底排" : "，越过底边后 Repeat 接到顶排";
+            } else {
+              rowArrow(arrows[0], prior.topRow + 0.5, p.topRow + 0.5);
+            }
+          }
+          movement = "图 " + prior.picture + " → 图 " + p.picture + "　" + direction + "。";
+        }
+        card.querySelector(".cell-move").textContent = movement;
+
+        const vTerm = mode === "top" ? " + 7 − " + group : (mode === "plus" ? " + " : " − ") + group;
+        const uLine = "U = (" + number(u) + " + " + p.col + ") / 8 = " + number(p.x);
+        const vLine = "V = (" + number(v) + vTerm + ") / 8 = " + number(p.y);
+        card.querySelector(".sample-math").textContent = uLine + "\n" + vLine
+          + (p.y < 0 || p.y >= 1 ? " → Repeat " + number(p.sampledY) : "");
+      }
+
+      function drawLab() {
+        const uvOnly = labLesson === "change-uv";
+        const index = uvOnly ? frame : timeFrames[labLesson];
+        const u = uvOnly ? Number(uInput.value) : localU;
+        const v = uvOnly ? Number(vInput.value) : localV;
+        const sec = uvOnly ? seconds : index / framesPerSecond;
+        byId("lab-state").textContent = sec.toFixed(3) + " 秒 × 40 = " + number(sec * framesPerSecond) + " → 帧号 " + index
+          + "　·　row = " + Math.floor(index / columns) + "，column = " + (index % columns)
+          + "　·　输入 UV " + pair(u, v);
+        if (uvOnly) {
+          byId("read-u").textContent = number(u);
+          byId("read-v").textContent = number(v);
+          for (const button of lab.querySelectorAll("[data-uv]")) {
+            button.setAttribute("aria-pressed", String(button.dataset.uv === [u, v].join(",")));
+          }
+        } else {
+          timeline.value = index;
+          timeline.setAttribute("aria-valuetext", sec.toFixed(3) + " 秒，帧号 " + index);
+          byId("back-frame").disabled = index === 0;
+          byId("advance-frame").disabled = index === cycle;
+          byId("skip-row").disabled = index + columns > cycle;
+        }
+        for (const card of cards) paintCard(card, index, u, v, uvOnly);
+      }
+
+      function stopPlayback() {
+        clearInterval(playTimer);
+        playTimer = null;
+        byId("play-frames").textContent = "慢放";
+      }
+
+      function openLab(id) {
+        labLesson = id;
+        lab.dataset.lesson = id;
+        compareDistance = 1;
+        const uvOnly = id === "change-uv";
+        byId("time-controls").hidden = uvOnly;
+        byId("uv-controls").hidden = !uvOnly;
+        const visibleModes = uvOnly ? ["source"] : ["source", id === "row-sign" ? "plus" : "top"];
+        cards = visibleModes.map((mode) => {
+          const card = byId("lab-card").content.firstElementChild.cloneNode(true);
+          card.dataset.mode = mode;
+          card.querySelector("h3").textContent = modes[mode].title;
+          if (uvOnly) card.querySelector(".cell-crop + small").textContent = "框内宽 1 格 · 四周为邻格";
+          return card;
+        });
+        byId("lab-maps").replaceChildren(...cards);
+        drawLab();
+      }
+
+      function setFrame(index, distance = 1) {
+        compareDistance = distance;
+        timeFrames[labLesson] = index;
+        drawLab();
+      }
+
+      timeline.addEventListener("input", () => { stopPlayback(); setFrame(Number(timeline.value)); });
+      for (const button of lab.querySelectorAll("[data-jump]")) {
+        button.addEventListener("click", () => { stopPlayback(); setFrame(Number(button.dataset.jump)); });
+      }
+      byId("advance-frame").addEventListener("click", () => { stopPlayback(); setFrame(timeFrames[labLesson] + 1); });
+      byId("back-frame").addEventListener("click", () => { stopPlayback(); setFrame(timeFrames[labLesson] - 1); });
+      byId("skip-row").addEventListener("click", () => { stopPlayback(); setFrame(timeFrames[labLesson] + columns, columns); });
+      byId("play-frames").addEventListener("click", () => {
+        if (playTimer !== null) { stopPlayback(); return; }
+        if (timeFrames[labLesson] === cycle) setFrame(0);
+        byId("play-frames").textContent = "暂停";
+        playTimer = setInterval(() => {
+          setFrame(timeFrames[labLesson] + 1);
+          if (timeFrames[labLesson] === cycle) stopPlayback();
+        }, 550);
+      });
+      for (const input of [uInput, vInput]) input.addEventListener("input", drawLab);
+      for (const button of lab.querySelectorAll("[data-uv]")) {
+        button.addEventListener("click", () => {
+          [uInput.value, vInput.value] = button.dataset.uv.split(",");
+          drawLab();
+        });
+      }
+
+
       const lesson = document.getElementById("lesson");
       const articles = [...lesson.querySelectorAll("article")];
       const links = [...document.querySelectorAll(".step-index a")];
@@ -934,13 +1249,16 @@ uv.y /= _VerticalAmount;</code></pre>
       let active = 0;
 
       function showStep(index) {
+        stopPlayback();
         active = index;
         const article = articles[active];
+        lesson.dataset.visual = article.dataset.visual;
         for (const page of articles) page.hidden = page !== article;
         for (const diagram of diagrams) diagram.hidden = diagram.dataset.panel !== article.dataset.visual;
         if (article.dataset.visual === "coordinates") {
           updateCoordinates(article.dataset.scale === "uv");
         }
+        if (article.dataset.visual === "lab") openLab(article.id);
         links.forEach((link, offset) => {
           if (offset === active) link.setAttribute("aria-current", "step");
           else link.removeAttribute("aria-current");
@@ -948,6 +1266,7 @@ uv.y /= _VerticalAmount;</code></pre>
         caption.textContent = article.dataset.caption;
         previous.disabled = active === 0;
         next.disabled = active === articles.length - 1;
+        next.textContent = active === articles.length - 1 ? "已到最后一节" : "下一节 · " + links[active + 1].lastChild.textContent.trim() + " →";
         stepCount.textContent = "第 " + (active + 1) + " 步 / 共 " + articles.length + " 步";
       }
 
