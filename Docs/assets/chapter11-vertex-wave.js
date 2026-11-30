@@ -13,19 +13,16 @@
     uv: "将原图贴在各三角形上。黄色 P 是网格中心顶点，下面的原图标出它的采样位置。",
     shadow: "上层是水面，下层是竖直平行光在地面的投影。比较水面黄点与地面方点的横坐标。"
   };
-  const state = { step: "motion", time: 1, part: "time" };
+  const state = { step: "motion", time: 1 };
   const mesh = byId("mesh");
   const trace = byId("trace");
   const texture = document.querySelector(".source-map img");
   const frameButtons = [...document.querySelectorAll("[data-time]")];
-  const readerButtons = [...document.querySelectorAll("[data-read]")];
   const quarterAngles = ["0", "π/2", "π", "3π/2", "2π", "5π/2"];
   const amber = "#ffc77c";
-  const blue = "#bad5ff";
   const mint = "#a4e7ca";
   const divisions = 12;
   const middle = divisions / 2;
-  const qRow = middle + divisions / 4;
   const grid = Array.from({ length: divisions + 1 }, (_, row) =>
     Array.from({ length: divisions + 1 }, (_, col) => ({
       x: 4 * col / divisions - 2, y: 0, z: 4 * row / divisions - 2,
@@ -33,17 +30,11 @@
     }))
   );
   const p = grid[middle][middle];
-  const q = grid[qRow][middle];
   let waterPattern;
   let animation = null;
 
-  function comparingPoints() {
-    return state.step === "phase" && state.part === "compare";
-  }
-
   function parameters() {
     const params = { ...presets[byId("preset").value] };
-    if (comparingPoints() && !byId("position-term").checked) params.spatial = 0;
     if (state.step === "uv") {
       if (!byId("geometry").checked) params.magnitude = 0;
       if (!byId("scroll").checked) params.speed = 0;
@@ -293,13 +284,6 @@
     drawSurface(ctx, current, textured ? waterPattern : wash, repeat(state.time * params.speed));
     wireframe(ctx, current, textured);
     outline(ctx, rest, "#cfdecbbe", true);
-    if (comparingPoints()) {
-      ctx.strokeStyle = "#f5fad3";
-      ctx.lineWidth = 2.5;
-      path(ctx, current.slice(middle, qRow + 1).map(row => row[middle]));
-      ctx.stroke();
-      probe(ctx, rest[qRow][middle], current[qRow][middle], blue, "Q");
-    }
     probe(ctx, rest[middle][middle], actualP, amber, "P");
     axes(ctx, height, depth);
   }
@@ -345,96 +329,10 @@
       ctx.fill();
     }
     curve(p, amber, false);
-    if (comparingPoints()) curve(q, blue, true);
-  }
-
-  function drawSineCircle(angle) {
-    const { ctx, width, height } = surface(byId("sine-circle"));
-    const cx = width / 2, cy = height / 2;
-    const radius = 30;
-    const dot = { x: cx + radius * Math.cos(angle), y: cy - radius * Math.sin(angle) };
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = "#94a99a";
-    path(ctx, [{ x: 7, y: cy }, { x: width - 7, y: cy }]);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(cx, cy, radius, 0, 2 * Math.PI);
-    ctx.stroke();
-    path(ctx, [{ x: cx, y: cy }, dot]);
-    ctx.stroke();
-    ctx.strokeStyle = "#99612b";
-    ctx.lineWidth = 2;
-    path(ctx, [{ x: dot.x, y: cy }, dot]);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(dot.x, dot.y, 4, 0, 2 * Math.PI);
-    ctx.fillStyle = "#99521a";
-    ctx.fill();
-    ctx.fillStyle = "#355e4d";
-    ctx.font = '11px Consolas, monospace';
-    ctx.fillText("+1", cx - 7, cy - radius - 6);
-    ctx.fillText("0", width - 7, cy + 4);
-    ctx.fillText("−1", cx - 7, cy + radius + 12);
-  }
-
-  function renderReader(params, t) {
-    const timeAngle = formatAngle(params.frequency * t);
-    const startAngle = formatAngle(positionAngle(p, params));
-    const spatial = factor(params.spatial);
-    const amplitude = fixed(params.magnitude);
-    const preset = byId("preset");
-    const caption = byId("scope-formula");
-    byId("reader-frame").textContent = preset.selectedOptions[0].textContent + " · " + fixed(t) + " s";
-    switch (state.part) {
-      case "time":
-        byId("time-term-math").textContent = factor(params.frequency) + " 弧度/秒 × " + fixed(t) + " 秒 → " + timeAngle + " 弧度";
-        caption.textContent = "P 的时间项　" + factor(params.frequency) + " × " + fixed(t) + " → " + timeAngle + " 弧度";
-        break;
-      case "position": {
-        const lines = ["x", "y", "z"].map(axis => axis + " 项　" + p[axis] + " × " + spatial + " → " + formatAngle(p[axis] * params.spatial));
-        const terms = [p.x, p.y, p.z].map(value => formatAngle(value * params.spatial));
-        lines.push("起始角　" + terms.join(" + ") + " → " + startAngle + " 弧度");
-        byId("position-term-math").textContent = lines.join("\n");
-        caption.textContent = "P 的位置项　" + terms.join(" + ") + " → " + startAngle + " 弧度";
-        break;
-      }
-      case "offset": {
-        const sum = phaseAt(p, t, params);
-        const dx = displacement(p, t, params);
-        drawSineCircle(sum);
-        byId("offset-term-math").textContent = [
-          "送入 sin 的角　" + timeAngle + " + " + startAngle + " → " + formatAngle(sum) + " 弧度",
-          "取正弦　sin(" + formatAngle(sum) + ") → " + fixed(Math.sin(sum)),
-          "offset.x　" + fixed(Math.sin(sum)) + " × " + amplitude + " → " + signed(dx),
-          "本帧 X = 原始 X + offset.x　" + p.x + " + (" + signed(dx) + ") → " + signed(p.x + dx),
-          "本帧 P　(" + signed(p.x + dx) + ", " + p.y + ", " + p.z + ")"
-        ].join("\n");
-        caption.textContent = "P　sin(" + timeAngle + " + " + startAngle + ") × " + amplitude + " → " + signed(dx);
-        break;
-      }
-      case "compare": {
-        const rows = byId("pair-math").tBodies[0].rows;
-        caption.textContent = "Q　sin(" + timeAngle + " + " + formatAngle(positionAngle(q, params)) + ") × " + amplitude + " → " + signed(displacement(q, t, params));
-        for (const [column, vertex] of [p, q].entries()) {
-          const coordinates = [vertex.x, vertex.y, vertex.z];
-          const terms = coordinates.map(value => formatAngle(value * params.spatial));
-          const total = phaseAt(vertex, t, params);
-          const sine = fixed(Math.sin(total));
-          const values = [
-            factor(params.frequency) + " × " + fixed(t) + " → " + timeAngle,
-            ...coordinates.map((value, i) => value + " × " + spatial + " → " + terms[i]),
-            [timeAngle, ...terms].join(" + ") + " → " + formatAngle(total),
-            "sin(" + formatAngle(total) + ") → " + sine,
-            sine + " × " + amplitude + " → " + signed(displacement(vertex, t, params))
-          ];
-          values.forEach((value, row) => { rows[row].cells[column + 1].textContent = value; });
-        }
-        break;
-      }
-    }
   }
 
   function render() {
+    if (state.step === "phase") return;
     const params = parameters();
     const t = state.time;
     const dt = displacement(p, t, params);
@@ -444,9 +342,9 @@
     frameButtons.forEach(button => button.setAttribute("aria-pressed", Number(button.dataset.time) === t));
     drawMesh(params);
 
-    if (state.step === "motion" || state.step === "phase") {
+    if (state.step === "motion") {
       drawTrace(params);
-      byId("trace-value").textContent = "P " + signed(dt) + (comparingPoints() ? "  /  Q " + signed(displacement(q, t, params)) : "");
+      byId("trace-value").textContent = "P " + signed(dt);
     }
     switch (state.step) {
       case "motion":
@@ -456,9 +354,6 @@
           "offset.x　" + fixed(Math.sin(timeAngle)) + " × " + fixed(params.magnitude) + " → " + signed(dt),
           "P′ ≈ (" + signed(dt) + ", 0, 0)"
         ].join("\n");
-        break;
-      case "phase":
-        renderReader(params, t);
         break;
       case "uv": {
         const sampleV = p.v + t * params.speed;
@@ -497,42 +392,14 @@
     for (const controls of document.querySelectorAll("[data-options]")) controls.hidden = controls.dataset.options !== state.step;
     byId("figure-title").textContent = titles[state.step];
     mesh.setAttribute("aria-label", descriptions[state.step]);
-    byId("q-key").hidden = true;
     byId("shadow-key").hidden = byId("shadow-strip").hidden = state.step !== "shadow";
     byId("texture-strip").hidden = state.step !== "uv";
-    byId("scope-formula").hidden = state.step !== "phase";
     byId("scope").hidden = !["motion", "phase"].includes(state.step);
-    if (state.step === "phase") selectPart("time");
-    else render();
+    document.querySelector(".experiment").hidden = state.step === "phase";
+    if (state.step !== "phase") render();
     const nav = document.querySelector(".steps");
     if (navigate && nav.getBoundingClientRect().top < 0) nav.scrollIntoView({ block: "start" });
   }
-
-  function selectPart(part) {
-    stop();
-    state.part = part;
-    byId("reader").dataset.part = part;
-    for (const button of readerButtons) button.setAttribute("aria-pressed", button.dataset.read === part);
-    for (const panel of byId("reader").querySelectorAll("[data-panel]")) panel.hidden = panel.dataset.panel !== part;
-    const compare = comparingPoints();
-    byId("figure-title").textContent = compare ? titles.phase : "原点 P 的本帧位移";
-    mesh.setAttribute("aria-label", compare ? descriptions.phase : descriptions.motion);
-    byId("q-key").hidden = !compare;
-    byId("position-term").closest("fieldset").hidden = !compare;
-    byId("scope-formula").classList.toggle("compare", compare);
-    byId("reader-next").disabled = compare;
-    render();
-  }
-
-  for (const button of readerButtons) {
-    button.addEventListener("click", () => selectPart(button.dataset.read));
-  }
-  byId("reader-next").addEventListener("click", () => {
-    const current = readerButtons.findIndex(button => button.dataset.read === state.part);
-    const nextButton = readerButtons[current + 1];
-    selectPart(nextButton.dataset.read);
-    if (byId("reader-next").disabled) nextButton.focus({ preventScroll: true });
-  });
 
   byId("play").addEventListener("click", () => {
     if (animation !== null) { stop(); return; }

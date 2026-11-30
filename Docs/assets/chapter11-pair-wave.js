@@ -4,6 +4,7 @@
   const curve = document.getElementById("pair-curve");
   const vertices = document.getElementById("pair-vertices");
   const position = document.getElementById("pair-position");
+  const slider = document.getElementById("pair-time");
   const buttons = [...document.querySelectorAll("[data-pair-time]")];
   const colors = ["#ffc77c", "#bad5ff"];
   const names = ["P", "Q"];
@@ -16,6 +17,12 @@
 
   function signed(value) {
     return (value >= 0.0005 ? "+" : "") + fixed(value);
+  }
+
+  function angle(step) {
+    const nearest = Math.round(step);
+    if (Math.abs(step - nearest) < 0.000001) return angleLabels[nearest];
+    return fixed(step * Math.PI / 2);
   }
 
   function prepare(canvas) {
@@ -83,7 +90,7 @@
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    const overlap = steps[0] === steps[1];
+    const overlap = Math.abs(steps[0] - steps[1]) < 0.000001;
     steps.forEach((step, i) => {
       const angle = step * Math.PI / 2;
       const px = x(angle), py = y(Math.sin(angle));
@@ -137,6 +144,8 @@
     const spatialSteps = [0, position.checked ? 1 : 0];
     const steps = spatialSteps.map(value => time + value);
     const offsets = steps.map(value => Math.sin(value * Math.PI / 2) * 0.5);
+    slider.value = time;
+    document.getElementById("pair-time-value").textContent = fixed(time) + " 秒";
     for (let i = 0; i < 2; i++) {
       const sine = Math.sin(steps[i] * Math.PI / 2);
       const z = i;
@@ -144,10 +153,10 @@
         ? "(0 + 0 + " + z + ") × π/2 = " + angleLabels[spatialSteps[i]]
         : "关闭 → 0";
       document.getElementById(i ? "pair-q" : "pair-p").textContent = [
-        "时间项  " + time + " × π/2 = " + angleLabels[time],
+        "时间项  " + fixed(time) + " × π/2 ≈ " + angle(time),
         "坐标项  " + spatialText,
-        "相加    " + angleLabels[time] + " + " + angleLabels[spatialSteps[i]] + " = " + angleLabels[steps[i]],
-        "sin 值  sin(" + angleLabels[steps[i]] + ") = " + fixed(sine),
+        "sin 输入 ≈ " + angle(time) + " + " + angle(spatialSteps[i]) + " = " + angle(steps[i]) + " 弧度",
+        "sin 值  ≈ " + fixed(sine),
         "X 位移  " + fixed(sine) + " × 0.5 = " + signed(offsets[i])
       ].join("\n");
     }
@@ -160,6 +169,10 @@
     time = Number(button.dataset.pairTime);
     render();
   }));
+  slider.addEventListener("input", () => {
+    time = Number(slider.value);
+    render();
+  });
   position.addEventListener("change", render);
   new ResizeObserver(render).observe(curve);
   new ResizeObserver(render).observe(vertices);
