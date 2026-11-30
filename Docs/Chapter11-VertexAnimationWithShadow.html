@@ -114,6 +114,19 @@
     .pair-math tbody tr:last-child { background: #e8eddd; font-weight: 700; }
     #reader-next { font-weight: 700; }
     #reader-next:disabled { color: var(--muted); background: transparent; cursor: default; opacity: .65; }
+    .point-lab { margin: 0 0 25px; padding: 15px; border: 1px solid #9bb8a9; background: #e5eee2; }
+    .point-lab h2 { font-size: clamp(23px, 2vw, 29px); }
+    .point-lab p { margin-top: 8px; }
+    .point-lab canvas { display: block; width: 100%; height: 210px; margin-top: 10px; background: #113d38; }
+    .point-legend { color: #31584a; font-size: 12px !important; }
+    .point-controls { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .point-controls button { font-size: 13px; }
+    .point-controls button[aria-pressed="true"] { background: #215244; color: white; border-color: #215244; }
+    .point-clock { display: flex; align-items: center; gap: 9px; margin-top: 10px; font-size: 13px; }
+    .point-clock input { flex: 1; min-width: 30px; accent-color: #32715c; }
+    .point-results { padding: 10px; margin-top: 10px; background: #f8faf1; border-left: 3px solid #43816b; }
+    .point-results output { display: block; font-size: 13px; line-height: 1.7; overflow-wrap: anywhere; white-space: pre-line; }
+    .point-source { margin: 8px 0; font-size: 12px; }
     .sine-read { display: flex; align-items: center; gap: 12px; margin-top: 9px; }
     #sine-circle { width: 108px; height: 94px; flex: none; }
     .sine-read figcaption { font-size: 13px; line-height: 1.65; }
@@ -232,6 +245,30 @@ o.pos = TransformObjectToHClip(v.vertex + offset);</pre>
           <a class="next" href="#phase">下一步 · 仍看 P，把完整的 offset.x 算一遍 →</a>
         </article>
         <article data-lesson="phase" id="reader" data-part="time" hidden>
+          <section class="point-lab" aria-label="一个顶点的坐标和位移实验">
+            <h2>一个顶点到底怎么移动？</h2>
+            <p><code>v.vertex</code> 是网格给出的<strong>原始位置</strong>。<code>offset</code> 是本帧要加上的位移。源码先令 <code>offset.yzw = 0</code>，再计算 <code>offset.x</code>，因此新位置由下面这行得到。</p>
+            <pre class="point-source">offset.x = sin(_Frequency * _Time.y
+    + v.vertex.x * _InvWaveLength
+    + v.vertex.y * _InvWaveLength
+    + v.vertex.z * _InvWaveLength) * _Magnitude;</pre>
+            <pre class="point-source">新位置 = v.vertex + offset
+       = (原始 x + offset.x, 原始 y, 原始 z)</pre>
+            <canvas id="point-diagram" role="img" aria-label="模型空间示意图，空心点代表原位置，黄点代表加上 X 位移后的新位置，箭头沿模型 X 轴。"></canvas>
+            <p class="point-legend">白色空心点是原位置，黄色实心点是新位置。黄色箭头从原位置沿模型 X 轴指出 <code>offset.x</code>，位置重合时显示为 0。</p>
+            <p>先保持 <strong>0 秒</strong>，依次选下面四个原始坐标。看图中空心点、箭头与下面的四项算式。切换坐标是在选<strong>另一个顶点</strong>。</p>
+            <div class="point-controls" role="group" aria-label="选择顶点原始坐标">
+              <button type="button" data-point="0,0,0" aria-pressed="true">原点 (0,0,0)</button>
+              <button type="button" data-point="1,0,0" aria-pressed="false">x=1</button>
+              <button type="button" data-point="0,1,0" aria-pressed="false">y=1</button>
+              <button type="button" data-point="0,0,1" aria-pressed="false">z=1</button>
+            </div>
+            <label class="point-clock">时间 <input id="point-time" type="range" min="0" max="4" step="0.01" value="0"><output id="point-time-value">0.00 秒</output></label>
+            <div class="point-results"><output id="point-calculation"></output></div>
+            <p>这个小实验选用方便手算的值，<code>_Frequency = π/2</code>，<code>_InvWaveLength = π/2</code>，<code>_Magnitude = 0.5</code>。这三个数来自材质参数，右侧的材质选项控制下方水面实验。本图使用单独的教学参数。</p>
+            <p>在 0 秒，任选 x、y 或 z 为 1，三个坐标项的和都会增加 π/2，因而得到相同的 <code>offset.x = +0.5</code>。固定其中一个坐标再拖动时间，看的就是<strong>同一个顶点</strong>随时间往返。</p>
+            <p>作者把原始 x、y、z 加进 <code>sin</code>，是为了让不同位置的顶点可以算出不同位移。这个公式取决于 <code>x+y+z</code>，坐标和相同的点会同样移动。下方水面在模型 XZ 平面上，它的 y 都是 0，所以 y 项在水面图里一直为 0。</p>
+          </section>
           <h2>这行 <code>offset.x</code> 在算什么？</h2>
           <p>仍看网格原点的黄点 <strong>P = (0, 0, 0)</strong>。下面这行要算的是 P 从空心原位向左或向右挪多远。<code>sin</code> 的括号里有四个加数，第一项用时间，后三项分别用原始 x、y、z。保持同一帧，沿源码顺序算到 P 的新位置。</p>
           <div class="source-caption"><a class="src" href="https://github.com/ding-yan-qing/UnityURPShader/blob/1742a1868a1ae68ec8fcb9b5db553088a3e82ec6/Assets/Shaders/Chapter11/Chapter11-VertexAnimationWIthShadow.shader#L64">顶点源码 · 第 64 行</a><output id="reader-frame"></output></div>
@@ -330,5 +367,6 @@ o.pos = TransformWorldToHClip(ApplyShadowBias(worldPos, worldNormal, _LightDirec
     <noscript><p>开启 JavaScript 即可操作网格、时间轴与取样实验。</p></noscript>
   </main>
   <script src="assets/chapter11-vertex-wave.js"></script>
+  <script src="assets/chapter11-point-lab.js"></script>
 </body>
 </html>
