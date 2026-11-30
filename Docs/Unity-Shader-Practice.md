@@ -21,7 +21,7 @@
 <a id="vertex-clip-position"></a>
 ## 为什么顶点着色器的 `SV_POSITION` 要写入裁剪坐标？
 
-第 11 章的序列帧 Shader 把 `pos` 声明为 `float4 pos : SV_POSITION`，并在 `vert` 中写入 `TransformObjectToHClip(v.vertex)`。`SV_POSITION` 是 GPU 用来识别绘制位置的系统语义。顶点阶段输出四分量的齐次裁剪坐标，光栅化阶段据此裁掉三角形越出相机视野的部分，再除以 `w`、映射到视口并确定覆盖的像素。 [序列帧 Shader](../Assets/Shaders/Chapter11/Chapter11-ImageSequenceAnimation.shader) · [Direct3D 光栅化阶段](https://learn.microsoft.com/en-us/windows-hardware/drivers/display/rasterizer-block)
+第 11 章的序列帧 Shader 把 `pos` 声明为 `float4 pos : SV_POSITION`，并在 `vert` 中写入 `TransformObjectToHClip(v.vertex)`。`SV_POSITION` 是 GPU 用来识别绘制位置的系统语义。GPU 根据顶点输出的四分量齐次裁剪坐标裁掉三角形越出视野的部分，将保留下来的每个顶点的 `xyz` 除以各自的 `w` 得到归一化设备坐标（NDC），再映射到视口。 [序列帧 Shader](../Assets/Shaders/Chapter11/Chapter11-ImageSequenceAnimation.shader) · [Direct3D 光栅化阶段](https://learn.microsoft.com/en-us/windows-hardware/drivers/display/rasterizer-block)
 
 URP 14.0.12 的 `SpaceTransforms.hlsl` 用内层 `mul` 先把模型坐标变到世界空间，外层 `mul` 再乘包含视图和投影变换的 `UNITY_MATRIX_VP`，从世界空间到达裁剪空间。
 
@@ -30,6 +30,12 @@ return mul(GetWorldToHClipMatrix(), mul(GetObjectToWorldMatrix(), float4(positio
 ```
 
 例如固定场景里的一个点，向右平移相机并保持朝向，点的世界坐标保持原值，沿相机右轴的坐标却会减小，所以投影向画面左边移。 [URP 14 顶点变换示例](https://docs.unity3d.com/Packages/com.unity.render-pipelines.universal@14.0/manual/writing-shaders-urp-basic-unlit-structure.html) · [裁剪坐标怎样变成屏幕坐标](Graphics-Fundamentals.md#homogeneous-clip-space)
+
+### 到了 `frag`，`i.pos` 和 `i.uv` 各是什么坐标？
+
+`frag` 读到的 `i.pos.xy` 是当前片元在渲染目标上的像素坐标，`i.pos.z` 是用于深度比较的设备深度。两个阶段共用 `v2f` 的字段声明，但 `vert` 写 `o.pos` 时处理的是一个顶点。GPU 用三个顶点的裁剪坐标确定三角形覆盖了哪些像素，再给每个片元提供它自己的 `i.pos`。[HLSL 的 SV_Position 语义](https://learn.microsoft.com/en-us/windows/win32/direct3dhlsl/dx-graphics-hlsl-semantics#direct3d-9-vpos-and-direct3d-10-sv_position)
+
+例如在 Direct3D 中，视口铺满一张 `5 × 5` 像素的图，左上角是原点，`x` 向右、`y` 向下。三角形盖住正中央时，中心在 NDC 中的 `xy` 是 `(0, 0)`，映射到图上是从左、从上各数 `5 / 2 = 2.5` 个像素，所以这个片元的 `i.pos.xy` 是 `(2.5, 2.5)`。同一个片元的 `i.uv` 由 GPU 在三个顶点的 `o.uv` 之间插值得到，表示这块表面对应的纹理位置。[Direct3D 视口映射](https://learn.microsoft.com/en-us/windows/win32/direct3d11/d3d10-graphics-programming-guide-rasterizer-stage-getting-started)
 
 如果光照等计算需要在片元阶段读取世界坐标，本章示例可以在 `v2f` 中加上 `float3 positionWS : TEXCOORD1`。`TEXCOORD0` 已传 UV，`TEXCOORD1` 用来传三个世界坐标分量。`vert` 中先求世界坐标，再用它求 `SV_POSITION` 所需的裁剪坐标。
 
