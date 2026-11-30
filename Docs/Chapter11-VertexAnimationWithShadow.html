@@ -127,6 +127,19 @@
     .point-results { padding: 10px; margin-top: 10px; background: #f8faf1; border-left: 3px solid #43816b; }
     .point-results output { display: block; font-size: 13px; line-height: 1.7; overflow-wrap: anywhere; white-space: pre-line; }
     .point-source { margin: 8px 0; font-size: 12px; }
+    .pair-lab { margin: 0 0 25px; padding: 15px; background: #fdfbf1; border: 1px solid #9bb8a9; }
+    .pair-lab h2 { font-size: clamp(24px, 2vw, 31px); }
+    .pair-lab h3 { margin: 15px 0 0; font-size: 16px; }
+    .pair-lab p { margin-top: 8px; }
+    .pair-lab canvas { display: block; width: 100%; height: 235px; margin: 10px 0 0; background: #113d38; }
+    .pair-time { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .pair-time button { font: 13px var(--mono); }
+    .pair-time button[aria-pressed="true"] { background: #215244; color: white; border-color: #215244; }
+    .pair-switch { display: flex; align-items: center; gap: 7px; margin: 10px 0; font-size: 14px; }
+    .pair-values { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+    .pair-values div { min-width: 0; padding: 9px; background: #e8eddd; border-top: 3px solid #b7772c; }
+    .pair-values div + div { border-color: #6785c1; }
+    .pair-values output { display: block; margin-top: 5px; font: 12px/1.7 var(--mono); white-space: pre-line; overflow-wrap: anywhere; }
     .sine-read { display: flex; align-items: center; gap: 12px; margin-top: 9px; }
     #sine-circle { width: 108px; height: 94px; flex: none; }
     .sine-read figcaption { font-size: 13px; line-height: 1.65; }
@@ -245,6 +258,34 @@ o.pos = TransformObjectToHClip(v.vertex + offset);</pre>
           <a class="next" href="#phase">下一步 · 仍看 P，把完整的 offset.x 算一遍 →</a>
         </article>
         <article data-lesson="phase" id="reader" data-part="time" hidden>
+          <section class="pair-lab" aria-label="同一帧的两个顶点为什么错开">
+            <h2>两个顶点，为什么会错开？</h2>
+            <p>因为同一帧的时间相同，原始坐标却可以不同。坐标项给 <code>sin</code> 的输入多加了一段，让两个顶点在同一时刻读到曲线上的不同位置，算出的 X 位移就可能不同。</p>
+            <p>沿用上一实验，固定黄点 <strong>P = (0, 0, 0)</strong>。为了看位置项的作用，在同一列沿模型 +Z 取蓝点 <strong>Q = (0, 0, 1)</strong>。两点用同一个时间、同一组教学参数。</p>
+            <pre class="point-source">offset.x = sin(_Frequency * _Time.y
+  + v.vertex.x * _InvWaveLength
+  + v.vertex.y * _InvWaveLength
+  + v.vertex.z * _InvWaveLength) * _Magnitude;</pre>
+            <p>教学参数为 <code>_Frequency = π/2</code>、<code>_InvWaveLength = π/2</code>、<code>_Magnitude = 0.5</code>。先点 <strong>0 秒</strong>，看图中黄点 P 在 <code>sin(0)</code>，蓝点 Q 在 <code>sin(π/2)</code>。纵坐标是 <code>sin</code> 的结果。</p>
+            <canvas id="pair-curve" role="img" aria-label="同一条正弦曲线，黄点 P 和蓝点 Q 标示两个顶点本帧输入的角度与正弦结果。"></canvas>
+            <div class="pair-time" role="group" aria-label="设置两个顶点共同的时间">
+              <span>同一帧</span>
+              <button type="button" data-pair-time="0" aria-pressed="true">0 秒</button>
+              <button type="button" data-pair-time="1" aria-pressed="false">1 秒</button>
+              <button type="button" data-pair-time="2" aria-pressed="false">2 秒</button>
+              <button type="button" data-pair-time="3" aria-pressed="false">3 秒</button>
+            </div>
+            <label class="pair-switch"><input id="pair-position" type="checkbox" checked>把原始坐标项加进 sin</label>
+            <div class="pair-values">
+              <div><strong>黄点 P · (0, 0, 0)</strong><output id="pair-p"></output></div>
+              <div><strong>蓝点 Q · (0, 0, 1)</strong><output id="pair-q"></output></div>
+            </div>
+            <h3>曲线上的高度怎样变成顶点移动？</h3>
+            <p>分别把两个正弦值乘 <code>_Magnitude = 0.5</code>，得到这一帧各自的 <code>offset.x</code>。下图两行代表水面上相隔 1 个模型单位的 P、Q。空心圆是原始位置，实心圆是本帧新位置，水平距离就是 X 位移。</p>
+            <canvas id="pair-vertices" role="img" aria-label="同一帧两个顶点的 X 位移，空心圆是原位，实心圆是本帧位置。"></canvas>
+            <p><strong>试一遍</strong>　在 0 秒观察 P 在原位、Q 向右 0.5。点 1 秒，P 向右 0.5，Q 回到原位。再停在 1 秒关掉坐标项，两个点都读到 <code>sin(π/2)</code>，位移都变成 +0.5。</p>
+            <p>这里因为 P、Q 的 x、y 都是 0，只有 z 项不同。源码中的 x、y 项也按同样方式参与相加。两个坐标的和相同，就会得到相同的输入；某些时刻不同输入的正弦值也可能相同。</p>
+          </section>
           <section class="point-lab" aria-label="一个顶点的坐标和位移实验">
             <h2>一个顶点到底怎么移动？</h2>
             <p><code>v.vertex</code> 是网格给出的<strong>原始位置</strong>。<code>offset</code> 是本帧要加上的位移。源码先令 <code>offset.yzw = 0</code>，再计算 <code>offset.x</code>，因此新位置由下面这行得到。</p>
@@ -368,5 +409,6 @@ o.pos = TransformWorldToHClip(ApplyShadowBias(worldPos, worldNormal, _LightDirec
   </main>
   <script src="assets/chapter11-vertex-wave.js"></script>
   <script src="assets/chapter11-point-lab.js"></script>
+  <script src="assets/chapter11-pair-wave.js"></script>
 </body>
 </html>
