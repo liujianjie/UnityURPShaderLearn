@@ -46,6 +46,14 @@ P 向右 0.5，Q 留在原位，连着这两个位置的一列网格就弯了。
 
 同一帧关闭坐标项后，P、Q 输入相同，位移也相同。此公式的坐标项等于 `(x+y+z) × _InvWaveLength`，坐标和相同就会得到相同的输入。不同输入也可能因为正弦的对称和周期得到相同的值，所以不同位置在某一帧的位移不一定不同。[对照同一帧的曲线位置和顶点位移](Chapter11-VertexAnimationWithShadow.html#phase)
 
+## 为什么去掉顶点 y 项看起来没有变化？
+
+此处 `v.vertex.y` 来自网格的原始模型坐标。如果所有顶点的模型空间 y 都是 0，那么 `v.vertex.y * _InvWaveLength` 对每个顶点都是 0，去掉这一项不会改变正弦的输入。物体后来在场景里平移或旋转，是对顶点计算之后的坐标变换，不能从场景中的世界高度直接判断这里的 `y`。
+
+学习工程的水面预制体引用 `water_fall.fbx`。直接读取该 FBX 的 164 个原始几何顶点，y 最小值和最大值均为 0，符合这一现象。此结果来自 FBX 原始数据，尚未通过 Unity Editor 再读取导入后的 `Mesh.vertices`。[水面预制体的网格引用](../Assets/Prefabs/Chapter11/Water.prefab#L43) · [FBX 导入设置](../Assets/Models/water_fall.fbx.meta#L38)
+
+若其他网格的模型空间 y 不同，y 项会为不同顶点加入不同的正弦输入，去掉它可能改变运动。若所有顶点的 y 相同但不为 0，这一项给各点加的是同一个常量，去掉后可能改变整体的动画相位。
+
 ## 水纹和阴影各跟着什么动？
 
 顶点位移改变水面网格的位置和形状。UV 滚动改变网格上同一点读取纹理的位置，使水纹相对网格流动。这两处计算分别在顶点函数里完成，最后同一片水面会同时呈现两种变化。[参考 Shader](https://github.com/ding-yan-qing/UnityURPShader/blob/1742a1868a1ae68ec8fcb9b5db553088a3e82ec6/Assets/Shaders/Chapter11/Chapter11-VertexAnimationWIthShadow.shader#L62-L68)
