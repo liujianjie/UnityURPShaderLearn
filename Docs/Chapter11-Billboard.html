@@ -70,10 +70,10 @@ upDir = normalize(cross(normalDir, rightDir));</pre><p>先用教学例子逐步�
 <p class="note">当 N 接近物体空间 ±Y 时，原来的参考 Y 与 N 接近平行，叉积接近零，右方向不稳定；源码改用 Z 作参考。参考方向 A 不一定等于最终的 U，切换参考轴时方向也可能跳变。</p>
 </section>
 <section class="section" id="vertex">
-<div class="tag">04 / REBUILD</div><h2>为什么要移动 P？</h2>
-<p class="lead">改变 P 的位置，是为了让画出的广告牌转向相机。P 是板子的一个角，GPU 按四个角的位置画出板面的两个三角形。如果沿用原顶点，板面就维持原来的朝向，贴在板上的图从侧面看会显得很窄。</p>
+<div class="tag">04 / REBUILD</div><h2>为什么沿 R、U 摆顶点，整块板就会转？</h2>
+<p class="lead">四个角都沿新方向重新摆放后，连出来的横边沿 R，竖边沿 U，整块板就转到了这两条边撑出的平面。先跟着右上角 P 走一遍，再看它左边和下边的两个角，板面的变化就在这两条边上。</p>
 <div class="section-lab" data-lab="vertex">
- <div class="lab-visual"><div class="lab-caption"><b>04 · 从 O 沿新轴走到 P′</b><span>可拖动旋转视角</span></div><div class="lab-view" data-view role="img" aria-label="沿新轴分步重建顶点的三维实验">正在加载三维实验…</div><p class="lab-hint">先点「再沿 U 走」，对照白点 P 和橙点 P′。再点「看整块板」，拖动画面，从侧面对照白框和绿板的上沿。</p></div>
+ <div class="lab-visual"><div class="lab-caption"><b>04 · 从摆一个角到连两条边</b><span>可拖动旋转视角</span></div><div class="lab-view" data-view role="img" aria-label="沿新轴分步重建顶点并观察两条板边的三维实验">正在加载三维实验…</div><p class="lab-hint">点「再沿 U 走」看橙点 P′，再点「连两条边」。蓝箭头从左上角 L′ 接到 P′，绿箭头从右下角 B′ 接到 P′。</p></div>
  <div class="lab-aside"><h3>先算相对中心的偏移，再重建</h3><pre>float3 centerOffs =
     v.vertex.xyz - center;
 float3 localPos = center

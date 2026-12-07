@@ -158,26 +158,39 @@
 
   startLab('vertex', {
     options: `<label>旋转中心 <select data-center><option value="actual">源码：O = (0, 0, 0)</option><option value="teaching">教学假设：O = (2, 0, 0)</option></select></label>`,
-    steps: ['求偏移', '沿 R 走', '再沿 U 走', '看整块板'],
+    steps: ['求偏移', '沿 R 走', '再沿 U 走', '连两条边'],
     draw(v, ui, out, step) {
       const shifted = ui.querySelector('[data-center]').value === 'teaching';
       const O = shifted ? vec(2,0,0) : origin(), offset = vec(1,1,0), P = O.clone().add(offset);
-      const R = vec(1,0,0), U = vec(0,.8,-.6), N = vec(0,.6,.8);
+      const R = vec(1,0,0), U = vec(0,.8,-.6);
       const Rpoint = O.clone().add(R), result = Rpoint.clone().add(U);
-      v.axes(); v.dot(O,0xffffff,'O'); v.dot(P,0xffffff,'P 原',vec(-.55,.25,0)); v.line(O,P,0xffffff,true);
+      v.dot(O, 0xffffff, 'O');
       const old = [vec(-1,-1,0),vec(1,-1,0),vec(1,1,0),vec(-1,1,0)].map(p => p.add(O));
       old.forEach((p,i) => v.line(p,old[(i+1)%4],0xffffff,true));
-      if (step >= 1) { v.arrow(O,R,0x82c7ec,'1 × R',vec(.1,-.22,0)); v.dot(Rpoint,0x82c7ec); }
-      if (step >= 2) { v.arrow(Rpoint,U,0xa9dfb4); v.label('1 × U',Rpoint.clone().addScaledVector(U,.5),'#a9dfb4',vec(.55,0,0)); v.dot(result,0xffb361,'P′ 新',vec(.15,.2,0)); }
-      if (step >= 3) {
-        const corners = [R.clone().negate().sub(U),R.clone().sub(U),R.clone().add(U),R.clone().negate().add(U)].map(p => p.add(O));
-        v.plane(corners,0xa9dfb4); v.arrow(O,N,0xff9274,'新板法线 N',vec(-.75,-.1,0));
+      if (step === 3) {
+        const leftTop = O.clone().sub(R).add(U);
+        const rightBottom = Rpoint.clone().sub(U);
+        const leftBottom = O.clone().sub(R).sub(U);
+        const topEdge = result.clone().sub(leftTop);
+        const rightEdge = result.clone().sub(rightBottom);
+        v.plane([leftBottom, rightBottom, result, leftTop], 0xa9dfb4);
+        v.arrow(leftTop, topEdge, 0x82c7ec);
+        v.arrow(rightBottom, rightEdge, 0xa9dfb4);
+        v.label('2R', leftTop.clone().lerp(result, .5), '#82c7ec', vec(.3,.43,0));
+        v.label('2U', rightBottom.clone().lerp(result, .5), '#a9dfb4', vec(1.1,0,0));
+        v.dot(leftTop, 0x82c7ec, 'L′', vec(-.23,.18,0));
+        v.dot(rightBottom, 0xa9dfb4, 'B′', vec(.88,-.19,0));
+        v.dot(result, 0xffb361, 'P′', vec(.95,.22,0));
+        out.innerHTML = `<strong>P′ = O + R + U = ${tuple(result)}</strong><br><span>横边 L′ → P′。两点都沿 U 走 1，沿 R 一左一右。从 L′ 到 P′，走的是 2R = ${tuple(topEdge)}。</span><br><span>竖边 B′ → P′。两点都沿 R 走 1，沿 U 一下一上。从 B′ 到 P′，走的是 2U = ${tuple(rightEdge)}。</span>`;
+        return;
       }
+      v.axes(); v.dot(P,0xffffff,'P 原',vec(-.55,.25,0)); v.line(O,P,0xffffff,true);
+      if (step >= 1) { v.arrow(O,R,0x82c7ec,'1 × R',vec(.1,-.22,0)); v.dot(Rpoint,0x82c7ec); }
+      if (step === 2) { v.arrow(Rpoint,U,0xa9dfb4); v.label('1 × U',Rpoint.clone().addScaledVector(U,.5),'#a9dfb4',vec(.55,0,0)); v.dot(result,0xffb361,'P′ 新',vec(.15,.2,0)); }
       const lines = [
         `centerOffs = P − O = ${tuple(P)} − ${tuple(O)} = (1, 1, 0)。先获得相对中心的偏移。`,
         `O + 1 × R = ${tuple(O)} + ${tuple(R)} = ${tuple(Rpoint)}。`,
-        `O + 1 × R + 1 × U = ${tuple(Rpoint)} + ${tuple(U)} = ${tuple(result)}。`,
-        `P′ = O + 1 × R + 1 × U + 0 × N = ${tuple(result)}。用四个角的新位置画出绿板，板面就朝向 N。`
+        `O + 1 × R + 1 × U = ${tuple(Rpoint)} + ${tuple(U)} = ${tuple(result)}。`
       ];
       out.innerHTML = `<strong>${lines[step]}</strong><br><span>${shifted ? '非零中心仅为教学假设；源码的 center 固定为 0。' : '源码 center 是物体空间原点。白框是原板，绿色是新板。'}</span>`;
     }
