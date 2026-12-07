@@ -70,18 +70,21 @@ upDir = normalize(cross(normalDir, rightDir));</pre><p>先用教学例子逐步�
 <p class="note">当 N 接近物体空间 ±Y 时，原来的参考 Y 与 N 接近平行，叉积接近零，右方向不稳定；源码改用 Z 作参考。参考方向 A 不一定等于最终的 U，切换参考轴时方向也可能跳变。</p>
 </section>
 <section class="section" id="vertex">
-<div class="tag">04 / REBUILD</div><h2>沿新轴重新走一遍，顶点为什么就转了？</h2>
-<p class="lead">顶点原来相对中心的偏移是 (x, y, z)。保留这三个数，改成沿新轴 R、U、N 分别走相同距离，得到新位置 P′；每个顶点都这样做，整块板就转了。</p>
+<div class="tag">04 / REBUILD</div><h2>为什么要移动 P？</h2>
+<p class="lead">改变 P 的位置，是为了让画出的广告牌转向相机。P 是板子的一个角，GPU 按四个角的位置画出板面的两个三角形。如果沿用原顶点，板面就维持原来的朝向，贴在板上的图从侧面看会显得很窄。</p>
 <div class="section-lab" data-lab="vertex">
- <div class="lab-visual"><div class="lab-caption"><b>04 · 从 O 沿新轴走到 P′</b><span>可拖动旋转视角</span></div><div class="lab-view" data-view role="img" aria-label="沿新轴分步重建顶点的三维实验">正在加载三维实验…</div><p class="lab-hint">按步骤观察从 O 沿 R 走 1、再沿 U 走 1。白色原点 P 与新点 P′ 都按原物体空间坐标显示。</p></div>
- <div class="lab-aside"><h3>先算相对中心的偏移，再重建</h3><pre>float3 centerOffs = v.vertex.xyz - center;
+ <div class="lab-visual"><div class="lab-caption"><b>04 · 从 O 沿新轴走到 P′</b><span>可拖动旋转视角</span></div><div class="lab-view" data-view role="img" aria-label="沿新轴分步重建顶点的三维实验">正在加载三维实验…</div><p class="lab-hint">先点「再沿 U 走」，对照白点 P 和橙点 P′。再点「看整块板」，拖动画面，从侧面对照白框和绿板的上沿。</p></div>
+ <div class="lab-aside"><h3>先算相对中心的偏移，再重建</h3><pre>float3 centerOffs =
+    v.vertex.xyz - center;
 float3 localPos = center
-                + rightDir * centerOffs.x
-                + upDir * centerOffs.y
-                + normalDir * centerOffs.z;</pre><p>按步骤看偏移怎样沿新轴放回去，再切换非零中心的教学例，观察为什么要先减中心、最后再加回。</p><div class="lab-controls" data-controls></div><div class="lab-readout" data-readout aria-live="polite"></div></div>
+    + rightDir * centerOffs.x
+    + upDir * centerOffs.y
+    + normalDir * centerOffs.z;
+o.pos = UnityObjectToClipPos(
+    float4(localPos, 1));</pre><p>保留相对中心的三个偏移量，沿新轴走出新位置 P′。再把 P′ 转为绘制用的裁剪空间坐标，存入 <code>o.pos</code>。</p><div class="lab-controls" data-controls></div><div class="lab-readout" data-readout aria-live="polite"></div></div>
 </div>
 <p>先减 <code>center</code> 是为了围绕它旋转：假设中心改为 O = (2, 0, 0)，顶点 P = (3, 1, 0)，先得到偏移 P − O = (1, 1, 0)。用本节的 R、U 重新摆放后，再加回 O，结果是 (2, 0, 0) + R + U = (3, 0.8, −0.6)，因此顶点围绕 O 而不是原点转。</p>
-<p class="note">本 Shader 的 center 固定为 (0, 0, 0)，上面非零中心是为了说明减法而假设的教学例。图中三根轴在物体空间正交；非均匀缩放后世界空间轴未必仍正交。随后 UnityObjectToClipPos 才将新位置送往裁剪空间。</p>
+<p class="note">本 Shader 的 center 固定为 (0, 0, 0)，上面非零中心是为了说明减法而假设的教学例。图中三根轴在物体空间正交；非均匀缩放后世界空间轴未必仍正交。</p>
 </section>
 <section class="section" id="space-meaning"><div class="tag">空间对照 / 先观察再算</div><h2>这是把顶点转过去，还是只换一套坐标读数？</h2>
 <p class="lead">这段 Shader 让顶点的位置改变：输入的原顶点和输出的 P′ 都用<strong>原物体空间</strong>表示。世界 → 灯光则让同一个点保持原位，只换用灯光的坐标轴读数。</p>

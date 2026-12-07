@@ -158,7 +158,7 @@
 
   startLab('vertex', {
     options: `<label>旋转中心 <select data-center><option value="actual">源码：O = (0, 0, 0)</option><option value="teaching">教学假设：O = (2, 0, 0)</option></select></label>`,
-    steps: ['求偏移', '沿 R 走', '再沿 U 走', '加 N 分量'],
+    steps: ['求偏移', '沿 R 走', '再沿 U 走', '看整块板'],
     draw(v, ui, out, step) {
       const shifted = ui.querySelector('[data-center]').value === 'teaching';
       const O = shifted ? vec(2,0,0) : origin(), offset = vec(1,1,0), P = O.clone().add(offset);
@@ -171,13 +171,13 @@
       if (step >= 2) { v.arrow(Rpoint,U,0xa9dfb4); v.label('1 × U',Rpoint.clone().addScaledVector(U,.5),'#a9dfb4',vec(.55,0,0)); v.dot(result,0xffb361,'P′ 新',vec(.15,.2,0)); }
       if (step >= 3) {
         const corners = [R.clone().negate().sub(U),R.clone().sub(U),R.clone().add(U),R.clone().negate().add(U)].map(p => p.add(O));
-        v.plane(corners,0xa9dfb4); v.arrow(O,N,0xff9274,'N × 0',vec(-.75,-.1,0));
+        v.plane(corners,0xa9dfb4); v.arrow(O,N,0xff9274,'新板法线 N',vec(-.75,-.1,0));
       }
       const lines = [
         `centerOffs = P − O = ${tuple(P)} − ${tuple(O)} = (1, 1, 0)。先获得相对中心的偏移。`,
         `O + 1 × R = ${tuple(O)} + ${tuple(R)} = ${tuple(Rpoint)}。`,
         `O + 1 × R + 1 × U = ${tuple(Rpoint)} + ${tuple(U)} = ${tuple(result)}。`,
-        `P′ = O + 1 × R + 1 × U + 0 × N = ${tuple(result)}。四个顶点都重建，绿色板转向。`
+        `P′ = O + 1 × R + 1 × U + 0 × N = ${tuple(result)}。用四个角的新位置画出绿板，板面就朝向 N。`
       ];
       out.innerHTML = `<strong>${lines[step]}</strong><br><span>${shifted ? '非零中心仅为教学假设；源码的 center 固定为 0。' : '源码 center 是物体空间原点。白框是原板，绿色是新板。'}</span>`;
     }

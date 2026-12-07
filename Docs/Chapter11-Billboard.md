@@ -2,14 +2,17 @@
 
 [交互教程：跟着一组数构造坐标轴](Chapter11-Billboard.html) · [Shader 源码](../Assets/Shaders/Chapter11/Chapter11-Billboard.shader)
 
-## 顶点为什么会转向相机？
+## 为什么要改变顶点 P 的位置？
 
-顶点着色器先把相机位置从世界空间转到物体空间，再从物体空间原点 `center` 指向相机，得到朝向 `normalDir`。以它为新 Z 轴，通过叉积求出新 X 轴 `rightDir` 和新 Y 轴 `upDir`。原顶点相对中心的三个分量分别沿这三条新轴重新摆放，整个网格就围绕中心改变朝向；这发生在顶点着色器中，不会修改物体的 Transform。
+改变顶点位置，是为了让 GPU 画出转向相机的板面。`P` 是 Quad 的一个角。`normalDir` 给出板面应该朝向的方向，GPU 根据四个角的位置画出组成板面的两个三角形。如果顶点还在原来的位置，板面就保留原来的朝向，贴在板上的树木图片从侧面看会显得很窄。
+
+顶点着色器先把相机位置从世界空间转到物体空间，再从物体空间原点 `center` 指向相机，得到朝向 `normalDir`。以它为新 Z 轴，通过叉积求出新 X 轴 `rightDir` 和新 Y 轴 `upDir`。每个角相对中心的三个分量分别沿这三条新轴重新摆放。`localPos` 是角在物体空间里的新位置，`o.pos` 是后续绘制用的裁剪空间坐标。
 
 ```hlsl
 float3 centerOffs = v.vertex.xyz - center;
 float3 localPos = center + rightDir * centerOffs.x
                  + upDir * centerOffs.y + normalDir * centerOffs.z;
+o.pos = UnityObjectToClipPos(float4(localPos, 1));
 ```
 
 例如原来的 Quad 位于物体空间 XY 平面，顶点偏移 `(1, 1, 0)` 重建后是 `center + rightDir + upDir`。它沿新右轴和新上轴各走 1，因而跟随新坐标轴一起转。`center` 在此 Shader 中固定为物体空间原点；网格不以该点为中心时，会绕该原点转。
