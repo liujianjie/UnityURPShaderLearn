@@ -73,7 +73,7 @@ upDir = normalize(cross(normalDir, rightDir));</pre><p>先用教学例子逐步�
 <div class="tag">04 / REBUILD</div><h2>为什么沿 R、U 摆顶点，整块板就会转？</h2>
 <p class="lead">四个角都沿新方向重新摆放后，连出来的横边沿 R，竖边沿 U，整块板就转到了这两条边撑出的平面。先跟着右上角 P 走一遍，再看它左边和下边的两个角，板面的变化就在这两条边上。</p>
 <div class="section-lab" data-lab="vertex">
- <div class="lab-visual"><div class="lab-caption"><b>04 · 从摆一个角到连两条边</b><span>可拖动旋转视角</span></div><div class="lab-view" data-view role="img" aria-label="沿新轴分步重建顶点并观察两条板边的三维实验">正在加载三维实验…</div><p class="lab-hint">点「再沿 U 走」看橙点 P′，再点「连两条边」。蓝箭头从左上角 L′ 接到 P′，绿箭头从右下角 B′ 接到 P′。</p></div>
+ <div class="lab-visual"><div class="lab-caption"><b>04 · 从摆一个角到连两条边</b><span>可拖动旋转视角</span></div><div class="lab-view" data-view role="img" aria-label="沿新轴分步重建顶点，对照右上角 P 和右下角 B 的原位与新位置">正在加载三维实验…</div><p class="lab-hint">白点 P 是原板右上角，白点 B 是原板右下角。点「连两条边」后，黄虚线把它们分别连到橙点 P′ 和 B′，蓝、绿箭头标出新板的两条边。</p></div>
  <div class="lab-aside"><h3>先算相对中心的偏移，再重建</h3><pre>float3 centerOffs =
     v.vertex.xyz - center;
 float3 localPos = center
