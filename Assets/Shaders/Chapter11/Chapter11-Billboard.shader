@@ -9,27 +9,33 @@ Shader "Unity Shaders Book/Chapter 11/Billboard" {
     {
         Tags { "RenderType"="Transparent" "Queue" = "Transparent" "IgnoreProjector"="True" "DisableBatching"="True"}
         Pass{
-            Tags{"LightMode" = "ForwardBase"}
+			   Tags { "LightMode"="UniversalForward" }
 
             ZWrite Off
             Blend SrcAlpha OneMinusSrcAlpha
             Cull Off
 
-            CGPROGRAM
+			   HLSLPROGRAM
+
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+			   #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            
             #pragma vertex vert
             #pragma fragment frag
 
-            #include "Lighting.cginc"
-
-            sampler2D _MainTex;
-            float4 _MainTex_ST;
-            fixed4 _Color;
-            fixed _VerticalBillboarding;
-
+            CBUFFER_START(UnityPerMaterial)
+               float4 _MainTex_ST;
+               half4 _Color;
+               float _VerticalBillboarding;
+            CBUFFER_END
+            
+            TEXTURE2D(_MainTex);
+            SAMPLER(sampler_MainTex);
+            
             struct a2v{
-				float4 vertex : POSITION;
-				float4 texcoord : TEXCOORD0;
-			};
+               float4 vertex : POSITION;
+               float4 texcoord : TEXCOORD0;
+            };
             struct v2f{
                 float4 pos : SV_POSITION;
                 float2 uv: TEXCOORD0;
@@ -48,30 +54,31 @@ Shader "Unity Shaders Book/Chapter 11/Billboard" {
                 normalDir.y = normalDir.y * _VerticalBillboarding;
                 normalDir = normalize(normalDir);
 
-				float3 upDir = abs(normalDir.y) > 0.999 ? float3(0, 0, 1) : float3(0, 1, 0);
-				float3 rightDir = normalize(cross(upDir, normalDir));           // float3写错成float
-				upDir = normalize(cross(normalDir, rightDir));
+				    float3 upDir = abs(normalDir.y) > 0.999 ? float3(0, 0, 1) : float3(0, 1, 0);
+				    float3 rightDir = normalize(cross(upDir, normalDir));           // float3写错成float
+				    upDir = normalize(cross(normalDir, rightDir));
 
                 //
                 float3 centerOffs = v.vertex.xyz - center;
                 float3 localPos = center + rightDir * centerOffs.x + upDir * centerOffs.y + normalDir * centerOffs.z;
 
-                o.pos = UnityObjectToClipPos(float4(localPos, 1));
+                o.pos = TransformObjectToHClip(float4(localPos, 1));
                 o.uv = TRANSFORM_TEX(v.texcoord, _MainTex);
 
                 return o;
             }
 
-            fixed4 frag(v2f i) :SV_Target{
-                fixed4 c = tex2D(_MainTex, i.uv);
+            half4 frag(v2f i) :SV_Target{
+                half4 c = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, i.uv);
                 c.rgb*=_Color.rgb;
 
                 return c;
             }
-            ENDCG
-        }
-    }
-	FallBack "Transparent/VertexLit"
+			
+			ENDHLSL
+		}
+	} 
+    FallBack "Packages/com.unity.render-pipelines.universal/FallbackError"
 }
 
 /*
