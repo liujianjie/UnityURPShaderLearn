@@ -93,3 +93,27 @@ URP 14.0.12 的 `ShaderLibrary/Packing.hlsl` 有多种分支。RG/AG 分支先�
 光照结果不保证完全一致；这个版本的 Simple Lit 还共用 Base Map 和 Normal Map 的 UV 缩放和偏移，旧 Shader 则可以分别设置。需要保留特定公式或独立 UV 时，再考虑移植自定义实现。
 
 URP 14.0.12 的材质转换器按 Shader 声明名匹配，内置规则会把 `Legacy Shaders/Bumped Diffuse` 和 `Legacy Shaders/Bumped Specular` 转成 Simple Lit，并迁移 `_MainTex` 和 `_Color`。本项目的两个 Shader 使用 `Unity Shaders Book/Common/` 前缀，不会匹配这些规则；切换后要核对贴图、染色、Tiling/Offset 和高光设置。
+
+<a id="texture2d-sampler-transform-tex"></a>
+## `TEXTURE2D`、`SAMPLER` 和 `TRANSFORM_TEX` 各起什么作用？
+
+`TEXTURE2D(_MainTex)` 声明贴图数据本身，`SAMPLER(sampler_MainTex)` 声明读图规则（过滤方式和超出 `0~1` 时的平铺/钳制方式），`TRANSFORM_TEX(v.texcoord, _MainTex)` 把网格原始 UV 套上材质面板里的 Tiling 和 Offset。
+
+在 URP 14.0.12 的 `ShaderLibrary/API/D3D11.hlsl`（以及 Vulkan、Metal 等现代图形 API 的对应文件）中，贴图和采样器是分开的宏；在 `GLES2.hlsl` 等旧平台上则由同一组宏自动退化成 `sampler2D`：
+
+```hlsl
+#define TEXTURE2D(textureName)          Texture2D textureName
+#define SAMPLER(samplerName)            SamplerState samplerName
+#define SAMPLE_TEXTURE2D(textureName, samplerName, coord2) \
+    textureName.Sample(samplerName, coord2)
+```
+
+把采样器命名为 `sampler` + 贴图属性名（如 `sampler_MainTex`）是 Unity 的绑定约定：Unity 会自动把该贴图导入设置中的 Filter Mode 和 Wrap Mode 赋给它。相比 Built-in 常见的 `sampler2D` + `tex2D`，拆开声明既跨平台，也能让多张贴图共用同一个采样器。贴图和采样器是资源对象，不放进 `CBUFFER_START(UnityPerMaterial)`；对应的 `_MainTex_ST` 是 `float4` 数值，需放在 `CBUFFER` 中。
+
+`TRANSFORM_TEX` 定义在 URP Core 14.0.12 的 `ShaderLibrary/Macros.hlsl`：
+
+```hlsl
+#define TRANSFORM_TEX(tex, name) ((tex.xy) * name##_ST.xy + name##_ST.zw)
+```
+
+`name##_ST` 中，`xy` 对应材质 Inspector 里该贴图的 **Tiling**（Scale），`zw` 对应 **Offset**（Translation）。例如 Quad 右上角原始 UV 为 `(1, 1)`：材质默认 `Tiling = (1, 1)`、`Offset = (0, 0)` 时结果仍为 `(1, 1)`；改成 `Tiling = (2, 2)`、`Offset = (0.5, 0)` 后，结果变为 `(1, 1) * (2, 2) + (0.5, 0) = (2.5, 2)`。片元阶段拿到光栅化插值后的 `i.uv`，再调用 `SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, i.uv)` 按采样规则取出像素颜色；若省略 `TRANSFORM_TEX`，材质面板上修改 Tiling 和 Offset 将不生效。参考：[第 11 章广告牌 Shader](../Assets/Shaders/Chapter11/Chapter11-Billboard.shader)。
