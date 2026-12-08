@@ -1,6 +1,6 @@
 # Chapter 12：URP 自定义后处理框架（VolumeComponent + RendererFeature + RenderPass）
 
-对照原书 Built-in 脚本：[BrightnessSaturationAndContrast.cs](../Assets/Scripts/Chapter12/BrightnessSaturationAndContrast.cs) · [Chapter12-BrightnessSaturationAndContrast.shader](../Assets/Shaders/Chapter12/Chapter12-BrightnessSaturationAndContrast.shader)
+当前项目 URP 14 实现：[BrightnessSaturationContrastVolume.cs](../Assets/Scripts/Chapter12/BrightnessSaturationContrastVolume.cs) · [BrightnessSaturationContrastFeature.cs](../Assets/Scripts/Chapter12/BrightnessSaturationContrastFeature.cs) · [Chapter12-BrightnessSaturationAndContrast.shader](../Assets/Shaders/Chapter12/Chapter12-BrightnessSaturationAndContrast.shader)
 
 > 版本说明：本文针对本项目当前环境 **Unity 2022.3.62f3 + URP 14.0.12** 核实。
 
@@ -55,3 +55,15 @@ GPU 不允许对同一张贴图同时读（在片元着色器里采样原画面�
 2. **临时 RT 改用 `RTHandle`**：旧的 `RenderTargetHandle`、`cmd.GetTemporaryRT`、`FrameCleanup` 已被 `RTHandle` + `RenderingUtils.ReAllocateIfNeeded` + `Dispose` 释放（`RTHandle?.Release()`）取代。
 3. **`ScriptableRenderPass.Blit` 新重载**：URP 14 中 `Blit(cmd, RTHandle, RTHandle, mat, pass)` 底层走 `Blitter.BlitCameraTexture`（对应 Shader 的源贴图名固定为 `_BlitTexture`，顶点使用 `Packages/com.unity.render-pipelines.core/Runtime/Utilities/Blit.hlsl` 的 `Vert`）；也可以直接使用 `Blit(cmd, ref renderingData, material, 0)`，内部通过 `SwapColorBuffer` 利用 URP 自带前后双缓冲完成倒手。
 4. **生命周期防泄漏**：用 `CoreUtils.CreateEngineMaterial(shader)` 动态创建的材质，必须在 `ScriptableRendererFeature.Dispose(bool disposing)` 中调用 `CoreUtils.Destroy(material)` 释放。
+
+## 所谓的后处理是不是对整个屏幕做处理？
+
+**是，执行层面默认是对相机已画完的整张画面（2D 纹理）逐像素处理；但效果层面既可以是全屏的，也可以只让局部像素或局部空间生效。**
+
+- **为什么本质上是全屏操作**：到了后处理阶段（例如 `BeforeRenderingPostProcessing`），3D 场景已经渲染成了一张 2D 颜色贴图（`cameraColorTargetHandle`，传给 `Blitter` 后在 Shader 里对应 `_BlitTexture`）。`Blitter.BlitCameraTexture` 通过 `Blit.hlsl` 中的 `Vert` 绘制一个铺满视口的全屏三角形，让屏幕上的每个像素都执行一次片元着色器 `Frag`——相当于把刚拍好的整张画面送进“图像滤镜”修图，而不再针对单个 3D 网格绘制。
+- **如何只影响“局部像素”**：虽然 `Frag` 会扫过全屏像素，但可以在 Shader 里通过掩码或条件决定哪些像素变、哪些保持原样：
+  - 按屏幕 UV：如暗角（Vignette）只压暗边缘、受伤血边只影响四周；
+  - 按像素亮度：如 Bloom 只提取高亮区域做模糊叠加；
+  - 按深度/模板/自定义 Mask：如景深、深度雾只影响特定距离的像素，角色描边只影响被标记的物体。
+- **注意区分 `Volume` 的 `Local` 模式**：把场景里的 `Volume` 设为 `Local`（配合 Collider）并不是“只处理盒子里那块屏幕像素”，而是**当相机进入该空间范围时，按距离权重把整块屏幕的后处理参数平滑切换成该区域的预设**（如进山洞整屏变暗、进水下整屏变蓝）。
+

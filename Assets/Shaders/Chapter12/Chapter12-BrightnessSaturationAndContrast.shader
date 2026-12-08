@@ -1,64 +1,56 @@
 Shader "Unity Shaders Book/Chapter 12/Brightness Saturation And Contrast" {
     Properties
     {
-        _MainTex("Base (RGB)", 2D) = "white" {}
         _Brightness("Brightness", Float) = 1
         _Saturation("Saturation", Float) = 1
         _Contrast("Contrast", Float) = 1
     }
     SubShader
     {
-        Pass{
-            ZTest Always Cull Off ZWrite Off
-
-            CGPROGRAM
-            #pragma vertex vert
-            #pragma fragment frag
-
-            #include "UnityCG.cginc"
-
-            sampler2D _MainTex;
-            half _Brightness;
-            half _Saturation;
-            half _Contrast;
-
-            struct v2f{
-                float4 pos : SV_POSITION;
-                half2 uv: TEXCOORD0;
-            };
+        
+        Tags{"RenderPipeline" = "UniversalPipeline"}
+        // 全屏后处理标配：不测深度、不背面剔除、不改写场景深度
+        ZTest Always Cull Off ZWrite Off
             
-            v2f vert(appdata_img v)
-            {
-                v2f o;
+        Pass{
+            Name "BrightnessSaturationContrast"
 
-                o.pos = UnityObjectToClipPos(v.vertex);
+            HLSLPROGRAM
+            #pragma vertex Vert
+            #pragma fragment Frag
 
-                o.uv = v.texcoord;
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            // URP 14 官方 Blit 头文件：自带全屏顶点函数 Vert、输入画面 _BlitTexture 和 sampler_LinearClamp
+            #include "Packages/com.unity.render-pipelines.core/Runtime/Utilities/Blit.hlsl"
 
-                return o;
-            }
+            CBUFFER_START(UnityPerMaterial)
+                half _Brightness;
+                half _Saturation;
+                half _Contrast;
+            CBUFFER_END
+                
 
-            fixed4 frag(v2f i) :SV_Target{
-                fixed4 renderTex = tex2D(_MainTex, i.uv);
+            half4 Frag(Varyings input) : SV_Target{
+                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
+                half4 renderTex = SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, input.texcoord);
 
                 // 调整亮度
-                fixed3 finalColor = renderTex.rgb * _Brightness;
+                half3 finalColor = renderTex.rgb * _Brightness;
 
                 // 调整饱和度
-                fixed luminance = 0.2125 * renderTex.r + 0.7154 * renderTex.g + 0.0721 * renderTex.b;
+                half luminance = 0.2125 * renderTex.r + 0.7154 * renderTex.g + 0.0721 * renderTex.b;
 
-                fixed3 luminanceColor = fixed3(luminance, luminance, luminance);
+                half3 luminanceColor = half3(luminance, luminance, luminance);
 
                 finalColor = lerp(luminanceColor, finalColor, _Saturation);
 
                 // 对比度
-                fixed3 avgColor = fixed3(0.5, 0.5, 0.5);
+                half3 avgColor = half3(0.5, 0.5, 0.5);
                 finalColor = lerp(avgColor, finalColor, _Contrast);
 
-                return fixed4(finalColor, renderTex.a);
-            }
-            ENDCG
+                return half4(finalColor, renderTex.a);
+            }            
+            ENDHLSL
         }
     }
-    FallBack Off
 }
