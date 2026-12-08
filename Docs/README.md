@@ -20,6 +20,7 @@ Codex 在本仓库回答学习问题时，会依据 [自动整理规则](../AGEN
 - [Chapter 11：滚动背景为什么能循环](Chapter11-ScrollingBackground.md) · [逐步教程（HTML）](Chapter11-ScrollingBackground.html)
 - [Chapter 11：水面顶点为什么会摆动，阴影怎样跟上](Chapter11-VertexAnimationWithShadow.md) · [顶点动画实验（HTML）](Chapter11-VertexAnimationWithShadow.html)
 - [Chapter 11：广告牌怎样朝向相机](Chapter11-Billboard.md) · [坐标轴与顶点实验（HTML）](Chapter11-Billboard.html)
+- [Chapter 12：URP 自定义后处理框架（VolumeComponent + RendererFeature + RenderPass）](Chapter12-PostProcessingFramework.md)
 
 ## 我的理解
 
