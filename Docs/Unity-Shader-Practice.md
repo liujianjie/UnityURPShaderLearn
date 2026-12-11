@@ -117,3 +117,10 @@ URP 14.0.12 的材质转换器按 Shader 声明名匹配，内置规则会把 `L
 ```
 
 `name##_ST` 中，`xy` 对应材质 Inspector 里该贴图的 **Tiling**（Scale），`zw` 对应 **Offset**（Translation）。例如 Quad 右上角原始 UV 为 `(1, 1)`：材质默认 `Tiling = (1, 1)`、`Offset = (0, 0)` 时结果仍为 `(1, 1)`；改成 `Tiling = (2, 2)`、`Offset = (0.5, 0)` 后，结果变为 `(1, 1) * (2, 2) + (0.5, 0) = (2.5, 2)`。片元阶段拿到光栅化插值后的 `i.uv`，再调用 `SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, i.uv)` 按采样规则取出像素颜色；若省略 `TRANSFORM_TEX`，材质面板上修改 Tiling 和 Offset 将不生效。参考：[第 11 章广告牌 Shader](../Assets/Shaders/Chapter11/Chapter11-Billboard.shader)。
+
+<a id="blit-texelsize-and-vert-case"></a>
+## 为什么用了 `Blit.hlsl` 还要自己写 `float4 _BlitTexture_TexelSize;`，且 `#pragma vertex Vert` 区分大小写？
+
+- **为什么必须手写 `float4 _BlitTexture_TexelSize;`**：URP 14.0.12 的 `Packages/com.unity.render-pipelines.core/Runtime/Utilities/Blit.hlsl` 只声明了 `TEXTURE2D_X(_BlitTexture);`，没有预声明 `_BlitTexture_TexelSize`。HLSL 编译器要求任何标识符必须先声明才能使用；而只要你声明了 `<贴图名>_TexelSize`，Unity 引擎在绑定该贴图时就会按命名约定自动填入 `(1/宽, 1/高, 宽, 高)`。
+- **为什么它要写在 `CBUFFER_START(UnityPerMaterial)` 外面**：`UnityPerMaterial` 缓冲区只存放材质 `Properties` 里按材质球序列化的参数（供 SRP Batcher 使用）。`_BlitTexture` 不是材质面板属性，而是 `Blitter.BlitCameraTexture` 每帧通过 `MaterialPropertyBlock` 临时传进来的屏幕贴图，因此 `_BlitTexture_TexelSize` 需声明在 `CBUFFER` 外面（URP 14.0.12 官方 `PostProcessing/Bloom.shader` 第 15 行也是如此）。
+- **为什么 `#pragma vertex Vert` 不能写成 `vert`**：指令格式是 `#pragma <阶段关键字> <入口函数名>`。关键字 `vertex` 固定全小写；后面的 `Vert` 是 HLSL 函数名，**HLSL 严格区分大小写**。借用 `Blit.hlsl` 第 43 行现成的 `Varyings Vert(Attributes input)` 时，函数名首字母就是大写的 `Vert`，写成小写 `vert` 会因找不到同名函数而编译报错。
