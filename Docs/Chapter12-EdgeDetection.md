@@ -1,6 +1,7 @@
 # Chapter 12：边缘检测（Sobel 卷积算子）
 
 当前项目 URP 14 实现：[EdgeDetectionVolume.cs](../Assets/Scripts/Chapter12/EdgeDetectionVolume.cs) · [EdgeDetectionFeature.cs](../Assets/Scripts/Chapter12/EdgeDetectionFeature.cs) · [Chapter12-EdgeDetection.shader](../Assets/Shaders/Chapter12/Chapter12-EdgeDetection.shader)
+交互演示：[3D 卷积可视化实验（HTML + Three.js）](Chapter12-EdgeDetection.html)
 参考来源：《Unity Shader 入门精要》12.3 节及知乎 URP 移植帖（`zhuanlan.zhihu.com/p/573381831`）。
 前置框架：[Chapter 12：URP 自定义后处理框架](Chapter12-PostProcessingFramework.md)（四件套协作流程图与生命周期详解见该文）
 
