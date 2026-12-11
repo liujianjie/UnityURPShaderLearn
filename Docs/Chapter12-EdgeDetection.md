@@ -1,7 +1,8 @@
 # Chapter 12：边缘检测（Sobel 卷积算子）
 
+当前项目 URP 14 实现：[EdgeDetectionVolume.cs](../Assets/Scripts/Chapter12/EdgeDetectionVolume.cs) · [EdgeDetectionFeature.cs](../Assets/Scripts/Chapter12/EdgeDetectionFeature.cs) · [Chapter12-EdgeDetection.shader](../Assets/Shaders/Chapter12/Chapter12-EdgeDetection.shader)
 参考来源：《Unity Shader 入门精要》12.3 节及知乎 URP 移植帖（`zhuanlan.zhihu.com/p/573381831`）。
-前置框架：[Chapter 12：URP 自定义后处理框架](Chapter12-PostProcessingFramework.md)
+前置框架：[Chapter 12：URP 自定义后处理框架](Chapter12-PostProcessingFramework.md)（四件套协作流程图与生命周期详解见该文）
 
 ## 边缘检测的核心思路是什么？
 
@@ -91,3 +92,13 @@ return lerp(withEdgeColor, onlyEdgeColor, _EdgeOnly);
 1. **贴图名与顶点函数已换代**：原帖沿用旧版 `_MainTex` + `appdata` + `TransformObjectToHClip`。本项目 URP 14 后处理统一使用 `Blitter.BlitCameraTexture` + `Packages/com.unity.render-pipelines.core/Runtime/Utilities/Blit.hlsl`，输入画面固定是 `_BlitTexture`（采样用 `SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, uv)`），纹素大小声明 `float4 _BlitTexture_TexelSize;`（**不要**放进 `CBUFFER_START(UnityPerMaterial)`）。
 2. **注释对渲染时机的说法有误**：原帖注释称写了 `ZTest Always Cull Off ZWrite Off` 就会在 `AfterRenderingTransparents` 后执行，实际执行时机由 C# `ScriptableRenderPass.renderPassEvent` 决定，这三句只管全屏绘制时不测深度、不剔除、不写深度。
 3. **`edge` 未做 `saturate`**：强烈黑白交界处 `1 - abs(edgeX) - abs(edgeY)` 会小于 `0`，直接传给 `lerp` 会外插偏色，实际工程应包一层 `saturate(...)`。
+
+## 本项目 URP 14 落地配置与失效排查清单
+
+1. **挂进 URP 管线**：在 [URP-HighFidelity-Renderer.asset](../Assets/Settings/URP-HighFidelity-Renderer.asset) 底部添加 **`Edge Detection Feature`**，把 `Chapter12-EdgeDetection.shader` 拖入其 `Shader` 槽。
+2. **清理相机并开启后处理**：在 `Scene_12.3边缘检测` 选中 `Main Camera`，删掉旧 Built-in 脚本（URP 不调用 `OnRenderImage`），在 `Camera → Rendering` 中勾选 **`Post Processing`**。
+3. **场景添加 Volume**：新建 `Global Volume` → 新建 `Profile` → `Add Override → Custom → Chapter12 Edge Detection`，将 **`Is Enable` 左侧覆写框和右侧布尔框同时勾选**，拖动 `Edges Only` 验证效果（`0` 原图描边、`1` 纯线稿）。
+4. **代码与编译排查要点**：
+   - `Blit.hlsl` 不预声明 `_BlitTexture_TexelSize`，需在 `CBUFFER` 外手动声明 `float4 _BlitTexture_TexelSize;`；顶点入口必须写大写 `#pragma vertex Vert`（见 [Unity 与 Shader 实践](Unity-Shader-Practice.md#blit-texelsize-and-vert-case)）。
+   - `EdgeDetectionFeature` 里的 `Shader.PropertyToID("_EdgeOnly")` 必须与 Shader 变量名 `_EdgeOnly`（无 `s`）完全一致。
+   - 借助 **Window → Analysis → Frame Debugger** 查看 `Chapter12_EdgeDetection` 分组，可直观核对两步 `Blit` 是否执行。

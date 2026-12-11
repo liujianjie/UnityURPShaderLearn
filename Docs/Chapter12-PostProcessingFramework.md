@@ -1,6 +1,8 @@
 # Chapter 12：URP 自定义后处理框架（VolumeComponent + RendererFeature + RenderPass）
 
-当前项目 URP 14 实现：[BrightnessSaturationContrastVolume.cs](../Assets/Scripts/Chapter12/BrightnessSaturationContrastVolume.cs) · [BrightnessSaturationContrastFeature.cs](../Assets/Scripts/Chapter12/BrightnessSaturationContrastFeature.cs) · [Chapter12-BrightnessSaturationAndContrast.shader](../Assets/Shaders/Chapter12/Chapter12-BrightnessSaturationAndContrast.shader)
+当前项目 URP 14 实现：
+- 12.2 亮度/饱和度/对比度：[BrightnessSaturationContrastVolume.cs](../Assets/Scripts/Chapter12/BrightnessSaturationContrastVolume.cs) · [BrightnessSaturationContrastFeature.cs](../Assets/Scripts/Chapter12/BrightnessSaturationContrastFeature.cs) · [Chapter12-BrightnessSaturationAndContrast.shader](../Assets/Shaders/Chapter12/Chapter12-BrightnessSaturationAndContrast.shader)
+- 12.3 边缘检测：[EdgeDetectionVolume.cs](../Assets/Scripts/Chapter12/EdgeDetectionVolume.cs) · [EdgeDetectionFeature.cs](../Assets/Scripts/Chapter12/EdgeDetectionFeature.cs) · [Chapter12-EdgeDetection.shader](../Assets/Shaders/Chapter12/Chapter12-EdgeDetection.shader)
 
 > 版本说明：本文针对本项目当前环境 **Unity 2022.3.62f3 + URP 14.0.12** 核实。
 
@@ -19,6 +21,48 @@
 | `ScriptableRendererFeature` | 管线“插头”：初始化时创建 Pass、每帧把 Pass 塞进队列、销毁时清理材质 | URP Renderer 资产（如 `URP-Balanced-Renderer.asset`）的 `Renderer Features` | 把脚本挂到 Camera 上 |
 | `ScriptableRenderPass` | 真正干活的“施工队”：指定插入时机（`renderPassEvent`），每帧读 Volume 参数、借临时 RT、发 `Blit` 命令 | 由 `RendererFeature` 创建并入队 | `OnRenderImage` 函数体 |
 | `Shader`（HLSL） | 全屏像素加工厂：采样原画面，按参数输出新颜色 | 赋给 `RendererFeature` 生成的 `Material` | 后处理 Shader（CG 改为 URP HLSL） |
+
+## 四个模块在一帧里怎样协作？（完整生命周期与数据流）
+
+```mermaid
+flowchart TD
+    V["1. 场景 Global/Local Volume（挂载自定义 VolumeComponent）"] -->|"URP 每帧按优先级和距离权重混合"| S["VolumeManager.instance.stack"]
+    S -->|"AddRenderPasses 读取并检查 IsActive()"| F["2. ScriptableRendererFeature（管线调度员，挂在 Renderer 资产）"]
+    F -->|"未开启或相机关闭后处理：直接 return"| SKIP["本帧跳过（零 GPU 开销）"]
+    F -->|"已开启：SetVolume + EnqueuePass"| P1["3. ScriptableRenderPass.OnCameraSetup（按屏幕分辨率借或复用 m_TempRT）"]
+    P1 -->|"到达 passEvent 时机（如 BeforeRenderingPostProcessing）"| P2["4. ScriptableRenderPass.Execute（录制 CommandBuffer）"]
+    P2 -->|"第 1 步 Blit：cameraColor 备份到 m_TempRT"| B1["m_TempRT 存原始画面"]
+    B1 -->|"第 2 步 Blit：传参数并挂材质写回 cameraColor"| SH["5. 后处理 Shader（Blit.hlsl 的 Vert + 自定义 Frag）"]
+    SH --> OUT["写回 cameraColor（最终屏幕画面）"]
+```
+
+把两个 C# 类拆成 **5 个生命周期节点** 来记，每一行代码的位置就都对上了：
+
+| 阶段 | 所属类与方法 | 触发频率 | 核心职责 | 关键 API / 易错点 |
+| --- | --- | --- | --- | --- |
+| ① 初始化 | `RendererFeature.Create()` | 启动/重编译/改面板时跑 1 次 | 用 Shader 在内存中建材质并创建 Pass 对象 | 用 `CoreUtils.CreateEngineMaterial(shader)`（带 `HideAndDontSave`，不污染磁盘） |
+| ② 判断入队 | `RendererFeature.AddRenderPasses()` | 每帧每个相机跑 1 次 | 过滤相机类型、查 `postProcessEnabled`、从 `VolumeManager.instance.stack` 取参数并查 `IsActive()`，满足才入队 | 禁止在此阶段访问 `cameraColorTargetHandle`；未开启直接 `return` 零开销 |
+| ③ 借草稿纸 | `RenderPass.OnCameraSetup()` | 入队后、绘制前跑 1 次 | 拷相机分辨率规格，关深度与 MSAA，申请/复用 `m_TempRT` | `RenderingUtils.ReAllocateIfNeeded` 分辨率不变不重分配显存 |
+| ④ 录制绘制 | `RenderPass.Execute()` | 到达 `passEvent` 时跑 1 次 | 取 `cameraColorTargetHandle`、借 `CommandBuffer`、两步 `Blitter.BlitCameraTexture`、提交并归还 | 必须先备份到 `m_TempRT` 再处理写回；第 2 步自动把 `m_TempRT` 绑定成 `_BlitTexture` |
+| ⑤ 销毁清理 | `RendererFeature.Dispose()` | 切换管线/删 Feature/退编辑器时 | 释放 `m_TempRT` 和动态材质 | `m_Pass?.Dispose()` + `CoreUtils.Destroy(m_Material)` 防显存/材质泄漏 |
+
+### 为什么参数要拆到 `VolumeComponent`，而不直接写在 `RendererFeature` 上？
+
+- **作用域不同**：`RendererFeature` 挂在全项目共用的 URP Renderer 资产（如 `URP-HighFidelity-Renderer.asset`）上；如果参数直接写在 Feature 里，所有场景和区域就只能共用同一套死参数。拆成 `VolumeComponent` 后，不同场景和不同碰撞盒（`Local Volume`）都可以各自覆写参数，URP 自动混合后交给 Feature。
+- **为什么 `Feature` 里要套一个内部类 `CustomPass`？** 外层 `Feature` 是常驻管线的“插头/调度员”，管资源生灭和每帧要不要派活；内层 `CustomPass` 是真正排进 URP 渲染队列的“施工队”，只有被 `renderer.EnqueuePass(m_Pass)` 派发后才会执行 `OnCameraSetup` 和 `Execute`。
+- **`IsActive()` 与 `IsTileCompatible()`**：`IsActive()` 决定本帧是否跳过该 Pass；`IsTileCompatible()` 告诉 URP 是否支持移动端 Tile 合并——像 12.2 逐像素调色不依赖邻居像素，但像 12.3 边缘检测/模糊需要采样周围多个像素（跨像素依赖），必须返回 `false`。
+
+### 如何肉眼验证后处理到底跑了哪几步？（Frame Debugger）
+
+在 `RenderPass.Execute` 中用 `ProfilingSampler` 包裹命令：
+
+```csharp
+private readonly ProfilingSampler m_Sampler = new ProfilingSampler("Chapter12_EdgeDetection");
+...
+using (new ProfilingScope(cmd, m_Sampler)) { ... }
+```
+
+运行后打开 Unity 菜单 **Window → Analysis → Frame Debugger**，在绘制事件列表里找到对应分组名（如 `Chapter12_EdgeDetection`），就能逐步点开查看“备份原画面到 `_Temp...`”和“跑后处理 Shader 写回相机画面”两步的实际贴图输出。
 
 ## 为什么 `VolumeComponent` 里不能直接写 `public float`？
 
@@ -55,6 +99,17 @@ GPU 不允许对同一张贴图同时读（在片元着色器里采样原画面�
 2. **临时 RT 改用 `RTHandle`**：旧的 `RenderTargetHandle`、`cmd.GetTemporaryRT`、`FrameCleanup` 已被 `RTHandle` + `RenderingUtils.ReAllocateIfNeeded` + `Dispose` 释放（`RTHandle?.Release()`）取代。
 3. **`ScriptableRenderPass.Blit` 新重载**：URP 14 中 `Blit(cmd, RTHandle, RTHandle, mat, pass)` 底层走 `Blitter.BlitCameraTexture`（对应 Shader 的源贴图名固定为 `_BlitTexture`，顶点使用 `Packages/com.unity.render-pipelines.core/Runtime/Utilities/Blit.hlsl` 的 `Vert`）；也可以直接使用 `Blit(cmd, ref renderingData, material, 0)`，内部通过 `SwapColorBuffer` 利用 URP 自带前后双缓冲完成倒手。
 4. **生命周期防泄漏**：用 `CoreUtils.CreateEngineMaterial(shader)` 动态创建的材质，必须在 `ScriptableRendererFeature.Dispose(bool disposing)` 中调用 `CoreUtils.Destroy(material)` 释放。
+
+## 迁移旧 Built-in 场景时的常见报错：`does not derive from MonoBehaviour`
+
+把旧的 Built-in 相机后处理脚本（`MonoBehaviour`）原地改写成 `VolumeComponent` 时，由于 `.meta` 文件里的 **GUID 保持不变**，此前所有在 `Main Camera` 上挂过该旧脚本的场景（如复制出来的 12.3 / 12.4 / 12.5 场景）都会自动被映射成在相机上挂了一个 `VolumeComponent`。而 `VolumeComponent` 底层是 `ScriptableObject`，不能挂在 GameObject 上，于是 Unity 会报：
+
+> `The script '...' does not derive from MonoBehaviour, but has been added to Game Object 'Main Camera'.`
+
+**预防与排查**：
+1. 写新效果的 `VolumeComponent` 时**新建独立 `.cs` 文件**，不要覆盖旧的 Built-in 相机脚本（避免 GUID 复用）。
+2. 已触发报错时，去所有曾挂过该旧脚本的场景里找到 `Main Camera` → `Remove Component` 删掉该条目并保存；删除后记得点 Console 的 **`Clear`** 并重新加载场景确认不再复现。
+3. 同时记住：旧的 Built-in 后处理脚本（如 `OnRenderImage`）在 URP 中**完全不会执行**，即便不报错也不会产生任何画面效果，应从相机上移除并改走上面的 URP 四件套。
 
 ## 所谓的后处理是不是对整个屏幕做处理？
 
