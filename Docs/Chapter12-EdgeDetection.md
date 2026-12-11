@@ -73,19 +73,35 @@ half luminance(half4 color) {
 > 严格梯度长度是 $\sqrt{G_x^2 + G_y^2}$，但开平方开销更高，Shader 里用绝对值相加（曼哈顿距离）近似，便宜且足够识别边缘。
 > 同时要记住方向是反着的：**`edge` 越接近 `0` 越像边缘，越接近 `1` 越平坦**。
 
-## 最后那 3 行 `lerp` 在干什么？
+## 最后那 3 行 `lerp` 在干什么？为什么把 `_EdgeOnly` 调成 `1` 边缘最突出？
 
 ```hlsl
-half4 withEdgeColor = lerp(_EdgeColor, originColor, edge);
+half edge = saturate(1.0h - abs(edgeX) - abs(edgeY));
+half4 withEdgeColor = lerp(_EdgeColor, centerColor, edge);
 half4 onlyEdgeColor = lerp(_EdgeColor, _BackgroundColor, edge);
 return lerp(withEdgeColor, onlyEdgeColor, _EdgeOnly);
 ```
 
-记住 `lerp(A, B, t)` 在 `t = 0` 时取 `A`、`t = 1` 时取 `B`，代入 `edge`（`0 = 边缘`，`1 = 非边缘`）：
+先分清两个名字很像、但含义完全不同的变量：
+- **`edge`（Shader 内部算出的局部值）**：方向是**反着的**——`edge = 0` 才是边缘，`edge = 1` 反而是平坦区（非边缘）。
+- **`_EdgeOnly`（面板上的混合滑块）**：它**不改变边缘检测结果**，只决定非边缘区域显示“原图”还是“纯色背景”。把它拉到 `1` 时，原图里的彩色细节全被擦成纯白背景，只剩黑色边界线，视觉上边缘自然最突出。
 
-1. `withEdgeColor`：边缘处（`edge = 0`）画 `_EdgeColor`，非边缘处（`edge = 1`）保留原图 → **原图 + 描边**。
-2. `onlyEdgeColor`：边缘处画 `_EdgeColor`，非边缘处画纯色 `_BackgroundColor` → **纯线稿**。
-3. 最后用 `_EdgeOnly`（`0~1`）在两者之间切换：`0` 看原图描边，`1` 只看线稿。
+### 用 2 个具体像素代入 3 行 `lerp` 复算
+
+设 `_EdgeColor = 黑 (0,0,0)`，`_BackgroundColor = 白 (1,1,1)`。记住 `lerp(A, B, t)` 在 `t = 0` 取左边 `A`，在 `t = 1` 取右边 `B`：
+
+| 像素位置 | 亮度差 `\|edgeX\|+\|edgeY\|` | 算出的 `edge` | `withEdgeColor` (`lerp(黑, 原图, edge)`) | `onlyEdgeColor` (`lerp(黑, 白, edge)`) |
+| --- | --- | --- | --- | --- |
+| **像素 P（平坦花瓣内）** | `0` | **`1`** | `t = 1` → **粉色原图** | `t = 1` → **纯白背景** |
+| **像素 Q（花瓣与树枝边界）** | `1.2` | **`0`** | `t = 0` → **纯黑描边** | `t = 0` → **纯黑描边** |
+
+再看最后一行 `return lerp(withEdgeColor, onlyEdgeColor, _EdgeOnly)`：
+- **`_EdgeOnly = 0`**：整屏取 `withEdgeColor` → 平坦区留原图，边界线涂黑（原图 + 描边）。
+- **`_EdgeOnly = 1`**：整屏取 `onlyEdgeColor` → 平坦区全擦成纯白，只留黑线（纯线稿，边缘最突出）。
+- **`_EdgeOnly = 0.5`**：边界线仍是 100% 纯黑（黑与黑混合不变），平坦区变成“50% 原图 + 50% 白”，背景变淡来衬托黑边。
+
+> **为什么原书非要把 `edge` 写成反直觉的 `1 - 梯度`？**
+> 并没有数学上的必须，纯粹是为了配合 `lerp(_EdgeColor, centerColor, edge)` 把 `_EdgeColor` 放第一个参数的位置。如果你改写成 `half edgeStrength = saturate(abs(edgeX) + abs(edgeY))`（`0 = 平坦，1 = 强边缘`），同时把 `lerp` 的前两个参数对调为 `lerp(centerColor, _EdgeColor, edgeStrength)`，结果完全等价，读起来更符合直觉。
 
 ## 知乎旧版 URP 帖在本项目（URP 14.0.12）中的 3 个避坑点
 
