@@ -2,7 +2,6 @@
 Shader "Unity Shaders Book/Chapter 12/Edge Detection" {
     Properties
     {
-        _MainTex("Base (RGB)", 2D) = "white" {}
         _EdgeOnly("Edge Only", Float) = 1
         _EdgeColor("Edge Color", Color) = (0, 0, 0, 1)
         _BackgroundColor("Background Color", Color) = (1, 1, 1, 1)
@@ -10,95 +9,88 @@ Shader "Unity Shaders Book/Chapter 12/Edge Detection" {
     SubShader
     {
         Tags { "RenderPipeline" = "UniversalPipeline" }
+        // 全屏后处理标配：不测深度、不背面剔除、不改写场景深度
+        // 注意：这三句不决定执行时机，真正控制执行时机的是 EdgeDetectionFeature 里的 passEvent
         ZTest Always Cull Off ZWrite Off
-        //基本是后处理shader的必备设置，放置场景中的透明物体渲染错误
-		//注意进行该设置后，shader将在完成透明物体的渲染后起作用，即RenderPassEvent.AfterRenderingTransparents后
         Pass{
             
 			HLSLPROGRAM 
 			#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
-			#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+			// URP 14 官方 Blit 头文件：自带全屏顶点函数 Vert、输入画面 _BlitTexture 和 sampler_LinearClamp
+			#include "Packages/com.unity.render-pipelines.core/Runtime/Utilities/Blit.hlsl"
 			
-			#pragma vertex vert  
-			#pragma fragment fragSobel
-
+			#pragma vertex Vert  
+			#pragma fragment FragSobel
+            
+			// 放 CBUFFER 外面：当 EdgeDetectionFeature 调用 Blitter.BlitCameraTexture 时，
+			// Unity 会自动把 m_TempRT 绑定到 _BlitTexture，并把 (1/宽, 1/高, 宽, 高) 填进这里
+			float4 _BlitTexture_TexelSize;
+			
+			// 这 3 个变量的值由 EdgeDetectionFeature.CustomPass.Execute 里的 m_Material.SetFloat/SetColor 每帧传入
             CBUFFER_START(UnityPerMaterial)
-                uniform half4 _MainTex_TexelSize;       // 假如画面宽 1000、高 500，那 TexelSize.xy = (0.001, 0.002)。
                 half _EdgeOnly;
                 half4 _EdgeColor;
                 half4 _BackgroundColor;
 			CBUFFER_END
-			
-            sampler2D _MainTex;
-			SAMPLER(sampler_MainTex);
 
-            struct appdata{
-                float4 vertex : POSITION;
-                float2 texcoord: TEXCOORD0;
-            };
-			
-			struct v2f
-			{
-			    float4 pos : SV_POSITION;
-			    half2 uv[9] : TEXCOORD0;//存储边缘监测时需要的纹理坐标
-			};
-            
-            v2f vert(appdata v)
-            {
-                v2f o;
-
-                o.pos = TransformObjectToHClip(v.vertex);
-
-                half2 uv = v.texcoord;
-
-                o.uv[0] = uv + _MainTex_TexelSize.xy * half2(-1, -1);
-                o.uv[1] = uv + _MainTex_TexelSize.xy * half2(0, -1);
-                o.uv[2] = uv + _MainTex_TexelSize.xy * half2(1, -1);
-                o.uv[3] = uv + _MainTex_TexelSize.xy * half2(-1, 0);
-                o.uv[4] = uv + _MainTex_TexelSize.xy * half2(0, 0);
-                o.uv[5] = uv + _MainTex_TexelSize.xy * half2(1, 0);
-                o.uv[6] = uv + _MainTex_TexelSize.xy * half2(-1, 1);
-                o.uv[7] = uv + _MainTex_TexelSize.xy * half2(0, 1);
-                o.uv[8] = uv + _MainTex_TexelSize.xy * half2(1, 1);
-
-                return o;
-            }
             half luminance(half4 color){
-                return 0.2135 * color.r + 0.7154 * color.g + 0.0721 * color.b;
+                return 0.2125h * color.r + 0.7154h * color.g + 0.0721h * color.b;
             }
-            half Sobel(v2f i){
-                const half Gx[9] = {-1, 0, 1,
-                                    -2, 0, 2,
-                                    -1, 0, 1};
-                const half Gy[9] = {-1, -2, -1,
-                                    0, 0, 0,
-                                    1, 2, 1};
+			
+            half4 FragSobel(Varyings input) : SV_Target
+            {
+                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
 
-                 half texColor;
-                 half edgeX= 0;
-                 half edgeY = 0;
-                 for(int it = 0; it < 9; it++){
-                     texColor = luminance(tex2D(_MainTex, i.uv[it]));
-                     edgeX += texColor * Gx[it];
-                     edgeY += texColor * Gy[it];
-                 }
+                float2 uv = input.texcoord;
+                float2 texel = _BlitTexture_TexelSize.xy;
 
-                 half edge = 1-abs(edgeX) - abs(edgeY);
-                 return edge;
-            }
+                // 以当前像素为中心的 3x3 九宫格偏移（单位：纹素）
+                const half2 offsets[9] = {
+                    half2(-1, -1), half2(0, -1), half2(1, -1),
+                    half2(-1,  0), half2(0,  0), half2(1,  0),
+                    half2(-1,  1), half2(0,  1), half2(1,  1)
+                };
 
-            half4 fragSobel(v2f i) :SV_Target{
-                half edge = Sobel(i);
+                // Sobel 水平/垂直卷积核
+                const half Gx[9] = {
+                    -1, 0, 1,
+                    -2, 0, 2,
+                    -1, 0, 1
+                };
+                const half Gy[9] = {
+                    -1, -2, -1,
+                     0,  0,  0,
+                     1,  2,  1
+                };
 
-                half4 withEdgeColor = lerp(_EdgeColor, tex2D(_MainTex, i.uv[4]), edge);
+                half edgeX = 0;
+                half edgeY = 0;
+                half4 centerColor = 0;
+
+                for (int it = 0; it < 9; it++)
+                {
+                    half4 sampleColor = SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, uv + texel * offsets[it]);
+                    if (it == 4)
+                    {
+                        centerColor = sampleColor;
+                    }
+
+                    half lum = luminance(sampleColor);
+                    edgeX += lum * Gx[it];
+                    edgeY += lum * Gy[it];
+                }
+
+                // edge 越接近 0 越像边缘，越接近 1 越平坦；saturate 防止强边界算出负数
+                half edge = saturate(1.0h - abs(edgeX) - abs(edgeY));
+
+                half4 withEdgeColor = lerp(_EdgeColor, centerColor, edge);
                 half4 onlyEdgeColor = lerp(_EdgeColor, _BackgroundColor, edge);
-
                 return lerp(withEdgeColor, onlyEdgeColor, _EdgeOnly);
             }
-			ENDHLSL
-		}  
-	}
-    FallBack "Packages/com.unity.render-pipelines.universal/FallbackError"
+            ENDHLSL
+        }
+    }
+    FallBack Off
 }
 
 /*
