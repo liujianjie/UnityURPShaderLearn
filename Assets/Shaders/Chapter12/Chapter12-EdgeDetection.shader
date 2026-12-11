@@ -9,32 +9,45 @@ Shader "Unity Shaders Book/Chapter 12/Edge Detection" {
     }
     SubShader
     {
+        Tags { "RenderPipeline" = "UniversalPipeline" }
+        ZTest Always Cull Off ZWrite Off
+        //基本是后处理shader的必备设置，放置场景中的透明物体渲染错误
+		//注意进行该设置后，shader将在完成透明物体的渲染后起作用，即RenderPassEvent.AfterRenderingTransparents后
         Pass{
             
-            ZTest Always Cull Off ZWrite Off
+			HLSLPROGRAM 
+			#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+			#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+			
+			#pragma vertex vert  
+			#pragma fragment fragSobel
 
-            CGPROGRAM
-            #pragma vertex vert
-            #pragma fragment frag
-
-            #include "UnityCG.cginc"
-
+            CBUFFER_START(UnityPerMaterial)
+                uniform half4 _MainTex_TexelSize;       // 假如画面宽 1000、高 500，那 TexelSize.xy = (0.001, 0.002)。
+                half _EdgeOnly;
+                half4 _EdgeColor;
+                half4 _BackgroundColor;
+			CBUFFER_END
+			
             sampler2D _MainTex;
-            uniform half4 _MainTex_TexelSize;
-            fixed _EdgeOnly;
-            fixed4 _EdgeColor;
-            fixed4 _BackgroundColor;
+			SAMPLER(sampler_MainTex);
 
-            struct v2f{
-                float4 pos : SV_POSITION;
-                half2 uv[9]: TEXCOORD0;
+            struct appdata{
+                float4 vertex : POSITION;
+                float2 texcoord: TEXCOORD0;
             };
+			
+			struct v2f
+			{
+			    float4 pos : SV_POSITION;
+			    half2 uv[9] : TEXCOORD0;//存储边缘监测时需要的纹理坐标
+			};
             
-            v2f vert(appdata_img v)
+            v2f vert(appdata v)
             {
                 v2f o;
 
-                o.pos = UnityObjectToClipPos(v.vertex);
+                o.pos = TransformObjectToHClip(v.vertex);
 
                 half2 uv = v.texcoord;
 
@@ -50,7 +63,7 @@ Shader "Unity Shaders Book/Chapter 12/Edge Detection" {
 
                 return o;
             }
-            fixed luminance(fixed4 color){
+            half luminance(half4 color){
                 return 0.2135 * color.r + 0.7154 * color.g + 0.0721 * color.b;
             }
             half Sobel(v2f i){
@@ -74,18 +87,18 @@ Shader "Unity Shaders Book/Chapter 12/Edge Detection" {
                  return edge;
             }
 
-            fixed4 frag(v2f i) :SV_Target{
+            half4 fragSobel(v2f i) :SV_Target{
                 half edge = Sobel(i);
 
-                fixed4 withEdgeColor = lerp(_EdgeColor, tex2D(_MainTex, i.uv[4]), edge);
-                fixed4 onlyEdgeColor = lerp(_EdgeColor, _BackgroundColor, edge);
+                half4 withEdgeColor = lerp(_EdgeColor, tex2D(_MainTex, i.uv[4]), edge);
+                half4 onlyEdgeColor = lerp(_EdgeColor, _BackgroundColor, edge);
 
                 return lerp(withEdgeColor, onlyEdgeColor, _EdgeOnly);
             }
-            ENDCG
-        }
-    }
-    FallBack Off
+			ENDHLSL
+		}  
+	}
+    FallBack "Packages/com.unity.render-pipelines.universal/FallbackError"
 }
 
 /*
