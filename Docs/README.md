@@ -22,6 +22,7 @@ Codex 在本仓库回答学习问题时，会依据 [自动整理规则](../AGEN
 - [Chapter 11：广告牌怎样朝向相机](Chapter11-Billboard.md) · [坐标轴与顶点实验（HTML）](Chapter11-Billboard.html)
 - [Chapter 12：URP 自定义后处理框架（VolumeComponent + RendererFeature + RenderPass）](Chapter12-PostProcessingFramework.md)
 - [Chapter 12：边缘检测（Sobel 卷积算子）](Chapter12-EdgeDetection.md) · [3D 卷积可视化实验（HTML）](Chapter12-EdgeDetection.html)
+- [Chapter 12.4：从边缘检测改到全屏高斯模糊](Chapter12-GaussianBlur.md) · [URP 14 完整示例](Examples/Chapter12-GaussianBlur/)
 
 ## 我的理解
 

@@ -4,7 +4,7 @@
 
 ## 当前方向
 
-用 HTML 和 Three.js 可视化第 12 章的卷积描边，讲清亮度海拔图、一维滑窗、权重拆解和方向盲区怎样帮助理解轮廓的形成。把这套讲法整理成 Skill，并为 Gemini 和 Codex 加上仅在解答 Shader／URP 原理时启用的规则，Gemini 使用内置 Rule。
+结合当前项目已有的后处理代码，说明要改哪些文件和 Unity 配置，才能实现知乎 12.4 的全屏高斯模糊。
 
 ## 关键转折
 
@@ -167,6 +167,18 @@ shader代码我看得懂，但是其实核心原理为什么edge=1的时候能�
 
 ```text
 两个都做，全局的说明是解答shader urp原理才需要，而且别放在plugins中，直接gemini自带rule，顺便给codex也加上这个rule
+```
+
+<a id="prompt-125"></a>
+
+### 2026-12-12 16:31:22+08:00 · Codex · #125
+
+<!-- 会话 01a26960-8c7f-7b80-b1a8-0e5662bf7e79 -->
+
+```text
+[https://zhuanlan.zhihu.com/p/573505361](https://zhuanlan.zhihu.com/p/573505361)
+
+这个我学不会，给出我应该如何更改才能实现它。
 ```
 
 <!-- prompt-archive:end -->
