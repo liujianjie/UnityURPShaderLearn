@@ -1,88 +1,63 @@
 
 Shader "Unity Shaders Book/Chapter 12/Gaussian Blur" {
-    Properties
-    {
-        _MainTex("Base (RGB)", 2D) = "white" {}
-        _BlurSize("Blur Size", Float)  = 1.0
-    }
     SubShader
     {
-        CGINCLUDE
-
-        #include "UnityCG.cginc"
-
-        sampler2D _MainTex;
-        half4 _MainTex_TexelSize;
-        float _BlurSize;
-
-        struct v2f{
-            float4 pos : SV_POSITION;
-            half2 uv[5] : TEXCOORD0;
-        };
-
-        v2f vertBlurVertical(appdata_img v){
-            v2f o;
-            o.pos = UnityObjectToClipPos(v.vertex);
-
-            half2 uv = v.texcoord;
-
-            o.uv[0] = uv;
-            o.uv[1] = uv + float2(0.0, _MainTex_TexelSize.y * 1.0) * _BlurSize;
-            o.uv[2] = uv - float2(0.0, _MainTex_TexelSize.y * 1.0) * _BlurSize;
-            o.uv[3] = uv + float2(0.0, _MainTex_TexelSize.y * 2.0) * _BlurSize;
-            o.uv[4] = uv - float2(0.0, _MainTex_TexelSize.y * 2.0) * _BlurSize;
-            return o;
-        }
-        v2f vertBlurHorizontal(appdata_img v){
-            v2f o;
-            o.pos = UnityObjectToClipPos(v.vertex);
-
-            half2 uv = v.texcoord;
-
-            o.uv[0] = uv;
-            o.uv[1] = uv + float2( _MainTex_TexelSize.x * 1.0, 0.0) * _BlurSize;
-            o.uv[2] = uv - float2( _MainTex_TexelSize.x * 1.0, 0.0) * _BlurSize;
-            o.uv[3] = uv + float2( _MainTex_TexelSize.x * 2.0, 0.0) * _BlurSize;
-            o.uv[4] = uv - float2( _MainTex_TexelSize.x * 2.0, 0.0) * _BlurSize;
-            return o;
-        }
-
-        fixed4 fragBlur(v2f i) :SV_Target{
-            float weight[3] = {0.4026, 0.2442, 0.0545};
-
-            fixed3 sum = tex2D(_MainTex, i.uv[0]).rgb * weight[0];
-
-            for (int it = 1; it < 3; it++)
-            {
-                sum += tex2D(_MainTex, i.uv[it*2-1]).rgb * weight[it];
-                sum += tex2D(_MainTex, i.uv[it*2]).rgb * weight[it];
-            }
-            return fixed4(sum, 1.0);
-        }
-        ENDCG
-            
+        Tags { "RenderPipeline" = "UniversalPipeline" }
         ZTest Always Cull Off ZWrite Off
 
+        HLSLINCLUDE
+        #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+        #include "Packages/com.unity.render-pipelines.core/Runtime/Utilities/Blit.hlsl"
+
+        // Blit.hlsl 提供 Vert、Varyings 和 _BlitTexture。这里取输入图一个像素的 UV 大小。
+        float4 _BlitTexture_TexelSize;
+        // 由 cmd.SetGlobalFloat 逐轮设置，保持为全局变量。
+        float _Chapter12BlurSize;
+        
+        half4 ReadColor(float2 uv)
+        {
+            return SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, uv);
+        }
+        
+        // delta是从中心到第一个邻居的UV偏移。两个方向共用相同的五点权重
+        half4 Blur5(float2 uv, float2 delta)
+        {
+            half4 color = ReadColor(uv) * 0.4026h;
+            color += (ReadColor(uv - delta) + ReadColor(uv + delta)) * 0.2442h;
+            color += (ReadColor(uv - 2 * delta) + ReadColor(uv + 2 * delta)) * 0.2442h;
+            return color;
+        }
+    
+        half4 FragVertical(Varyings input) :SV_Target
+        {
+            UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
+            float2 delta = float2(0, _BlitTexture_TexelSize.y * _Chapter12BlurSize);
+            return Blur5(input.texcoord, delta);
+        }
+        
+        half4 FragHorizontal(Varyings input) : SV_Target
+        {
+            UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
+            float2 delta = float2(_BlitTexture_TexelSize.x * _Chapter12BlurSize, 0);
+            return Blur5(input.texcoord, delta);
+        }
+        ENDHLSL
+            
         Pass{
             Name "GAUSSIAN_BLUR_VERTICAL"       // 为了 其它效果在高斯模糊的基础上实现，需要用名字来引用
-
-            CGPROGRAM
-
-            #pragma vertex vertBlurVertical
-            #pragma fragment fragBlur
-
-            ENDCG
+            HLSLPROGRAM
+            #pragma vertex Vert
+            #pragma fragment FragVertical
+            ENDHLSL
         }
 
         Pass{
             Name "GAUSSIAN_BLUR_HORIZONTAL"       // 为了 其它效果在高斯模糊的基础上实现，需要用名字来引用
 
-            CGPROGRAM
-
-            #pragma vertex vertBlurHorizontal
-            #pragma fragment fragBlur
-
-            ENDCG
+            HLSLPROGRAM
+            #pragma vertex Vert
+            #pragma fragment FragHorizontal
+            ENDHLSL
         }
     }
     FallBack Off
