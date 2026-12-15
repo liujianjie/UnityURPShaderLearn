@@ -1,0 +1,1903 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>高斯模糊一帧里，谁调用谁？ · Unity URP 14 第 12.4 章</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #f4f0e4;
+      --card: #fdfbf3;
+      --ink: #18342d;
+      --muted: #52685f;
+      --line: #cbd2c2;
+      --sea: #0f2e2a;
+      --sea-deep: #09201d;
+      --sea-line: #274f48;
+      --amber: #ffd07a;
+      --sky: #66cbff;
+      --coral: #ff825c;
+      --mint: #63e6b8;
+      --danger: #ff6b6b;
+      --accent: #216150;
+      --serif: "Noto Serif SC", "Source Han Serif SC", STZhongsong, "Songti SC", Georgia, serif;
+      --sans: "Microsoft YaHei UI", "PingFang SC", "Noto Sans CJK SC", sans-serif;
+      --mono: "Cascadia Mono", "IBM Plex Mono", Consolas, monospace;
+      font-family: var(--sans);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; color: var(--ink); background: var(--paper); line-height: 1.6; }
+    a { color: inherit; text-underline-offset: .22em; }
+    button, input { font: inherit; }
+    button { cursor: pointer; }
+    button:disabled { opacity: .45; cursor: default; }
+    :focus-visible { outline: 2px solid #b45b24; outline-offset: 2px; }
+    code, output, .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+    h1, h2, h3, p, figure, pre { margin: 0; }
+
+    .frame { width: min(1320px, calc(100% - 40px)); margin-inline: auto; }
+
+    .topbar { border-bottom: 1px solid var(--line); font-size: 13px; }
+    .topbar .frame {
+      min-height: 44px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .topbar a { text-decoration: none; }
+    .topbar a:first-child { font-weight: 700; }
+    .topbar .top-links { display: flex; gap: 14px; color: var(--muted); }
+    .topbar a:hover { text-decoration: underline; }
+
+    .hero { padding: 18px 0 14px; }
+    .eyebrow { color: var(--accent); font: 700 12px var(--mono); letter-spacing: .08em; }
+    h1, h2 { font-family: var(--serif); }
+    h1 {
+      margin: 4px 0 6px;
+      font-size: clamp(26px, 3.2vw, 40px);
+      line-height: 1.18;
+      letter-spacing: -.02em;
+    }
+    .hero-sub { color: var(--muted); font-size: 14px; max-width: 72em; }
+
+    /* 4-step tabs */
+    .steps {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      border-block: 1px solid var(--line);
+      background: #ece9db;
+    }
+    .steps button {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 11px 14px;
+      border: 0;
+      border-bottom: 3px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 700;
+      text-align: left;
+      transition: background .15s ease, color .15s ease;
+    }
+    .steps button:hover { background: #e3e7d8; color: var(--ink); }
+    .steps button[aria-current="step"] {
+      color: var(--ink);
+      background: var(--card);
+      border-bottom-color: var(--accent);
+    }
+    .steps b { font: 700 12px var(--mono); color: var(--accent); flex-shrink: 0; }
+
+    /* Main two-column workspace */
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1.42fr) minmax(350px, 1fr);
+      gap: 20px;
+      align-items: start;
+      padding: 18px 0 32px;
+    }
+    .stage-panel, .card-panel { min-width: 0; }
+
+    /* Left dark instrument */
+    .instrument {
+      background: var(--sea);
+      color: #eaf5ee;
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: 0 12px 28px rgba(15, 46, 42, .16);
+      position: sticky;
+      top: 12px;
+    }
+    .inst-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px 12px;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--sea-line);
+    }
+    .inst-head strong { font-size: 14px; }
+    .pill-group {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      background: var(--sea-deep);
+      border: 1px solid var(--sea-line);
+      border-radius: 5px;
+      padding: 2px;
+    }
+    .pill {
+      padding: 4px 9px;
+      border: 0;
+      border-radius: 3px;
+      background: transparent;
+      color: #b8d3c7;
+      font-size: 12px;
+      transition: background .12s ease, color .12s ease;
+    }
+    .pill:hover { background: #1a4740; color: #fff; }
+    .pill[aria-pressed="true"] {
+      background: #276e5a;
+      color: #fff;
+      font-weight: 700;
+    }
+
+    /* SVG Call-Chain Canvas */
+    .svg-wrap {
+      padding: 8px 10px 4px;
+      background: radial-gradient(ellipse at 50% 15%, #163d37 0%, var(--sea-deep) 85%);
+    }
+    #flow-svg {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+    .lane-rect {
+      fill: rgba(15, 46, 42, 0.52);
+      stroke: #244b44;
+      stroke-width: 1;
+      rx: 6;
+    }
+    .lane-title {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .04em;
+    }
+    .node-group {
+      cursor: pointer;
+      transition: opacity .2s ease;
+    }
+    .node-rect {
+      fill: #12342f;
+      stroke: #35675e;
+      stroke-width: 1.5;
+      rx: 6;
+      transition: fill .18s ease, stroke .18s ease, stroke-width .18s ease;
+    }
+    .node-group.dim { opacity: 0.34; }
+    .node-group.active .node-rect {
+      fill: #1b4f46;
+      stroke-width: 2.5;
+    }
+    .node-group.active.lane-cfg .node-rect { stroke: var(--amber); filter: drop-shadow(0 0 8px rgba(255,208,122,.35)); }
+    .node-group.active.lane-cs .node-rect { stroke: var(--sky); filter: drop-shadow(0 0 8px rgba(102,203,255,.35)); }
+    .node-group.active.lane-sh .node-rect { stroke: var(--coral); filter: drop-shadow(0 0 8px rgba(255,130,92,.35)); }
+    .node-group.blocked .node-rect {
+      fill: #3d1c20;
+      stroke: var(--danger);
+      stroke-width: 2.2;
+    }
+    .node-title {
+      fill: #f3faf6;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .node-sub {
+      fill: #b7d2c6;
+      font-size: 11px;
+      font-family: var(--mono);
+    }
+    .node-sub.warn { fill: #ffb3a7; font-weight: 700; }
+    .node-sub.ok { fill: var(--mint); }
+    .edge-path {
+      fill: none;
+      stroke: #3b6a61;
+      stroke-width: 1.6;
+      transition: stroke .18s ease, stroke-width .18s ease, opacity .18s ease;
+    }
+    .edge-path.dim { opacity: 0.25; }
+    .edge-path.active {
+      stroke: var(--mint);
+      stroke-width: 2.8;
+    }
+    .edge-path.active-amber { stroke: var(--amber); stroke-width: 2.8; }
+    .edge-path.active-coral { stroke: var(--coral); stroke-width: 2.8; }
+    .edge-path.blocked {
+      stroke: var(--danger);
+      stroke-width: 2.4;
+      stroke-dasharray: 5 4;
+    }
+    .edge-pill-bg {
+      fill: #0b2420;
+      stroke: #2c5b53;
+      stroke-width: 1;
+      rx: 4;
+    }
+    .edge-pill-bg.active { fill: #184a40; stroke: var(--mint); }
+    .edge-pill-bg.active-amber { fill: #3b3019; stroke: var(--amber); }
+    .edge-pill-bg.active-coral { fill: #44231c; stroke: var(--coral); }
+    .edge-pill-bg.blocked { fill: #45181d; stroke: var(--danger); }
+    .edge-label {
+      fill: #c7dfd4;
+      font-size: 10.5px;
+      font-family: var(--mono);
+      text-anchor: middle;
+    }
+    .edge-label.active { fill: #ffffff; font-weight: 700; }
+
+    /* RT Live Preview Strip */
+    .rt-strip {
+      border-top: 1px solid var(--sea-line);
+      background: #0c2622;
+      padding: 10px 14px;
+    }
+    .rt-strip-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+      font-size: 12px;
+      color: #c1dad0;
+    }
+    .rt-strip-head strong { color: #eef8f3; font-size: 12.5px; }
+    .rt-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .rt-card {
+      background: #081b18;
+      border: 1px solid #234942;
+      border-radius: 5px;
+      padding: 7px 8px;
+      transition: border-color .18s ease, box-shadow .18s ease;
+    }
+    .rt-card.is-src {
+      border-color: var(--sky);
+      box-shadow: inset 0 0 0 1px rgba(102,203,255,.35);
+    }
+    .rt-card.is-dst {
+      border-color: var(--coral);
+      box-shadow: inset 0 0 0 1px rgba(255,130,92,.4);
+    }
+    .rt-card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 4px;
+      margin-bottom: 5px;
+      font-size: 11px;
+    }
+    .rt-name { font-family: var(--mono); font-weight: 700; color: #eef8f3; }
+    .rt-role {
+      font-size: 10px;
+      padding: 1px 5px;
+      border-radius: 3px;
+      background: #143630;
+      color: #a7c7ba;
+    }
+    .rt-card.is-src .rt-role { background: #14445e; color: #c7ecff; font-weight: 700; }
+    .rt-card.is-dst .rt-role { background: #5a2619; color: #ffd4c6; font-weight: 700; }
+    .rt-canvas {
+      display: block;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      border-radius: 3px;
+      background: #04100e;
+      image-rendering: auto;
+    }
+    .rt-meta {
+      margin-top: 5px;
+      font-size: 10.5px;
+      font-family: var(--mono);
+      color: #9ec0b2;
+      display: flex;
+      justify-content: space-between;
+      gap: 4px;
+    }
+
+    /* Timeline / Stepper Bar */
+    .transport {
+      border-top: 1px solid var(--sea-line);
+      background: var(--sea-deep);
+      padding: 10px 14px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .transport-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .tbtn {
+      padding: 5px 10px;
+      border: 1px solid #35675e;
+      border-radius: 4px;
+      background: #143c35;
+      color: #e6f4ed;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .tbtn:hover:not(:disabled) { background: #1f554c; }
+    .tbtn.primary { background: #26735d; border-color: var(--mint); color: #fff; }
+    .tbtn.primary:hover { background: #2e896f; }
+    .step-slider {
+      flex: 1 1 160px;
+      accent-color: var(--mint);
+    }
+    .step-readout {
+      font-size: 12px;
+      font-family: var(--mono);
+      color: var(--amber);
+      white-space: nowrap;
+    }
+    .status-bar {
+      font-size: 12.5px;
+      color: #d6ebe1;
+      padding: 6px 10px;
+      border-radius: 4px;
+      background: #11322d;
+      border-left: 3px solid var(--mint);
+    }
+    .status-bar.blocked {
+      background: #3a191e;
+      border-left-color: var(--danger);
+      color: #ffd6d6;
+    }
+    .status-bar.warn {
+      background: #3a2d14;
+      border-left-color: var(--amber);
+      color: #ffe8b8;
+    }
+
+    /* Right Teaching Card */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 18px 20px;
+      box-shadow: 0 6px 18px rgba(24, 52, 45, .05);
+    }
+    .card-kicker {
+      font: 700 12px var(--mono);
+      color: var(--accent);
+      letter-spacing: .06em;
+      margin-bottom: 4px;
+    }
+    .card h2 {
+      font-size: 22px;
+      line-height: 1.28;
+      margin-bottom: 8px;
+    }
+    .card-lead {
+      font-size: 14px;
+      color: var(--ink);
+      margin-bottom: 14px;
+    }
+
+    .callout-try {
+      background: #edf5ef;
+      border: 1px solid #bcd4c6;
+      border-left: 4px solid var(--accent);
+      border-radius: 5px;
+      padding: 9px 12px;
+      font-size: 13px;
+      margin-bottom: 14px;
+    }
+    .callout-try b { color: var(--accent); }
+
+    /* Call Trace / Live Math Box */
+    .trace-box {
+      background: #f5f3e8;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 11px 13px;
+      margin-bottom: 14px;
+      font-size: 13px;
+    }
+    .trace-title {
+      font: 700 11.5px var(--mono);
+      color: var(--muted);
+      margin-bottom: 7px;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+    }
+    .kv-grid {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 5px 12px;
+      align-items: baseline;
+      font-size: 12.5px;
+    }
+    .kv-grid dt { color: var(--muted); font-weight: 700; }
+    .kv-grid dd { margin: 0; font-family: var(--mono); color: var(--ink); word-break: break-word; }
+    .kv-grid dd.bad { color: #b42318; font-weight: 700; }
+    .kv-grid dd.good { color: #166534; font-weight: 700; }
+
+    /* Controls */
+    .ctrl-section {
+      border-top: 1px solid var(--line);
+      padding-top: 12px;
+      margin-top: 12px;
+    }
+    .ctrl-section h3 {
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 9px;
+      letter-spacing: .02em;
+    }
+    .gate-list {
+      display: grid;
+      gap: 7px;
+      margin-bottom: 10px;
+    }
+    .gate-toggle {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 7px 10px;
+      border: 1px solid var(--line);
+      border-radius: 5px;
+      background: #fffdf7;
+      font-size: 13px;
+    }
+    .gate-toggle label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      font-weight: 700;
+    }
+    .gate-toggle input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    .gate-src {
+      font-size: 11px;
+      font-family: var(--mono);
+      color: var(--muted);
+    }
+
+    .slider-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 4px 10px;
+      margin-bottom: 10px;
+      font-size: 13px;
+    }
+    .slider-row label { font-weight: 700; }
+    .slider-row output {
+      font-family: var(--mono);
+      font-weight: 700;
+      color: var(--accent);
+    }
+    .slider-row input[type="range"] {
+      grid-column: 1 / -1;
+      width: 100%;
+      accent-color: var(--accent);
+    }
+    .slider-hint {
+      grid-column: 1 / -1;
+      font-size: 11.5px;
+      color: var(--muted);
+      margin-top: -2px;
+    }
+
+    .seg-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+    }
+    .seg-btn {
+      flex: 1 1 130px;
+      padding: 7px 10px;
+      border: 1px solid var(--line);
+      border-radius: 5px;
+      background: #fffdf7;
+      color: var(--ink);
+      font-size: 12.5px;
+      font-weight: 700;
+      text-align: center;
+    }
+    .seg-btn[aria-pressed="true"] {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .seg-btn.danger[aria-pressed="true"] {
+      background: #b42318;
+      border-color: #b42318;
+      color: #fff;
+    }
+
+    /* 1D Slice Table in Step 4 */
+    .slice-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11.5px;
+      font-family: var(--mono);
+      margin-top: 6px;
+    }
+    .slice-table th, .slice-table td {
+      border: 1px solid #d5dacb;
+      padding: 4px 5px;
+      text-align: center;
+    }
+    .slice-table th { background: #ece9db; color: var(--ink); }
+    .slice-table td.hi { background: #fff1cc; font-weight: 700; }
+    .slice-table td.over { background: #fde2e1; color: #b42318; font-weight: 700; }
+
+    /* Mapping summary table in Step 1 */
+    .mini-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+      margin-bottom: 10px;
+    }
+    .mini-table th, .mini-table td {
+      border: 1px solid #d7dccd;
+      padding: 6px 8px;
+      text-align: left;
+      vertical-align: top;
+    }
+    .mini-table th { background: #ece9db; font-weight: 700; }
+    .mini-table code { font-size: 11px; }
+
+    /* Collapsible Code */
+    details.code-fold {
+      margin-top: 14px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: #f6f4ea;
+      overflow: hidden;
+    }
+    details.code-fold summary {
+      padding: 9px 12px;
+      cursor: pointer;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--accent);
+      user-select: none;
+    }
+    details.code-fold pre {
+      margin: 0;
+      padding: 10px 12px;
+      border-top: 1px solid var(--line);
+      background: #102421;
+      color: #dceee6;
+      font-size: 11.5px;
+      line-height: 1.55;
+      overflow-x: auto;
+      font-family: var(--mono);
+    }
+    .code-hi {
+      display: block;
+      background: rgba(99, 230, 184, 0.16);
+      border-left: 3px solid var(--mint);
+      margin-inline: -12px;
+      padding-inline: 9px 12px;
+    }
+    .code-file {
+      color: var(--amber);
+      font-weight: 700;
+    }
+
+    .card-nav {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 16px;
+      padding-top: 12px;
+      border-top: 1px solid var(--line);
+      gap: 10px;
+    }
+    .nav-btn {
+      padding: 7px 14px;
+      border: 1px solid var(--line);
+      border-radius: 5px;
+      background: #fffdf7;
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .nav-btn.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .nav-btn:hover:not(:disabled) { filter: brightness(0.96); }
+
+    @media (max-width: 980px) {
+      .workspace { grid-template-columns: 1fr; }
+      .instrument { position: static; }
+      .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 560px) {
+      .frame { width: calc(100% - 24px); }
+      .rt-grid { grid-template-columns: 1fr; }
+      .steps { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="frame">
+      <a href="README.md">← Shader 学习笔记索引</a>
+      <nav class="top-links">
+        <a href="Chapter12-GaussianBlur.md">12.4 文字笔记</a>
+        <a href="Chapter12-PostProcessingFramework.md">URP 后处理框架</a>
+      </nav>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div class="frame">
+      <div class="eyebrow">CHAPTER 12.4 · UNITY 2022.3.62f3 · URP 14.0.12</div>
+      <h1>高斯模糊一帧里，配置、C#、Shader 谁调用谁？</h1>
+      <p class="hero-sub">
+        三层文件彼此不会主动启动，<strong>总指挥是 URP 渲染管线</strong>：先读配置资产、再按生命周期回调 C#、最后只有 GPU 执行到 <code>Blitter.BlitCameraTexture</code> 时才真正触发 Shader 的 Pass 0 和 Pass 1。点击下方步进或拖动参数，直接看每一跳的数据与画面变化。
+      </p>
+    </div>
+  </section>
+
+  <nav class="steps" aria-label="学习步骤">
+    <button type="button" data-step="0" aria-current="step"><b>01</b> 谁挂在哪（配置装配）</button>
+    <button type="button" data-step="1"><b>02</b> 谁放行（3 道门禁）</button>
+    <button type="button" data-step="2"><b>03</b> 怎么倒手（A/B 交替 Blit）</button>
+    <button type="button" data-step="3"><b>04</b> Shader 接球（Pass 0/1 与权重）</button>
+  </nav>
+
+  <main class="frame workspace">
+    <!-- LEFT: Unified Visual Instrument -->
+    <section class="stage-panel" aria-label="调用链与贴图实时仪">
+      <div class="instrument">
+        <div class="inst-head">
+          <strong>URP 14 高斯模糊调用链（点击节点或下方步进查看）</strong>
+          <div class="pill-group" role="group" aria-label="参数预设">
+            <button type="button" class="pill" data-preset="project" aria-pressed="true">你的当前配置 (3/0.5/2)</button>
+            <button type="button" class="pill" data-preset="simple" aria-pressed="false">单轮教学值 (1/1.0/1)</button>
+            <button type="button" class="pill" data-preset="heavy" aria-pressed="false">强模糊 (4/1.2/4)</button>
+          </div>
+        </div>
+
+        <div class="svg-wrap">
+          <svg id="flow-svg" viewBox="0 0 840 480" role="img" aria-label="配置、C# 与 Shader 三层调用链图">
+            <defs>
+              <marker id="arr-muted" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#4f8278"/>
+              </marker>
+              <marker id="arr-mint" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#63e6b8"/>
+              </marker>
+              <marker id="arr-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#ffd07a"/>
+              </marker>
+              <marker id="arr-coral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#ff825c"/>
+              </marker>
+              <marker id="arr-danger" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#ff6b6b"/>
+              </marker>
+            </defs>
+
+            <!-- Swimlanes -->
+            <rect class="lane-rect" x="8" y="8" width="824" height="118"/>
+            <text class="lane-title" x="20" y="25" fill="#ffd07a">① 配置与场景资产（存引用与参数，不主动执行代码）</text>
+
+            <rect class="lane-rect" x="8" y="166" width="824" height="126"/>
+            <text class="lane-title" x="20" y="184" fill="#66cbff">② C# 代码层（URP 渲染管线按生命周期回调）</text>
+
+            <rect class="lane-rect" x="8" y="334" width="824" height="136"/>
+            <text class="lane-title" x="20" y="352" fill="#ff825c">③ Shader / GPU 层（仅 GPU 执行 Blitter 时触发 Chapter12-GaussianBlur.shader）</text>
+
+            <!-- Edges: Lane 1 -> Lane 2 -->
+            <g id="edge-rdr-create">
+              <path class="edge-path" d="M 95 114 L 95 194" marker-end="url(#arr-muted)"/>
+              <rect class="edge-pill-bg" x="35" y="136" width="120" height="20"/>
+              <text class="edge-label" x="95" y="150">加载/改面板 → Create</text>
+            </g>
+
+            <g id="edge-rdr-add">
+              <path class="edge-path" d="M 225 114 L 225 146 L 260 146 L 260 194" marker-end="url(#arr-muted)"/>
+              <rect class="edge-pill-bg" x="180" y="136" width="104" height="20"/>
+              <text class="edge-label" x="232" y="150">每帧遍历 Feature</text>
+            </g>
+
+            <g id="edge-cam-add">
+              <path class="edge-path" d="M 380 114 L 380 146 L 325 146 L 325 194" marker-end="url(#arr-muted)"/>
+              <rect class="edge-pill-bg" x="306" y="136" width="114" height="20"/>
+              <text class="edge-label" x="363" y="150">postProcessEnabled</text>
+            </g>
+
+            <g id="edge-vol-add">
+              <path class="edge-path" d="M 680 114 L 680 146 L 385 146 L 385 194" marker-end="url(#arr-muted)"/>
+              <rect class="edge-pill-bg" x="456" y="136" width="194" height="20"/>
+              <text class="edge-label" x="553" y="150">VolumeManager.instance.stack</text>
+            </g>
+
+            <!-- Edges: Within Lane 2 -->
+            <g id="edge-create-add">
+              <path class="edge-path" d="M 195 237 L 222 237" stroke-dasharray="4 3" marker-end="url(#arr-muted)"/>
+            </g>
+            <g id="edge-add-setup">
+              <path class="edge-path" d="M 412 237 L 439 237" marker-end="url(#arr-muted)"/>
+            </g>
+            <g id="edge-setup-exec">
+              <path class="edge-path" d="M 614 237 L 641 237" marker-end="url(#arr-muted)"/>
+            </g>
+
+            <!-- Edges: Lane 2 -> Lane 3 -->
+            <g id="edge-exec-blit">
+              <path class="edge-path" d="M 730 280 L 730 313 L 135 313 L 135 364" marker-end="url(#arr-muted)"/>
+              <rect class="edge-pill-bg" x="62" y="303" width="212" height="20"/>
+              <text class="edge-label" x="168" y="317">Blitter 绑源图 → _BlitTexture</text>
+            </g>
+            <g id="edge-exec-pass0">
+              <path class="edge-path" d="M 730 280 L 730 313 L 407 313 L 407 364" marker-end="url(#arr-muted)"/>
+              <rect class="edge-pill-bg" x="327" y="303" width="160" height="20"/>
+              <text class="edge-label" x="407" y="317">Blit(m_A→m_B, Pass 0)</text>
+            </g>
+            <g id="edge-exec-pass1">
+              <path class="edge-path" d="M 730 280 L 730 313 L 692 313 L 692 364" marker-end="url(#arr-muted)"/>
+              <rect class="edge-pill-bg" x="610" y="303" width="164" height="20"/>
+              <text class="edge-label" x="692" y="317">Blit(m_B→m_A, Pass 1)</text>
+            </g>
+            <g id="edge-blit-pass0">
+              <path class="edge-path" d="M 250 410 L 282 410" marker-end="url(#arr-muted)"/>
+            </g>
+            <g id="edge-pass0-pass1">
+              <path class="edge-path" d="M 532 410 L 564 410" stroke-dasharray="4 3" marker-end="url(#arr-muted)"/>
+            </g>
+
+            <!-- Lane 1 Nodes -->
+            <g class="node-group lane-cfg" id="node-rdr" data-node="rdr">
+              <rect class="node-rect" x="20" y="36" width="248" height="78"/>
+              <text class="node-title" x="32" y="59">URP-HighFidelity-Renderer</text>
+              <text class="node-sub" id="svg-rdr-sub1" x="32" y="80">挂载 GaussianBlurFeature</text>
+              <text class="node-sub ok" id="svg-rdr-sub2" x="32" y="99">Shader 槽: 已绑定 GaussianBlur</text>
+            </g>
+
+            <g class="node-group lane-cfg" id="node-cam" data-node="cam">
+              <rect class="node-rect" x="292" y="36" width="232" height="78"/>
+              <text class="node-title" x="304" y="59">Main Camera (URP Data)</text>
+              <text class="node-sub ok" id="svg-cam-sub1" x="304" y="80">Post Processing: ON</text>
+              <text class="node-sub" x="304" y="99">Volume Mask: Default</text>
+            </g>
+
+            <g class="node-group lane-cfg" id="node-vol" data-node="vol">
+              <rect class="node-rect" x="548" y="36" width="272" height="78"/>
+              <text class="node-title" x="560" y="59">Global Volume → Profile.asset</text>
+              <text class="node-sub ok" id="svg-vol-sub1" x="560" y="80">isEnable=ON · downSample=2</text>
+              <text class="node-sub" id="svg-vol-sub2" x="560" y="99">iterations=3 · blurSpread=0.5</text>
+            </g>
+
+            <!-- Lane 2 Nodes -->
+            <g class="node-group lane-cs" id="node-create" data-node="create">
+              <rect class="node-rect" x="20" y="194" width="175" height="86"/>
+              <text class="node-title" x="31" y="217">Feature.Create()</text>
+              <text class="node-sub" x="31" y="239">启动/改面板跑 1 次</text>
+              <text class="node-sub" id="svg-create-sub2" x="31" y="260">内存建 m_Material</text>
+            </g>
+
+            <g class="node-group lane-cs" id="node-add" data-node="add">
+              <rect class="node-rect" x="222" y="194" width="190" height="86"/>
+              <text class="node-title" x="233" y="217">AddRenderPasses()</text>
+              <text class="node-sub" id="svg-add-sub1" x="233" y="239">查 3 道门禁 + 读 stack</text>
+              <text class="node-sub ok" id="svg-add-sub2" x="233" y="260">→ EnqueuePass(m_Pass)</text>
+            </g>
+
+            <g class="node-group lane-cs" id="node-setup" data-node="setup">
+              <rect class="node-rect" x="439" y="194" width="175" height="86"/>
+              <text class="node-title" x="450" y="217">OnCameraSetup()</text>
+              <text class="node-sub" id="svg-setup-sub1" x="450" y="239">小图: 480×270 (÷2)</text>
+              <text class="node-sub" x="450" y="260">复用 RTHandle A / B</text>
+            </g>
+
+            <g class="node-group lane-cs" id="node-exec" data-node="exec">
+              <rect class="node-rect" x="641" y="194" width="179" height="86"/>
+              <text class="node-title" x="652" y="217">Pass.Execute()</text>
+              <text class="node-sub" id="svg-exec-sub1" x="652" y="239">录 CommandBuffer</text>
+              <text class="node-sub" id="svg-exec-sub2" x="652" y="260">共 8 次 Blit 提交 GPU</text>
+            </g>
+
+            <!-- Lane 3 Nodes -->
+            <g class="node-group lane-sh" id="node-blit" data-node="blit">
+              <rect class="node-rect" x="20" y="364" width="230" height="92"/>
+              <text class="node-title" x="32" y="387">Blit.hlsl · Vert &amp; 全局量</text>
+              <text class="node-sub" id="svg-blit-sub1" x="32" y="409">_BlitTexture = 当前源图</text>
+              <text class="node-sub" id="svg-blit-sub2" x="32" y="429">_Chapter12BlurSize = 1.0</text>
+              <text class="node-sub" id="svg-blit-sub3" x="32" y="446">画全屏三角形生成 UV</text>
+            </g>
+
+            <g class="node-group lane-sh" id="node-pass0" data-node="pass0">
+              <rect class="node-rect" x="282" y="364" width="250" height="92"/>
+              <text class="node-title" x="294" y="387">Pass 0 · BLUR_VERTICAL</text>
+              <text class="node-sub" x="294" y="409">FragVertical → Blur5</text>
+              <text class="node-sub" id="svg-p0-sub2" x="294" y="429">delta = (0, 1/270 × 1.0)</text>
+              <text class="node-sub" id="svg-p0-sub3" x="294" y="446">权重和 = 1.0000 (上下 5 点)</text>
+            </g>
+
+            <g class="node-group lane-sh" id="node-pass1" data-node="pass1">
+              <rect class="node-rect" x="564" y="364" width="256" height="92"/>
+              <text class="node-title" x="576" y="387">Pass 1 · BLUR_HORIZONTAL</text>
+              <text class="node-sub" x="576" y="409">FragHorizontal → Blur5</text>
+              <text class="node-sub" id="svg-p1-sub2" x="576" y="429">delta = (1/480 × 1.0, 0)</text>
+              <text class="node-sub" id="svg-p1-sub3" x="576" y="446">读竖向结果 m_B → 写回 m_A</text>
+            </g>
+          </svg>
+        </div>
+
+        <!-- Live RenderTexture Preview Strip -->
+        <div class="rt-strip">
+          <div class="rt-strip-head">
+            <strong>三张贴图实时内容（以 960×540 相机画面模拟真实像素卷积）</strong>
+            <span class="mono" id="rt-summary">当前无读写</span>
+          </div>
+          <div class="rt-grid">
+            <div class="rt-card" id="card-cam">
+              <div class="rt-card-top">
+                <span class="rt-name">cameraColor</span>
+                <span class="rt-role" id="role-cam">原画面</span>
+              </div>
+              <canvas class="rt-canvas" id="cv-cam" width="160" height="90"></canvas>
+              <div class="rt-meta"><span>960×540</span><span id="meta-cam">初始场景</span></div>
+            </div>
+
+            <div class="rt-card" id="card-a">
+              <div class="rt-card-top">
+                <span class="rt-name">m_A (_GaussianBlurA)</span>
+                <span class="rt-role" id="role-a">未分配</span>
+              </div>
+              <canvas class="rt-canvas" id="cv-a" width="160" height="90"></canvas>
+              <div class="rt-meta"><span id="dim-a">480×270</span><span id="meta-a">待缩图</span></div>
+            </div>
+
+            <div class="rt-card" id="card-b">
+              <div class="rt-card-top">
+                <span class="rt-name">m_B (_GaussianBlurB)</span>
+                <span class="rt-role" id="role-b">未分配</span>
+              </div>
+              <canvas class="rt-canvas" id="cv-b" width="160" height="90"></canvas>
+              <div class="rt-meta"><span id="dim-b">480×270</span><span id="meta-b">待竖向</span></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Shared Frame Timeline Controls -->
+        <div class="transport">
+          <div class="transport-row">
+            <button type="button" class="tbtn" id="btn-prev">← 上一步</button>
+            <button type="button" class="tbtn primary" id="btn-play">▶ 自动播放一帧</button>
+            <button type="button" class="tbtn" id="btn-next">下一步 →</button>
+            <input type="range" class="step-slider" id="timeline-slider" min="0" max="11" value="0" aria-label="单帧执行时间轴">
+            <span class="step-readout" id="timeline-readout">1 / 12</span>
+          </div>
+          <div class="status-bar" id="status-bar">
+            初始化：URP 加载 Renderer 资产并调用 Create()，用 Shader 在内存建出 m_Material。
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT: Step Teaching Card -->
+    <aside class="card-panel" aria-label="当前步骤讲解与控制">
+      <div class="card">
+        <div class="card-kicker" id="card-kicker">STEP 01 · 配置装配</div>
+        <h2 id="card-title">谁挂在哪里？为什么不用手建材质？</h2>
+        <p class="card-lead" id="card-lead"></p>
+
+        <div class="callout-try" id="callout-try"></div>
+
+        <!-- Dynamic Call Trace & Numbers -->
+        <div class="trace-box">
+          <div class="trace-title" id="trace-title">当前微步调用与实时数值</div>
+          <dl class="kv-grid" id="kv-grid"></dl>
+          <div id="extra-visual"></div>
+        </div>
+
+        <!-- Step 1: Compact Mapping Table -->
+        <div id="panel-step0">
+          <table class="mini-table">
+            <thead>
+              <tr><th>层级</th><th>项目里的文件</th><th>谁读它 / 调它</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><b>配置</b></td>
+                <td><code>URP-HighFidelity-Renderer.asset</code></td>
+                <td>URP 管线加载，持 Feature 与 Shader 引用</td>
+              </tr>
+              <tr>
+                <td><b>配置</b></td>
+                <td><code>Main Camera</code> + <code>Global Volume Profile</code></td>
+                <td>决定是否开后处理、提供 4 个模糊参数</td>
+              </tr>
+              <tr>
+                <td><b>C#</b></td>
+                <td><code>GaussianBlurVolume.cs</code></td>
+                <td>纯数据载体，被 <code>VolumeManager</code> 混合进 <code>stack</code></td>
+              </tr>
+              <tr>
+                <td><b>C#</b></td>
+                <td><code>GaussianBlurFeature.cs</code></td>
+                <td>URP 回调 <code>Create / AddRenderPasses / OnCameraSetup / Execute</code></td>
+              </tr>
+              <tr>
+                <td><b>Shader</b></td>
+                <td><code>Chapter12-GaussianBlur.shader</code></td>
+                <td>仅 GPU 跑 <code>Blit(..., m_Material, 0/1)</code> 时触发</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Step 2: 3 Gate Toggles -->
+        <div class="ctrl-section" id="panel-gates">
+          <h3>三道门禁开关（模拟关闭任意一项）</h3>
+          <div class="gate-list">
+            <div class="gate-toggle">
+              <label><input type="checkbox" id="chk-shader" checked> ① Renderer 面板已绑 Shader</label>
+              <span class="gate-src">m_Pass != null</span>
+            </div>
+            <div class="gate-toggle">
+              <label><input type="checkbox" id="chk-post" checked> ② Main Camera 开启 Post Processing</label>
+              <span class="gate-src">camera.postProcessEnabled</span>
+            </div>
+            <div class="gate-toggle">
+              <label><input type="checkbox" id="chk-enable" checked> ③ Global Volume 勾选 Is Enable</label>
+              <span class="gate-src">volume.IsActive()</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 3: Volume Parameter Sliders -->
+        <div class="ctrl-section" id="panel-params">
+          <h3>Global Volume 模糊参数（实时同步命令单与贴图）</h3>
+          <div class="slider-row">
+            <label for="rng-iter">Iterations（迭代轮数）</label>
+            <output id="out-iter">3 轮（共 8 次 Blit）</output>
+            <input type="range" id="rng-iter" min="1" max="4" step="1" value="3">
+            <span class="slider-hint">每轮跑 1 次竖向 + 1 次横向，总 Blit = 1(缩图) + 2×轮数 + 1(写回)</span>
+          </div>
+          <div class="slider-row">
+            <label for="rng-spread">Blur Spread（每轮间距增量）</label>
+            <output id="out-spread">0.5</output>
+            <input type="range" id="rng-spread" min="0.1" max="3.0" step="0.1" value="0.5">
+            <span class="slider-hint">第 i 轮（从 0 开始）的 _Chapter12BlurSize = 1.0 + i × BlurSpread</span>
+          </div>
+          <div class="slider-row">
+            <label for="rng-down">Down Sample（降采样倍数）</label>
+            <output id="out-down">2（480×270）</output>
+            <input type="range" id="rng-down" min="1" max="8" step="1" value="2">
+            <span class="slider-hint">在 OnCameraSetup 把宽和高各除以该数，决定 _BlitTexture_TexelSize</span>
+          </div>
+        </div>
+
+        <!-- Step 4: Weight Correct vs Bug Comparison -->
+        <div class="ctrl-section" id="panel-weights" hidden>
+          <h3>五点权重对比（复现之前第 27 行笔误）</h3>
+          <div class="seg-row">
+            <button type="button" class="seg-btn" id="btn-w-ok" aria-pressed="true">正确权重 0.0545h（和 = 1.0）</button>
+            <button type="button" class="seg-btn danger" id="btn-w-bug" aria-pressed="false">旧笔误 0.2442h（和 = 1.3794）</button>
+          </div>
+          <p class="slider-hint" id="weight-explain">
+            正确权重 <code>0.4026 + 2×0.2442 + 2×0.0545 = 1.0000</code>，纯白区域经过任意轮模糊依然保持 1.0。
+          </p>
+        </div>
+
+        <!-- Collapsible Source Code -->
+        <details class="code-fold" id="code-fold">
+          <summary id="code-summary">展开对照当前步骤对应的项目源码</summary>
+          <pre id="code-pre"></pre>
+        </details>
+
+        <div class="card-nav">
+          <button type="button" class="nav-btn" id="card-prev">← 上一小节</button>
+          <button type="button" class="nav-btn primary" id="card-next">下一小节 →</button>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // Base simulated camera resolution (16:9 matching Docs/Chapter12-GaussianBlur.md)
+      const BASE_W = 960;
+      const BASE_H = 540;
+      const CV_W = 160;
+      const CV_H = 90;
+
+      const state = {
+        tab: 0,           // 0..3
+        frameIdx: 0,      // index inside generated timeline
+        playing: false,
+        timer: null,
+        hasShader: true,
+        postEnabled: true,
+        volEnable: true,
+        iterations: 3,
+        blurSpread: 0.5,
+        downSample: 2,
+        bugWeight: false
+      };
+
+      // DOM refs
+      const tabBtns = Array.from(document.querySelectorAll('.steps button'));
+      const presetBtns = Array.from(document.querySelectorAll('.pill-group .pill'));
+      const btnPrev = document.getElementById('btn-prev');
+      const btnPlay = document.getElementById('btn-play');
+      const btnNext = document.getElementById('btn-next');
+      const timelineSlider = document.getElementById('timeline-slider');
+      const timelineReadout = document.getElementById('timeline-readout');
+      const statusBar = document.getElementById('status-bar');
+
+      const cardKicker = document.getElementById('card-kicker');
+      const cardTitle = document.getElementById('card-title');
+      const cardLead = document.getElementById('card-lead');
+      const calloutTry = document.getElementById('callout-try');
+      const traceTitle = document.getElementById('trace-title');
+      const kvGrid = document.getElementById('kv-grid');
+      const extraVisual = document.getElementById('extra-visual');
+      const codePre = document.getElementById('code-pre');
+      const codeSummary = document.getElementById('code-summary');
+
+      const panelStep0 = document.getElementById('panel-step0');
+      const panelGates = document.getElementById('panel-gates');
+      const panelParams = document.getElementById('panel-params');
+      const panelWeights = document.getElementById('panel-weights');
+
+      const chkShader = document.getElementById('chk-shader');
+      const chkPost = document.getElementById('chk-post');
+      const chkEnable = document.getElementById('chk-enable');
+      const rngIter = document.getElementById('rng-iter');
+      const rngSpread = document.getElementById('rng-spread');
+      const rngDown = document.getElementById('rng-down');
+      const outIter = document.getElementById('out-iter');
+      const outSpread = document.getElementById('out-spread');
+      const outDown = document.getElementById('out-down');
+      const btnWOk = document.getElementById('btn-w-ok');
+      const btnWBug = document.getElementById('btn-w-bug');
+      const weightExplain = document.getElementById('weight-explain');
+
+      const cardPrev = document.getElementById('card-prev');
+      const cardNext = document.getElementById('card-next');
+
+      // Canvases for RT simulation
+      const cvCam = document.getElementById('cv-cam');
+      const cvA = document.getElementById('cv-a');
+      const cvB = document.getElementById('cv-b');
+      const ctxCam = cvCam.getContext('2d');
+      const ctxA = cvA.getContext('2d');
+      const ctxB = cvB.getContext('2d');
+
+      // Generate a crisp high-contrast test scene (inspired by Scene_12.4 sakura branches + sky)
+      const sourceCanvas = document.createElement('canvas');
+      sourceCanvas.width = CV_W;
+      sourceCanvas.height = CV_H;
+      const sctx = sourceCanvas.getContext('2d');
+
+      function drawBaseScene() {
+        // Sky gradient
+        const g = sctx.createLinearGradient(0, 0, 0, CV_H);
+        g.addColorStop(0, '#2e5d7a');
+        g.addColorStop(0.55, '#598fae');
+        g.addColorStop(1, '#c9d7dc');
+        sctx.fillStyle = g;
+        sctx.fillRect(0, 0, CV_W, CV_H);
+
+        // Crisp vertical white/dark test pillar on left to see H/V blur direction clearly
+        sctx.fillStyle = '#182428';
+        sctx.fillRect(10, 14, 16, 62);
+        sctx.fillStyle = '#f8f6ee';
+        sctx.fillRect(26, 14, 16, 62);
+        // Horizontal stripe inside right corner
+        sctx.fillStyle = '#1d2729';
+        sctx.fillRect(118, 14, 32, 10);
+        sctx.fillStyle = '#fff5d6';
+        sctx.fillRect(118, 24, 32, 10);
+
+        // Dark diagonal tree branch
+        sctx.strokeStyle = '#2d1c19';
+        sctx.lineWidth = 4.5;
+        sctx.lineCap = 'round';
+        sctx.beginPath();
+        sctx.moveTo(46, 86);
+        sctx.quadraticCurveTo(86, 52, 148, 42);
+        sctx.stroke();
+
+        sctx.lineWidth = 2.6;
+        sctx.beginPath();
+        sctx.moveTo(84, 62);
+        sctx.lineTo(68, 26);
+        sctx.moveTo(106, 52);
+        sctx.lineTo(120, 76);
+        sctx.stroke();
+
+        // Crisp sakura petal clusters
+        const petals = [
+          [72, 28, 7], [63, 35, 6], [82, 34, 6.5],
+          [92, 54, 7.5], [104, 46, 6], [116, 42, 7],
+          [130, 44, 6], [118, 69, 6.5], [64, 62, 6]
+        ];
+        for (const [x, y, r] of petals) {
+          sctx.fillStyle = '#ffd7e5';
+          sctx.beginPath();
+          sctx.arc(x, y, r, 0, Math.PI * 2);
+          sctx.fill();
+          sctx.fillStyle = '#ff98bc';
+          sctx.beginPath();
+          sctx.arc(x, y, r * 0.42, 0, Math.PI * 2);
+          sctx.fill();
+        }
+      }
+      drawBaseScene();
+
+      // Exact 5-tap separable Gaussian blur on ImageData matching Chapter12-GaussianBlur.shader
+      function getWeights() {
+        return state.bugWeight ? [0.4026, 0.2442, 0.2442] : [0.4026, 0.2442, 0.0545];
+      }
+
+      function downsampleCanvas(srcCv, w, h) {
+        const c = document.createElement('canvas');
+        c.width = w;
+        c.height = h;
+        const x = c.getContext('2d');
+        x.imageSmoothingEnabled = true;
+        x.drawImage(srcCv, 0, 0, w, h);
+        return x.getImageData(0, 0, w, h);
+      }
+
+      function sampleBilinear(data, w, h, fx, fy) {
+        const cx = Math.max(0, Math.min(w - 1, fx));
+        const cy = Math.max(0, Math.min(h - 1, fy));
+        const x0 = Math.floor(cx);
+        const y0 = Math.floor(cy);
+        const x1 = Math.min(w - 1, x0 + 1);
+        const y1 = Math.min(h - 1, y0 + 1);
+        const tx = cx - x0;
+        const ty = cy - y0;
+        const i00 = (y0 * w + x0) * 4;
+        const i10 = (y0 * w + x1) * 4;
+        const i01 = (y1 * w + x0) * 4;
+        const i11 = (y1 * w + x1) * 4;
+        const out = [0, 0, 0];
+        for (let k = 0; k < 3; k++) {
+          const top = data[i00 + k] * (1 - tx) + data[i10 + k] * tx;
+          const bot = data[i01 + k] * (1 - tx) + data[i11 + k] * tx;
+          out[k] = top * (1 - ty) + bot * ty;
+        }
+        return out;
+      }
+
+      function blurPassImageData(srcImg, isVertical, blurSize) {
+        const { width: w, height: h, data } = srcImg;
+        const dst = new ImageData(w, h);
+        const out = dst.data;
+        const [w0, w1, w2] = getWeights();
+        const dx = isVertical ? 0 : blurSize;
+        const dy = isVertical ? blurSize : 0;
+
+        for (let y = 0; y < h; y++) {
+          for (let x = 0; x < w; x++) {
+            const c0 = sampleBilinear(data, w, h, x, y);
+            const cm1 = sampleBilinear(data, w, h, x - dx, y - dy);
+            const cp1 = sampleBilinear(data, w, h, x + dx, y + dy);
+            const cm2 = sampleBilinear(data, w, h, x - 2 * dx, y - 2 * dy);
+            const cp2 = sampleBilinear(data, w, h, x + 2 * dx, y + 2 * dy);
+            const idx = (y * w + x) * 4;
+            for (let k = 0; k < 3; k++) {
+              const v = c0[k] * w0 + (cm1[k] + cp1[k]) * w1 + (cm2[k] + cp2[k]) * w2;
+              out[idx + k] = Math.max(0, Math.min(255, Math.round(v)));
+            }
+            out[idx + 3] = 255;
+          }
+        }
+        return dst;
+      }
+
+      function blitImgToCanvas(imgData, targetCtx) {
+        if (!imgData) {
+          targetCtx.fillStyle = '#071714';
+          targetCtx.fillRect(0, 0, CV_W, CV_H);
+          targetCtx.strokeStyle = '#1e423b';
+          targetCtx.lineWidth = 1;
+          targetCtx.strokeRect(1, 1, CV_W - 2, CV_H - 2);
+          targetCtx.fillStyle = '#6c9285';
+          targetCtx.font = '11px Consolas, monospace';
+          targetCtx.textAlign = 'center';
+          targetCtx.fillText('(尚未写入数据)', CV_W / 2, CV_H / 2 + 4);
+          return;
+        }
+        const tmp = document.createElement('canvas');
+        tmp.width = imgData.width;
+        tmp.height = imgData.height;
+        tmp.getContext('2d').putImageData(imgData, 0, 0);
+        targetCtx.imageSmoothingEnabled = true;
+        targetCtx.clearRect(0, 0, CV_W, CV_H);
+        targetCtx.drawImage(tmp, 0, 0, CV_W, CV_H);
+      }
+
+      // Compute gate status
+      function getGateFailure() {
+        if (!state.hasShader) return { gate: 'shader', reason: 'Renderer 面板 Shader 为空 → m_Pass == null，直接 return 跳过' };
+        if (!state.postEnabled) return { gate: 'post', reason: 'Main Camera 未勾选 Post Processing → !camera.postProcessEnabled，直接 return 跳过' };
+        if (!state.volEnable) return { gate: 'vol', reason: 'Global Volume 未勾选 Is Enable → !volume.IsActive()，直接 return 跳过' };
+        return null;
+      }
+
+      // Build ordered micro-steps for ONE frame
+      function buildTimeline() {
+        const w = Math.max(1, Math.floor(BASE_W / state.downSample));
+        const h = Math.max(1, Math.floor(BASE_H / state.downSample));
+        const fail = getGateFailure();
+        const steps = [];
+
+        steps.push({
+          id: 'create',
+          phase: '初始化（跑 1 次）',
+          caller: 'URP Renderer 资产加载',
+          callee: 'GaussianBlurFeature.Create()',
+          nodes: ['rdr', 'create'],
+          edges: ['rdr-create'],
+          edgeStyle: 'active-amber',
+          srcRT: null,
+          dstRT: null,
+          rtStage: 'init',
+          summary: state.hasShader
+            ? '初始化：URP 加载 Renderer 资产并回调 Create()，用 Shader 在内存建出 m_Material（无需手建 .mat）。'
+            : '初始化：Shader 槽为空，Create() 把 m_Pass 置为 null，后续所有帧都会直接跳过。',
+          codeKey: 'create',
+          tabHint: 0
+        });
+
+        steps.push({
+          id: 'add',
+          phase: '每帧准备（CPU 门禁）',
+          caller: 'UniversalRenderer + VolumeManager',
+          callee: 'GaussianBlurFeature.AddRenderPasses()',
+          nodes: ['rdr', 'cam', 'vol', 'add'],
+          edges: ['rdr-add', 'cam-add', 'vol-add'],
+          edgeStyle: fail ? 'blocked' : 'active',
+          blocked: !!fail,
+          srcRT: null,
+          dstRT: null,
+          rtStage: 'init',
+          summary: fail
+            ? `门禁拦截：${fail.reason}（本帧 GPU Blit = 0 次）。`
+            : `门禁全通过：读出 Volume 参数（iter=${state.iterations}, spread=${state.blurSpread}, down=${state.downSample}），调用 SetVolume + EnqueuePass(m_Pass)。`,
+          codeKey: 'add',
+          tabHint: 1
+        });
+
+        if (fail) return steps;
+
+        steps.push({
+          id: 'setup',
+          phase: 'Pass 准备（分配草稿纸）',
+          caller: 'URP 渲染队列',
+          callee: 'GaussianBlurPass.OnCameraSetup()',
+          nodes: ['add', 'setup'],
+          edges: ['add-setup'],
+          edgeStyle: 'active',
+          srcRT: null,
+          dstRT: null,
+          rtStage: 'setup',
+          summary: `OnCameraSetup()：将相机 ${BASE_W}×${BASE_H} 除以 downSample=${state.downSample}，申请/复用两张 ${w}×${h} 临时图 m_A、m_B。`,
+          codeKey: 'setup',
+          tabHint: 2
+        });
+
+        steps.push({
+          id: 'downsample',
+          phase: 'Execute · 第 1 次 Blit（缩图）',
+          caller: 'GaussianBlurPass.Execute()',
+          callee: 'Blitter.BlitCameraTexture(cmd, cameraColor, m_A)',
+          nodes: ['setup', 'exec'],
+          edges: ['setup-exec'],
+          edgeStyle: 'active',
+          srcRT: 'cam',
+          dstRT: 'a',
+          rtStage: 'down',
+          blitNum: 1,
+          summary: `Execute 缩图：把 ${BASE_W}×${BASE_H} 相机画面双线性缩小到 m_A（${w}×${h}），不走模糊 Shader。`,
+          codeKey: 'exec_down',
+          tabHint: 2
+        });
+
+        let blitCounter = 1;
+        for (let i = 0; i < state.iterations; i++) {
+          const blurSize = +(1.0 + i * state.blurSpread).toFixed(2);
+          blitCounter++;
+          steps.push({
+            id: `iter-${i}-v`,
+            phase: `第 ${i + 1} 轮 · Pass 0 竖向模糊`,
+            caller: `Execute() → Blit(..., m_Material, 0)`,
+            callee: `Shader Pass 0 (Vert → FragVertical → Blur5)`,
+            nodes: ['exec', 'blit', 'pass0'],
+            edges: ['exec-blit', 'exec-pass0', 'blit-pass0'],
+            edgeStyle: 'active-coral',
+            srcRT: 'a',
+            dstRT: 'b',
+            iter: i,
+            pass: 0,
+            blurSize,
+            blitNum: blitCounter,
+            rtStage: `iter-${i}-v`,
+            summary: `第 ${i + 1} 轮竖向（Blit #${blitCounter}）：设 _Chapter12BlurSize=${blurSize}，Blitter 绑 m_A 给 _BlitTexture，触发 Pass 0 写入 m_B。`,
+            codeKey: 'pass0',
+            tabHint: i === 0 ? 3 : 2
+          });
+
+          blitCounter++;
+          steps.push({
+            id: `iter-${i}-h`,
+            phase: `第 ${i + 1} 轮 · Pass 1 横向模糊`,
+            caller: `Execute() → Blit(..., m_Material, 1)`,
+            callee: `Shader Pass 1 (Vert → FragHorizontal → Blur5)`,
+            nodes: ['exec', 'blit', 'pass1'],
+            edges: ['exec-blit', 'exec-pass1', 'pass0-pass1'],
+            edgeStyle: 'active-coral',
+            srcRT: 'b',
+            dstRT: 'a',
+            iter: i,
+            pass: 1,
+            blurSize,
+            blitNum: blitCounter,
+            rtStage: `iter-${i}-h`,
+            summary: `第 ${i + 1} 轮横向（Blit #${blitCounter}）：复用 _Chapter12BlurSize=${blurSize}，Blitter 绑竖向结果 m_B 给 _BlitTexture，触发 Pass 1 写回 m_A。`,
+            codeKey: 'pass1',
+            tabHint: i === 0 ? 3 : 2
+          });
+        }
+
+        blitCounter++;
+        steps.push({
+          id: 'upsample',
+          phase: `Execute · 第 ${blitCounter} 次 Blit（放大写回）`,
+          caller: 'GaussianBlurPass.Execute()',
+          callee: 'Blitter.BlitCameraTexture(cmd, m_A, cameraColor)',
+          nodes: ['exec'],
+          edges: [],
+          edgeStyle: 'active',
+          srcRT: 'a',
+          dstRT: 'cam',
+          blitNum: blitCounter,
+          rtStage: 'done',
+          summary: `Execute 收尾（Blit #${blitCounter}）：把 ${state.iterations} 轮后存在 m_A 的结果双线性放大写回 cameraColor，并提交 CommandBuffer。`,
+          codeKey: 'exec_up',
+          tabHint: 2
+        });
+
+        return steps;
+      }
+
+      // Compute exact RT snapshots along the timeline
+      function computeRTSnapshots() {
+        const simW = Math.max(20, Math.round(CV_W / state.downSample));
+        const simH = Math.max(12, Math.round(CV_H / state.downSample));
+        const origImg = sctx.getImageData(0, 0, CV_W, CV_H);
+        const snaps = {
+          init: { cam: origImg, a: null, b: null, labelA: '待分配', labelB: '待分配', labelCam: '原始画面' },
+          setup: { cam: origImg, a: null, b: null, labelA: '已分配空图', labelB: '已分配空图', labelCam: '原始画面' }
+        };
+
+        let curA = downsampleCanvas(sourceCanvas, simW, simH);
+        let curB = null;
+        snaps.down = { cam: origImg, a: curA, b: null, labelA: '已写入缩图', labelB: '待竖向', labelCam: '原始画面' };
+
+        for (let i = 0; i < state.iterations; i++) {
+          const blurSize = 1.0 + i * state.blurSpread;
+          curB = blurPassImageData(curA, true, blurSize);
+          snaps[`iter-${i}-v`] = {
+            cam: origImg,
+            a: curA,
+            b: curB,
+            labelA: i === 0 ? '原缩图 (源)' : `第 ${i} 轮结果 (源)`,
+            labelB: `第 ${i + 1} 轮竖向完成`,
+            labelCam: '尚未改写'
+          };
+          curA = blurPassImageData(curB, false, blurSize);
+          snaps[`iter-${i}-h`] = {
+            cam: origImg,
+            a: curA,
+            b: curB,
+            labelA: `第 ${i + 1} 轮横+竖完成`,
+            labelB: `第 ${i + 1} 轮竖向 (源)`,
+            labelCam: '尚未改写'
+          };
+        }
+
+        // Upsample final A back to cam
+        const tmp = document.createElement('canvas');
+        tmp.width = simW;
+        tmp.height = simH;
+        tmp.getContext('2d').putImageData(curA, 0, 0);
+        const outCv = document.createElement('canvas');
+        outCv.width = CV_W;
+        outCv.height = CV_H;
+        const octx = outCv.getContext('2d');
+        octx.imageSmoothingEnabled = true;
+        octx.drawImage(tmp, 0, 0, CV_W, CV_H);
+        const finalCam = octx.getImageData(0, 0, CV_W, CV_H);
+
+        snaps.done = {
+          cam: finalCam,
+          a: curA,
+          b: curB,
+          labelA: `${state.iterations} 轮最终小图`,
+          labelB: `第 ${state.iterations} 轮竖向`,
+          labelCam: '已写回最终模糊图'
+        };
+
+        return snaps;
+      }
+
+      // Source snippets tied to actual repo files
+      function getCodeSnippet(key) {
+        const w2Line = state.bugWeight
+          ? '    // 笔误：外圈误写 0.2442h，权重和 = 1.3794！\n<span class="code-hi">    color += (ReadColor(uv-2*d) + ReadColor(uv+2*d)) * 0.2442h;</span>'
+          : '<span class="code-hi">    color += (ReadColor(uv-2*d) + ReadColor(uv+2*d)) * 0.0545h;</span>';
+        switch (key) {
+          case 'create':
+            return `<span class="code-file">// GaussianBlurFeature.cs (L13-18, L49-53)</span>
+public override void Create() {
+    m_Pass?.Dispose();
+<span class="code-hi">    m_Pass = shader == null ? null : new GaussianBlurPass(shader, passEvent);</span>}
+public GaussianBlurPass(Shader shader, RenderPassEvent passEvent) {
+<span class="code-hi">    m_Material = CoreUtils.CreateEngineMaterial(shader); // 内存建材质</span>    renderPassEvent = passEvent;
+}`;
+          case 'add':
+            return `<span class="code-file">// GaussianBlurFeature.cs (L20-31)</span>
+public override void AddRenderPasses(ScriptableRenderer r, ref RenderingData d) {
+    var camera = d.cameraData;
+<span class="code-hi">    if (m_Pass == null || !camera.postProcessEnabled) return; // 门禁 ① ②</span>    if (camera.cameraType != CameraType.Game &amp;&amp; camera.cameraType != CameraType.SceneView) return;
+    var volume = VolumeManager.instance.stack.GetComponent&lt;GaussianBlurVolume&gt;();
+<span class="code-hi">    if (volume == null || !volume.IsActive()) return;         // 门禁 ③</span>    m_Pass.SetVolume(volume);
+    r.EnqueuePass(m_Pass);
+}`;
+          case 'setup':
+            return `<span class="code-file">// GaussianBlurFeature.cs (L60-72)</span>
+public override void OnCameraSetup(CommandBuffer cmd, ref RenderingData d) {
+    var desc = d.cameraData.cameraTargetDescriptor;
+    desc.depthBufferBits = 0; desc.msaaSamples = 1;
+<span class="code-hi">    int div = m_Volume.downSample.value;</span><span class="code-hi">    desc.width = Mathf.Max(1, desc.width / div);</span><span class="code-hi">    desc.height = Mathf.Max(1, desc.height / div);</span>    RenderingUtils.ReAllocateIfNeeded(ref m_A, desc, FilterMode.Bilinear, name: "_GaussianBlurA");
+    RenderingUtils.ReAllocateIfNeeded(ref m_B, desc, FilterMode.Bilinear, name: "_GaussianBlurB");
+}`;
+          case 'exec_down':
+          case 'exec_up':
+            return `<span class="code-file">// GaussianBlurFeature.cs (L74-94)</span>
+public override void Execute(ScriptableRenderContext ctx, ref RenderingData d) {
+    RTHandle cam = d.cameraData.renderer.cameraColorTargetHandle;
+    var cmd = CommandBufferPool.Get();
+    using (new ProfilingScope(cmd, m_Sampler)) {
+${key === 'exec_down' ? '<span class="code-hi">        Blitter.BlitCameraTexture(cmd, cam, m_A, bilinear: true); // 缩图</span>' : '        Blitter.BlitCameraTexture(cmd, cam, m_A, bilinear: true); // 缩图\n'}        for (int i = 0; i &lt; m_Volume.iterations.value; i++) {
+            cmd.SetGlobalFloat(BlurSizeId, 1f + i * m_Volume.blurSpread.value);
+            Blitter.BlitCameraTexture(cmd, m_A, m_B, m_Material, 0); // Pass 0
+            Blitter.BlitCameraTexture(cmd, m_B, m_A, m_Material, 1); // Pass 1
+        }
+${key === 'exec_up' ? '<span class="code-hi">        Blitter.BlitCameraTexture(cmd, m_A, cam, bilinear: true); // 写回</span>' : '        Blitter.BlitCameraTexture(cmd, m_A, cam, bilinear: true); // 写回\n'}    }
+    ctx.ExecuteCommandBuffer(cmd);
+    CommandBufferPool.Release(cmd);
+}`;
+          case 'pass0':
+          case 'pass1':
+            return `<span class="code-file">// Chapter12-GaussianBlur.shader (L23-43)</span>
+half4 Blur5(float2 uv, float2 d) {
+    half4 color = ReadColor(uv) * 0.4026h;
+    color += (ReadColor(uv - d) + ReadColor(uv + d)) * 0.2442h;
+${w2Line}    return color;
+}
+${key === 'pass0' ? '<span class="code-hi">// Pass 0: d = float2(0, _BlitTexture_TexelSize.y * _Chapter12BlurSize)</span>' : '// Pass 0: d = float2(0, _BlitTexture_TexelSize.y * _Chapter12BlurSize)\n'}${key === 'pass1' ? '<span class="code-hi">// Pass 1: d = float2(_BlitTexture_TexelSize.x * _Chapter12BlurSize, 0)</span>' : '// Pass 1: d = float2(_BlitTexture_TexelSize.x * _Chapter12BlurSize, 0)'}`;
+          default:
+            return '';
+        }
+      }
+
+      // Compute 1D 7-cell edge slice for Step 4
+      function render1DSliceHtml(stepObj) {
+        const [w0, w1, w2] = getWeights();
+        const input = [0, 0, 0, 1, 1, 1, 1];
+        const sample = (arr, idx) => arr[Math.max(0, Math.min(arr.length - 1, idx))];
+        const outH = input.map((_, i) =>
+          sample(input, i) * w0 +
+          (sample(input, i - 1) + sample(input, i + 1)) * w1 +
+          (sample(input, i - 2) + sample(input, i + 2)) * w2
+        );
+        const sumW = w0 + 2 * w1 + 2 * w2;
+        const sixPassGain = Math.pow(sumW, state.iterations * 2);
+
+        const cells = (arr, isOut) => arr.map((v, idx) => {
+          const cls = isOut ? (v > 1.001 ? 'over' : (idx === 2 || idx === 3 ? 'hi' : '')) : '';
+          return `<td class="${cls}">${v.toFixed(isOut ? 3 : 0)}</td>`;
+        }).join('');
+
+        return `
+          <div style="margin-top:9px; padding-top:8px; border-top:1px dashed #cdd4c3;">
+            <div style="font-size:11.5px; color:#52685f; margin-bottom:4px;">
+              <b>1D 竖直黑白边界 <code>[0,0,0 | 1,1,1,1]</code> 经过 1 次横向 Blur5（间距=1）：</b>
+            </div>
+            <table class="slice-table">
+              <thead><tr><th>位置</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th></tr></thead>
+              <tbody>
+                <tr><th>输入</th>${cells(input, false)}</tr>
+                <tr><th>输出</th>${cells(outH, true)}</tr>
+              </tbody>
+            </table>
+            <div style="font-size:11.5px; margin-top:5px; color:${state.bugWeight ? '#b42318' : '#216150'}; font-weight:700;">
+              ${state.bugWeight
+                ? `单次 Pass 权重和 = ${sumW.toFixed(4)} → 经过 ${state.iterations} 轮（${state.iterations * 2} 个 Pass）后纯白区域被放大到 ${sixPassGain.toFixed(2)}×，整屏直接过曝爆白！`
+                : `单次 Pass 权重和 = ${sumW.toFixed(4)} → 第 3 格从 0 柔化为 ${outH[2].toFixed(3)}，纯白区（第 6、7 格）始终稳在 1.000。`}
+            </div>
+          </div>
+        `;
+      }
+
+      // Render current UI
+      function render() {
+        const timeline = buildTimeline();
+        if (state.frameIdx >= timeline.length) state.frameIdx = timeline.length - 1;
+        if (state.frameIdx < 0) state.frameIdx = 0;
+
+        const cur = timeline[state.frameIdx];
+        const w = Math.max(1, Math.floor(BASE_W / state.downSample));
+        const h = Math.max(1, Math.floor(BASE_H / state.downSample));
+        const totalBlits = getGateFailure() ? 0 : (1 + state.iterations * 2 + 1);
+        const activeBlurSize = cur.blurSize != null ? cur.blurSize : 1.0;
+
+        // Update SVG dynamic text
+        const rdrSub2 = document.getElementById('svg-rdr-sub2');
+        rdrSub2.textContent = state.hasShader ? 'Shader 槽: 已绑定 GaussianBlur' : 'Shader 槽: 空 (None!)';
+        rdrSub2.setAttribute('class', 'node-sub ' + (state.hasShader ? 'ok' : 'warn'));
+
+        const camSub1 = document.getElementById('svg-cam-sub1');
+        camSub1.textContent = state.postEnabled ? 'Post Processing: ON' : 'Post Processing: OFF!';
+        camSub1.setAttribute('class', 'node-sub ' + (state.postEnabled ? 'ok' : 'warn'));
+
+        const volSub1 = document.getElementById('svg-vol-sub1');
+        volSub1.textContent = `isEnable=${state.volEnable ? 'ON' : 'OFF!'} · downSample=${state.downSample}`;
+        volSub1.setAttribute('class', 'node-sub ' + (state.volEnable ? 'ok' : 'warn'));
+        document.getElementById('svg-vol-sub2').textContent = `iterations=${state.iterations} · blurSpread=${state.blurSpread.toFixed(1)}`;
+
+        document.getElementById('svg-create-sub2').textContent = state.hasShader ? '内存建 m_Material' : 'm_Pass = null (停用)';
+        const fail = getGateFailure();
+        const addSub2 = document.getElementById('svg-add-sub2');
+        addSub2.textContent = fail ? '✖ return 跳过本帧' : '→ EnqueuePass(m_Pass)';
+        addSub2.setAttribute('class', 'node-sub ' + (fail ? 'warn' : 'ok'));
+
+        document.getElementById('svg-setup-sub1').textContent = `小图: ${w}×${h} (÷${state.downSample})`;
+        document.getElementById('svg-exec-sub2').textContent = `共 ${totalBlits} 次 Blit 提交 GPU`;
+
+        document.getElementById('svg-blit-sub1').textContent =
+          cur.srcRT === 'a' ? '_BlitTexture = m_A' : cur.srcRT === 'b' ? '_BlitTexture = m_B' : '_BlitTexture = 当前源图';
+        document.getElementById('svg-blit-sub2').textContent = `_Chapter12BlurSize = ${activeBlurSize.toFixed(1)}`;
+
+        const [w0, w1, w2] = getWeights();
+        const wSum = (w0 + 2 * w1 + 2 * w2).toFixed(4);
+        document.getElementById('svg-p0-sub2').textContent = `delta = (0, 1/${h} × ${activeBlurSize.toFixed(1)})`;
+        const p0Sub3 = document.getElementById('svg-p0-sub3');
+        p0Sub3.textContent = state.bugWeight ? `⚠ 权重和 = ${wSum} (过曝!)` : `权重和 = ${wSum} (上下 5 点)`;
+        p0Sub3.setAttribute('class', 'node-sub ' + (state.bugWeight ? 'warn' : ''));
+        document.getElementById('svg-p1-sub2').textContent = `delta = (1/${w} × ${activeBlurSize.toFixed(1)}, 0)`;
+
+        // Highlight nodes and edges in SVG
+        const allNodes = ['rdr', 'cam', 'vol', 'create', 'add', 'setup', 'exec', 'blit', 'pass0', 'pass1'];
+        for (const id of allNodes) {
+          const el = document.getElementById('node-' + id);
+          el.classList.remove('active', 'dim', 'blocked');
+          if (cur.nodes.includes(id)) {
+            if (cur.blocked && (id === 'add' || (fail && fail.gate === 'shader' && id === 'rdr') || (fail && fail.gate === 'post' && id === 'cam') || (fail && fail.gate === 'vol' && id === 'vol'))) {
+              el.classList.add('blocked');
+            } else {
+              el.classList.add('active');
+            }
+          } else {
+            el.classList.add('dim');
+          }
+        }
+
+        const allEdges = ['rdr-create', 'rdr-add', 'cam-add', 'vol-add', 'create-add', 'add-setup', 'setup-exec', 'exec-blit', 'exec-pass0', 'exec-pass1', 'blit-pass0', 'pass0-pass1'];
+        for (const id of allEdges) {
+          const g = document.getElementById('edge-' + id);
+          const p = g.querySelector('.edge-path');
+          const bg = g.querySelector('.edge-pill-bg');
+          const lb = g.querySelector('.edge-label');
+          p.classList.remove('active', 'active-amber', 'active-coral', 'blocked', 'dim');
+          if (bg) bg.classList.remove('active', 'active-amber', 'active-coral', 'blocked');
+          if (lb) lb.classList.remove('active');
+
+          if (cur.edges.includes(id)) {
+            const cls = cur.edgeStyle || 'active';
+            p.classList.add(cls);
+            const marker = cls === 'blocked' ? 'arr-danger'
+              : cls === 'active-amber' ? 'arr-amber'
+              : cls === 'active-coral' ? 'arr-coral' : 'arr-mint';
+            p.setAttribute('marker-end', `url(#${marker})`);
+            if (bg) bg.classList.add(cls);
+            if (lb) lb.classList.add('active');
+          } else {
+            p.classList.add('dim');
+            p.setAttribute('marker-end', 'url(#arr-muted)');
+          }
+        }
+
+        // Update RT preview strip
+        const snaps = computeRTSnapshots();
+        const snap = snaps[cur.rtStage] || snaps.init;
+        blitImgToCanvas(snap.cam, ctxCam);
+        blitImgToCanvas(snap.a, ctxA);
+        blitImgToCanvas(snap.b, ctxB);
+
+        document.getElementById('dim-a').textContent = `${w}×${h}`;
+        document.getElementById('dim-b').textContent = `${w}×${h}`;
+        document.getElementById('meta-cam').textContent = snap.labelCam;
+        document.getElementById('meta-a').textContent = snap.labelA;
+        document.getElementById('meta-b').textContent = snap.labelB;
+
+        const setRole = (rtKey, cardId, roleId, fallback) => {
+          const c = document.getElementById(cardId);
+          const r = document.getElementById(roleId);
+          c.classList.remove('is-src', 'is-dst');
+          if (cur.srcRT === rtKey) { c.classList.add('is-src'); r.textContent = '读入 (源)'; }
+          else if (cur.dstRT === rtKey) { c.classList.add('is-dst'); r.textContent = '写入 (目标)'; }
+          else { r.textContent = fallback; }
+        };
+        setRole('cam', 'card-cam', 'role-cam', cur.rtStage === 'done' ? '最终结果' : '原画面');
+        setRole('a', 'card-a', 'role-a', snap.a ? '保持' : '空闲');
+        setRole('b', 'card-b', 'role-b', snap.b ? '保持' : '空闲');
+
+        document.getElementById('rt-summary').textContent = cur.srcRT && cur.dstRT
+          ? `当前流向：${cur.srcRT === 'cam' ? 'cameraColor' : 'm_' + cur.srcRT.toUpperCase()} → ${cur.dstRT === 'cam' ? 'cameraColor' : 'm_' + cur.dstRT.toUpperCase()}`
+          : (fail ? '本帧跳过 · 0 次 Blit' : 'CPU 准备阶段（尚未发 GPU Blit）');
+
+        // Transport bar
+        timelineSlider.max = Math.max(0, timeline.length - 1);
+        timelineSlider.value = state.frameIdx;
+        timelineReadout.textContent = `${state.frameIdx + 1} / ${timeline.length}`;
+        btnPrev.disabled = state.frameIdx <= 0;
+        btnNext.disabled = state.frameIdx >= timeline.length - 1;
+        btnPlay.textContent = state.playing ? '⏸ 暂停播放' : '▶ 自动播放一帧';
+
+        statusBar.textContent = cur.summary;
+        statusBar.className = 'status-bar' + (cur.blocked ? ' blocked' : state.bugWeight && cur.pass != null ? ' warn' : '');
+
+        // Right card content by tab
+        tabBtns.forEach((b, idx) => b.setAttribute('aria-current', idx === state.tab ? 'step' : 'false'));
+        cardPrev.disabled = state.tab === 0;
+        cardNext.disabled = state.tab === 3;
+
+        const tabMeta = [
+          {
+            kicker: 'STEP 01 · 配置与文件装配',
+            title: '谁挂在哪？为什么不用手建 .mat 材质？',
+            lead: '配置资产只负责存引用和参数，绝不自己运行。URP 加载 Renderer 资产时自动回调 Create()，用 Shader 在内存里建出临时材质 m_Material。',
+            tryHtml: '<b>动手试一试：</b>直接点击左侧流程图里的任意方块，或点下方「下一步」，观察上方配置层怎样把引用交给中间 C# 层。'
+          },
+          {
+            kicker: 'STEP 02 · 每帧门禁与入队',
+            title: '谁决定这一帧跑不跑？三道门禁少一不可',
+            lead: '每帧 URP 的 VolumeManager 先把场景 Global Volume 混进 stack，再回调 AddRenderPasses()。只要 Shader、相机后处理或 Volume 开关任意一项关闭，就直接 return，实现零 GPU 开销。',
+            tryHtml: '<b>动手试一试：</b>取消下方任意一个勾选框，观察左侧 AddRenderPasses() 变红拦截，底部总 Blit 次数立即归零。'
+          },
+          {
+            kicker: 'STEP 03 · 双图倒手（A/B Ping-Pong）',
+            title: '只入队 1 个 Pass，怎么跑出多轮竖向 + 横向？',
+            lead: 'OnCameraSetup() 先按 downSample 申请两张同尺寸小图 m_A、m_B。Execute() 把缩图、循环里的 Pass 0 (A→B) 与 Pass 1 (B→A)、以及最后放大写回一次性录进 CommandBuffer 提交 GPU。',
+            tryHtml: '<b>动手试一试：</b>点左侧「▶ 自动播放一帧」，再把 Iterations 从 1 拖到 4、Down Sample 从 1 拖到 4，看三张贴图缩略图怎样一步步变糊。'
+          },
+          {
+            kicker: 'STEP 04 · Shader 接球与权重陷阱',
+            title: 'Shader 什么时候被调用？输入从哪里来？',
+            lead: 'Shader 永远不会自己运行，只有 GPU 执行到带 m_Material 的 Blitter.BlitCameraTexture 时才触发。Blitter 自动把源图绑给 _BlitTexture，Vert 生成全屏三角形，再按 0/1 进竖向或横向 5 点卷积。',
+            tryHtml: '<b>动手试一试：</b>点击下方「旧笔误 0.2442h」按钮，立刻看到左侧贴图与下方 1D 数值怎样在多轮后严重过曝发白。'
+          }
+        ][state.tab];
+
+        cardKicker.textContent = tabMeta.kicker;
+        cardTitle.textContent = tabMeta.title;
+        cardLead.textContent = tabMeta.lead;
+        calloutTry.innerHTML = tabMeta.tryHtml;
+
+        // Visibility of right-side panels per tab
+        panelStep0.hidden = state.tab !== 0;
+        panelGates.hidden = state.tab !== 1;
+        panelParams.hidden = !(state.tab === 2 || state.tab === 3);
+        panelWeights.hidden = state.tab !== 3;
+
+        // Live KV readout
+        traceTitle.textContent = `当前微步（${cur.phase}）`;
+        const kvItems = [
+          ['调用方 → 被调方', `${cur.caller} → ${cur.callee}`, cur.blocked ? 'bad' : 'good'],
+          ['小图尺寸 / 像素步长', `${w}×${h} · TexelSize = (1/${w}, 1/${h})`, ''],
+          ['本帧总 GPU Blit', fail ? '0 次（已被门禁跳过）' : `${totalBlits} 次（1 缩图 + ${state.iterations * 2} 模糊 + 1 写回）`, fail ? 'bad' : '']
+        ];
+        if (cur.pass != null) {
+          kvItems.push([
+            '当前 Shader 参数',
+            `Pass ${cur.pass} (${cur.pass === 0 ? '竖向' : '横向'}) · _Chapter12BlurSize = 1 + ${cur.iter}×${state.blurSpread.toFixed(1)} = ${cur.blurSize.toFixed(2)}`,
+            ''
+          ]);
+        } else if (!fail) {
+          const sizes = Array.from({ length: state.iterations }, (_, i) => (1 + i * state.blurSpread).toFixed(1)).join(' → ');
+          kvItems.push(['各轮 _Chapter12BlurSize', sizes, '']);
+        }
+        kvGrid.innerHTML = kvItems.map(([k, v, cls]) => `<dt>${k}</dt><dd class="${cls}">${v}</dd>`).join('');
+
+        // Step 4 extra 1D slice table
+        extraVisual.innerHTML = state.tab === 3 ? render1DSliceHtml(cur) : '';
+
+        // Controls readout sync
+        chkShader.checked = state.hasShader;
+        chkPost.checked = state.postEnabled;
+        chkEnable.checked = state.volEnable;
+        rngIter.value = state.iterations;
+        rngSpread.value = state.blurSpread;
+        rngDown.value = state.downSample;
+        outIter.textContent = `${state.iterations} 轮（共 ${1 + state.iterations * 2 + 1} 次 Blit）`;
+        outSpread.textContent = state.blurSpread.toFixed(1);
+        outDown.textContent = `${state.downSample}（${w}×${h}）`;
+
+        btnWOk.setAttribute('aria-pressed', String(!state.bugWeight));
+        btnWBug.setAttribute('aria-pressed', String(state.bugWeight));
+        weightExplain.innerHTML = state.bugWeight
+          ? `笔误写法 <code>0.4026 + 2×0.2442 + 2×0.2442 = 1.3794</code>：每过一个 Pass 亮度乘 1.38 倍，${state.iterations} 轮后变成 <b>${Math.pow(1.3794, state.iterations * 2).toFixed(2)} 倍</b>！`
+          : `正确权重 <code>0.4026 + 2×0.2442 + 2×0.0545 = 1.0000</code>：平地纯色保持原亮度，边缘平滑过渡。`;
+
+        // Code snippet
+        codePre.innerHTML = getCodeSnippet(cur.codeKey);
+      }
+
+      // Jump to representative frame when switching tab
+      function setTab(idx) {
+        stopPlay();
+        state.tab = idx;
+        const timeline = buildTimeline();
+        if (idx === 0) state.frameIdx = 0;
+        else if (idx === 1) state.frameIdx = Math.min(1, timeline.length - 1);
+        else if (idx === 2) state.frameIdx = Math.min(2, timeline.length - 1);
+        else if (idx === 3) {
+          const p0 = timeline.findIndex(s => s.pass === 0);
+          state.frameIdx = p0 >= 0 ? p0 : timeline.length - 1;
+        }
+        render();
+      }
+
+      function stopPlay() {
+        state.playing = false;
+        if (state.timer) { clearInterval(state.timer); state.timer = null; }
+      }
+
+      function togglePlay() {
+        if (state.playing) {
+          stopPlay();
+          render();
+          return;
+        }
+        const timeline = buildTimeline();
+        if (state.frameIdx >= timeline.length - 1) state.frameIdx = 0;
+        state.playing = true;
+        render();
+        state.timer = setInterval(() => {
+          const tl = buildTimeline();
+          if (state.frameIdx < tl.length - 1) {
+            state.frameIdx++;
+            render();
+          } else {
+            stopPlay();
+            render();
+          }
+        }, 950);
+      }
+
+      // Event listeners
+      tabBtns.forEach((btn, idx) => btn.addEventListener('click', () => setTab(idx)));
+      cardPrev.addEventListener('click', () => { if (state.tab > 0) setTab(state.tab - 1); });
+      cardNext.addEventListener('click', () => { if (state.tab < 3) setTab(state.tab + 1); });
+
+      btnPrev.addEventListener('click', () => { stopPlay(); state.frameIdx--; render(); });
+      btnNext.addEventListener('click', () => { stopPlay(); state.frameIdx++; render(); });
+      btnPlay.addEventListener('click', togglePlay);
+      timelineSlider.addEventListener('input', (e) => {
+        stopPlay();
+        state.frameIdx = Number(e.target.value);
+        render();
+      });
+
+      // Clicking SVG nodes jumps to the corresponding step
+      document.querySelectorAll('.node-group').forEach(g => {
+        g.addEventListener('click', () => {
+          stopPlay();
+          const n = g.getAttribute('data-node');
+          const tl = buildTimeline();
+          const jumpMap = {
+            rdr: 0, create: 0,
+            cam: 1, vol: 1, add: 1,
+            setup: 2,
+            exec: Math.min(3, tl.length - 1),
+            blit: tl.findIndex(s => s.pass === 0),
+            pass0: tl.findIndex(s => s.pass === 0),
+            pass1: tl.findIndex(s => s.pass === 1)
+          };
+          const target = jumpMap[n];
+          if (target >= 0 && target < tl.length) {
+            state.frameIdx = target;
+            state.tab = tl[target].tabHint;
+            render();
+          }
+        });
+      });
+
+      // Presets
+      presetBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          stopPlay();
+          presetBtns.forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+          const p = btn.getAttribute('data-preset');
+          state.hasShader = true; state.postEnabled = true; state.volEnable = true;
+          if (p === 'project') { state.iterations = 3; state.blurSpread = 0.5; state.downSample = 2; }
+          else if (p === 'simple') { state.iterations = 1; state.blurSpread = 1.0; state.downSample = 1; }
+          else if (p === 'heavy') { state.iterations = 4; state.blurSpread = 1.2; state.downSample = 4; }
+          render();
+        });
+      });
+
+      // Gate toggles
+      const onGateChange = () => {
+        stopPlay();
+        state.hasShader = chkShader.checked;
+        state.postEnabled = chkPost.checked;
+        state.volEnable = chkEnable.checked;
+        state.frameIdx = 1; // focus AddRenderPasses
+        render();
+      };
+      chkShader.addEventListener('change', onGateChange);
+      chkPost.addEventListener('change', onGateChange);
+      chkEnable.addEventListener('change', onGateChange);
+
+      // Sliders
+      const clearPresets = () => presetBtns.forEach(b => b.setAttribute('aria-pressed', 'false'));
+      rngIter.addEventListener('input', (e) => { stopPlay(); clearPresets(); state.iterations = Number(e.target.value); render(); });
+      rngSpread.addEventListener('input', (e) => { stopPlay(); clearPresets(); state.blurSpread = Number(e.target.value); render(); });
+      rngDown.addEventListener('input', (e) => { stopPlay(); clearPresets(); state.downSample = Number(e.target.value); render(); });
+
+      // Weight comparison
+      btnWOk.addEventListener('click', () => { state.bugWeight = false; render(); });
+      btnWBug.addEventListener('click', () => {
+        state.bugWeight = true;
+        const tl = buildTimeline();
+        state.frameIdx = tl.length - 1;
+        render();
+      });
+
+      // Initial render
+      render();
+    })();
+  </script>
+</body>
+</html>

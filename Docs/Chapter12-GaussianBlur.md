@@ -39,6 +39,8 @@
 
 ## 配置、C#、Shader 之间谁调用谁？
 
+> 交互式可视化演示：[高斯模糊调用链与双图倒手实验（HTML）](Chapter12-GaussianBlur.html)（支持按步播放单帧、开关 3 道门禁、拖动 `Iterations / Blur Spread / Down Sample` 实时看贴图，以及一键复现外圈权重 `0.2442h` 过曝笔误）。
+
 整个流程的**总驱动者是 URP 渲染管线**，配置资产、C# 脚本和 Shader 各自不直接互相启动，而是按下面这条链被 URP 串起来：
 
 ```mermaid
