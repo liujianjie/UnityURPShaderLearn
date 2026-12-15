@@ -134,3 +134,27 @@ $$\sum_{k=0}^{\infty} (1 - b) b^k = (1 - b) \cdot \frac{1}{1 - b} = 1$$
    - 原文 `Create()` 中 `if (volume == null) CoreUtils.Destroy(m_ScriptablePass.material);` 存在空引用隐患（此时 `m_ScriptablePass` 尚未构造）；并且 `VolumeManager.instance.stack.GetComponent<T>()` 应在每帧 `AddRenderPasses` 读取，而不是只在 `Create()` 读一次。
 4. **【帧率无关修正（可选）】**
    - 若希望 60 FPS 与 120 FPS 下拖尾时长一致，可将每帧保留率换算为：`float frameBlur = Mathf.Pow(volume.BlurAmount.value, Time.deltaTime * 60f);`，再传入 `1.0f - frameBlur`。
+5. **【URP 14 实战补充】显式 `LoadAction.Load` 与仅限 `Game` 相机**
+   - `Blitter.BlitCameraTexture` 的普通重载不保证保留目标缓冲的上一帧内容；做帧累积混合时，应使用带 `RenderBufferLoadAction.Load, RenderBufferStoreAction.Store` 的重载（等价于旧版 `MarkRestoreExpected()`）。
+   - `AddRenderPasses` 只放行 `CameraType.Game`，避免编辑器里 `SceneView` 相机和 `Game` 相机抢用同一张持久化 `m_Accumulation`，造成画面串台或每帧分辨率不一致反复重建。
+
+---
+
+## URP 14 完整更改步骤（对接本项目 Scene_12_6运动模糊）
+
+可直接复制的完整示例文件位于 [Examples/Chapter12-MotionBlur/](Examples/Chapter12-MotionBlur/)：
+
+| 示例文件 | 复制到项目位置 | 职责 |
+| --- | --- | --- |
+| [MotionBlurVolume.cs](Examples/Chapter12-MotionBlur/MotionBlurVolume.cs) | `Assets/Scripts/Chapter12/` | Volume 参数面板（`isEnable`、`blurAmount`、`frameRateIndependent`） |
+| [MotionBlurFeature.cs](Examples/Chapter12-MotionBlur/MotionBlurFeature.cs) | `Assets/Scripts/Chapter12/` | 跨帧持久化 `RTHandle` 累积底片 + `Load/Store` 双 Pass Blit |
+| [Chapter12-MotionBlur-URP.shader](Examples/Chapter12-MotionBlur/Chapter12-MotionBlur-URP.shader) | `Assets/Shaders/Chapter12/` | 基于 `Blit.hlsl` 的双 Pass Shader（`MOTION_BLUR_RGB` + `MOTION_BLUR_A`） |
+
+1. **放好 3 个文件并等 Unity 编译**：将上表 3 个文件放入对应目录；原有的 Built-in 脚本 [MotionBlur.cs](../Assets/Scripts/Chapter12/MotionBlur.cs) 可保留作对照，不要再挂在相机上。
+2. **清理旧场景相机并开后处理**：打开 [Scene_12_6运动模糊.unity](../Assets/Scenes/Chapter12/Scene_12_6运动模糊.unity#L841)，选中 `Main Camera`：
+   - **保留**负责相机左右往复运动的脚本（参数含 `speed: 5 / startPoint / endPoint / pingpong`）；
+   - **移除**挂在相机上的旧 Built-in 运动模糊后处理组件（带 `motionBlurShader` / `blurSize` 或显示 Missing 的脚本）；
+   - 在 `Camera` 组件里勾选 `Rendering → Post Processing`，确认 `Environment → Volumes → Volume Mask` 包含 `Default`。
+3. **把 Feature 接到 URP Renderer**：选中当前画质使用的 [URP-HighFidelity-Renderer.asset](../Assets/Settings/URP-HighFidelity-Renderer.asset)，点 `Add Renderer Feature` 添加 `Motion Blur Feature`，把 `Chapter12-MotionBlur-URP.shader` 拖进 `Shader` 槽，保持 `Pass Event` 为 `Before Rendering Post Processing`。
+4. **添加场景 Volume 参数**：在场景中创建 `GameObject → Volume → Global Volume`（放在 `Default` 层），点 `New` 创建独立 Profile，点 `Add Override → Custom → Chapter12 Motion Blur`。勾上左侧覆写框，勾上 `Is Enable`，将 `Blur Amount` 调为 `0.5 ~ 0.8`，保存场景。
+5. **运行验证**：点击 Unity 顶部 **Play**（注意该 Feature 仅对 `Game` 相机生效），观察移动镜头下四个立方体边缘拖出平滑残影；将 `Blur Amount` 从 `0` 拖到 `0.85` 对比拖尾长度；打开 `Window → Analysis → Frame Debugger`，在 `Chapter12_MotionBlur` 分组下应能看到第 2 帧起稳定的 3 次 Blit（Pass 0 混 RGB → Pass 1 还原 A → 写回相机颜色图）。
