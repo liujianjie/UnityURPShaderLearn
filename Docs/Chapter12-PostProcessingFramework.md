@@ -3,6 +3,7 @@
 当前项目 URP 14 实现：
 - 12.2 亮度/饱和度/对比度：[BrightnessSaturationContrastVolume.cs](../Assets/Scripts/Chapter12/BrightnessSaturationContrastVolume.cs) · [BrightnessSaturationContrastFeature.cs](../Assets/Scripts/Chapter12/BrightnessSaturationContrastFeature.cs) · [Chapter12-BrightnessSaturationAndContrast.shader](../Assets/Shaders/Chapter12/Chapter12-BrightnessSaturationAndContrast.shader)
 - 12.3 边缘检测：[EdgeDetectionVolume.cs](../Assets/Scripts/Chapter12/EdgeDetectionVolume.cs) · [EdgeDetectionFeature.cs](../Assets/Scripts/Chapter12/EdgeDetectionFeature.cs) · [Chapter12-EdgeDetection.shader](../Assets/Shaders/Chapter12/Chapter12-EdgeDetection.shader)
+- 12.4 高斯模糊：[GaussianBlurVolume.cs](../Assets/Scripts/Chapter12/GaussianBlurVolume.cs) · [GaussianBlurFeature.cs](../Assets/Scripts/Chapter12/GaussianBlurFeature.cs) · [Chapter12-GaussianBlur.shader](../Assets/Shaders/Chapter12/Chapter12-GaussianBlur.shader)（详流程见 [12.4 高斯模糊](Chapter12-GaussianBlur.md)）
 
 > 版本说明：本文针对本项目当前环境 **Unity 2022.3.62f3 + URP 14.0.12** 核实。
 

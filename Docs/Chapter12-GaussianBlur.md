@@ -37,6 +37,54 @@
 
 **只跑一轮时，改 `Blur Spread` 本来就不会变化。** 每轮间距是 `1 + i × Blur Spread`，第一轮的 `i = 0`。想看出增量的作用，把 `Iterations` 调成 3，再试着把 `Blur Spread` 从 0.1 拖到 1。
 
+## 配置、C#、Shader 之间谁调用谁？
+
+整个流程的**总驱动者是 URP 渲染管线**，配置资产、C# 脚本和 Shader 各自不直接互相启动，而是按下面这条链被 URP 串起来：
+
+```mermaid
+flowchart TD
+    subgraph CFG["1. 配置资产与场景（只存数据与引用，不执行代码）"]
+        QS["QualitySettings → URP-HighFidelity.asset"] --> RDR["URP-HighFidelity-Renderer.asset\n挂载 GaussianBlurFeature + Shader 引用"]
+        CAM["Main Camera\n勾选 Post Processing + Volume Mask"]
+        GV["Global Volume → Global Volume Profile.asset\n存 isEnable / iterations / blurSpread / downSample"]
+    end
+
+    subgraph CS["2. C# 代码层（由 URP 在各阶段回调）"]
+        VM["URP VolumeManager\n每帧混合到 instance.stack"]
+        F_C["GaussianBlurFeature.Create()\n初始化时用 Shader 内存建 m_Material"]
+        F_A["GaussianBlurFeature.AddRenderPasses()\n每帧查门禁 + 读 stack → SetVolume + EnqueuePass"]
+        P_S["GaussianBlurPass.OnCameraSetup()\n按 downSample 申请/复用 m_A、m_B"]
+        P_E["GaussianBlurPass.Execute()\n录命令单：缩图 → 循环设全局参数并 Blit → 放大写回"]
+    end
+
+    subgraph SH["3. Shader 层（GPU 执行 Blitter 命令时触发）"]
+        P0["Pass 0：GAUSSIAN_BLUR_VERTICAL\nVert → FragVertical → Blur5"]
+        P1["Pass 1：GAUSSIAN_BLUR_HORIZONTAL\nVert → FragHorizontal → Blur5"]
+    end
+
+    RDR -->|"加载/改面板时回调"| F_C
+    GV -->|"URP 扫描场景"| VM
+    RDR -->|"每帧遍历 Feature"| F_A
+    CAM -.->|"决定 postProcessEnabled"| F_A
+    VM -->|"stack.GetComponent()"| F_A
+    F_A -->|"EnqueuePass"| P_S
+    P_S -->|"到达 BeforeRenderingPostProcessing"| P_E
+    P_E -->|"Blit(..., m_Material, 0)\n自动绑定 m_A → _BlitTexture"| P0
+    P_E -->|"Blit(..., m_Material, 1)\n自动绑定 m_B → _BlitTexture"| P1
+```
+
+按时间线拆成 4 个阶段，就能把每个文件的位置对上号：
+
+1. **初始化（跑 1 次）**：Unity 加载 [URP-HighFidelity-Renderer.asset](../Assets/Settings/URP-HighFidelity-Renderer.asset) 时，URP 回调 [GaussianBlurFeature.Create](../Assets/Scripts/Chapter12/GaussianBlurFeature.cs#L13)，调用 `new GaussianBlurPass(shader, passEvent)`，内部用 `CoreUtils.CreateEngineMaterial(shader)` 在内存中生成 `m_Material`（因此不需要手动创建 `.mat`）。
+2. **每帧入队前（CPU 门禁与取参）**：
+   - URP 的 `VolumeManager` 先汇总场景 `Global Volume` 指向的 [Global Volume Profile.asset](../Assets/Scenes/Chapter12/Scene_12.4高斯模糊/Global%20Volume%20Profile.asset)，写入 `VolumeManager.instance.stack`；[GaussianBlurVolume.cs](../Assets/Scripts/Chapter12/GaussianBlurVolume.cs) 只是被读取的数据结构，不主动调用任何代码。
+   - URP 遍历 Renderer 上的所有 Feature，回调 [AddRenderPasses](../Assets/Scripts/Chapter12/GaussianBlurFeature.cs#L20)。它依次检查三道门禁：Pass 有效且相机开了 `Post Processing` → 相机是 Game/SceneView → `stack` 里存在 `GaussianBlurVolume` 且 `IsActive()` 为真。全通过才 `SetVolume(volume)` 并 `renderer.EnqueuePass(m_Pass)`。
+3. **每帧执行 Pass（CPU 录命令 → GPU 调 Shader）**：
+   - 入队后 URP 先回调 [OnCameraSetup](../Assets/Scripts/Chapter12/GaussianBlurFeature.cs#L60)，读取 `downSample` 计算小图尺寸，用 `RenderingUtils.ReAllocateIfNeeded` 准备 `m_A` 和 `m_B`。
+   - 渲染推进到 `BeforeRenderingPostProcessing` 时，URP 回调 [Execute](../Assets/Scripts/Chapter12/GaussianBlurFeature.cs#L74)，向 `CommandBuffer` 依次录制：缩图拷贝（`cameraColor → m_A`）→ 按 `iterations` 循环调用 `cmd.SetGlobalFloat("_Chapter12BlurSize", size)` 与两次 `Blitter.BlitCameraTexture`（分别指定 `m_Material` 的 Pass `0` 和 Pass `1`）→ 放大写回（`m_A → cameraColor`），最后 `context.ExecuteCommandBuffer(cmd)` 提交给 GPU。
+   - GPU 只有执行到带 `m_Material` 的 `Blitter.BlitCameraTexture` 时，才真正调用 [Chapter12-GaussianBlur.shader](../Assets/Shaders/Chapter12/Chapter12-GaussianBlur.shader)：`Blitter` 自动把源 RT 绑给 `_BlitTexture`、把源图尺寸填给 `_BlitTexture_TexelSize`，`Vert` 生成全屏三角形，再按 Pass 索引进 `FragVertical`（Pass 0）或 `FragHorizontal`（Pass 1）→ `Blur5` → `ReadColor`。
+4. **销毁清理**：切换管线、删除 Feature 或退出时，URP 回调 [Dispose](../Assets/Scripts/Chapter12/GaussianBlurFeature.cs#L33)，释放 `m_A`、`m_B` 显存并销毁内存材质 `m_Material`。
+
 ## 两张小图各存什么？为什么只入队一次？
 
 `A` 和 `B` 是两张临时颜色图。以 960 × 540 的相机画面、`Down Sample = 2` 为例，[OnCameraSetup](Examples/Chapter12-GaussianBlur/GaussianBlurFeature.cs#L60) 把宽高分别除以 2，两张图都是 480 × 270。
