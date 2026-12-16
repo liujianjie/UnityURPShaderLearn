@@ -34,7 +34,8 @@
 ### 代码注释规范（按关键度分配，不按行数平摊）
 
 在本项目落地 C# / Shader 学习代码时，拒绝“全文件写教科书式废话”和“为了精简一刀切删光注释”两个极端，遵守**平凡留白、关键讲透**：
-- **必须写透的 4 类关键处（2–4 行，必要时附极简数字算例，说清“为什么 + 不这么写会怎样”）**：① 反直觉的数学/Shader 计算（如除以 `lum` 防 `10×9=90` 平方炸亮）；② GPU 与管线硬约束（如 `cmd.SetGlobalFloat` 录命令流、双图 Ping-Pong、`Load+Store` 防 Tile GPU 丢原图、`Blend` + `ColorMask`）；③ 生僻 URP/HLSL 宏、语义、隐式符号与同名变量跨阶段指向变化（如 `UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX` 与 `SAMPLE_TEXTURE2D_X` 的 VR 配套用途、`Blit.hlsl` 隐式提供的 `Vert / _BlitTexture`、`: SV_Target`，在文件首次出现时讲清，不重复抄）；④ 面板参数的视觉后果与失效边界（如 `iterations = 1` 时 `blurSpread` 不生效）。
+- **必须写透的 4 类关键处（2–4 行，必要时附极简数字算例，说清“为什么 + 不这么写会怎样”）**：① 反直觉的数学/Shader 计算（如除以 `lum` 防 `10×9=90` 平方炸亮、`1 - blur` 权重反转）；② GPU 与管线硬约束（如 `cmd.SetGlobalFloat` 录命令流、双图 Ping-Pong、`Load+Store` 防 Tile GPU 丢原图、`Blend` + `ColorMask`）；③ 生僻 URP/HLSL 宏、语义、隐式符号与同名变量跨阶段指向变化（如 `UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX` 与 `SAMPLE_TEXTURE2D_X` 的 VR 配套用途、`Blit.hlsl` 隐式提供的 `Vert / _BlitTexture`、`: SV_Target`，在文件首次出现时讲清，不重复抄）；④ 面板参数的视觉后果与失效边界（如 `iterations = 1` 时 `blurSpread` 不生效、`blurAmount = 1.0` 定格）。
+- **跨阶段联动与隐式硬件行为必须写明“谁传给谁 + 谁在算”**：① 涉及多张 RT 或跨帧底片时，在 `Execute()` 开头用 2–3 行标清每张图每帧谁被重画、谁被保留；② 遇到 `Blitter.BlitCameraTexture` 等隐式接线调用，首次出现时直接写清 `source → _BlitTexture`、`destination → RenderTarget (Blend Dst / SV_Target)`、`passIndex → Pass 0/1` 及不传材质即纯拷贝；③ 当核心计算由 GPU 固定管线（如 `Blend`、`ColorMask`）而非 HLSL 函数体完成时，明确点破“Shader 里没写加法、是硬件算的”，并附 1 行单像素或 4 通道具体数值算例（含该 Pass 能否省略的取舍）。
 - **明确留白不写**：不给 `Create / Dispose / IsActive / getter` 或 Pass `Name` 写逐行翻译注释；不在同类新脚本里重复抄写前几节已写过的框架教科书（如 `*Parameter`、5 阶段生命周期套话）。
 
 ### HTML 交互教程
