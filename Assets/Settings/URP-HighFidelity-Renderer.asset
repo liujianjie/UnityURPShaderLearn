@@ -50,6 +50,21 @@ MonoBehaviour:
   - {fileID: 2800000, guid: 3302065f671a8450b82c9ddf07426f3a, type: 3}
   - {fileID: 2800000, guid: 56a77a3e8d64f47b6afe9e3c95cb57d5, type: 3}
   m_Shader: {fileID: 4800000, guid: 0849e84e3d62649e8882e9d6f056a017, type: 3}
+--- !u!114 &-1643978405838941907
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a85b1fcf84e498b4e84c2170af8ed147, type: 3}
+  m_Name: GaussianBlurFeature
+  m_EditorClassIdentifier: 
+  m_Active: 1
+  shader: {fileID: 4800000, guid: 920520ca2e544db40a4e0aa7f14c5977, type: 3}
+  passEvent: 550
 --- !u!114 &-1562157360888622338
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -85,7 +100,8 @@ MonoBehaviour:
   - {fileID: -1878332245247344467}
   - {fileID: -1562157360888622338}
   - {fileID: -4936986363264646836}
-  m_RendererFeatureMap: adc0de57c6d2eee5fed2f82c281a52ea4cc1a9540f4d7cbb
+  - {fileID: -1643978405838941907}
+  m_RendererFeatureMap: adc0de57c6d2eee5fed2f82c281a52ea4cc1a9540f4d7cbb2d918e9d596a2fe9
   m_UseNativeRenderPass: 0
   postProcessData: {fileID: 11400000, guid: 41439944d30ece34e96484bdb6645b55, type: 2}
   xrSystemData: {fileID: 11400000, guid: 60e1133243b97e347b653163a8c01b64, type: 2}

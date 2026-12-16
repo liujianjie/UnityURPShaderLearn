@@ -24,7 +24,7 @@ Shader "Unity Shaders Book/Chapter 12/Gaussian Blur" {
         {
             half4 color = ReadColor(uv) * 0.4026h;
             color += (ReadColor(uv - delta) + ReadColor(uv + delta)) * 0.2442h;
-            color += (ReadColor(uv - 2 * delta) + ReadColor(uv + 2 * delta)) * 0.2442h;
+            color += (ReadColor(uv - 2 * delta) + ReadColor(uv + 2 * delta)) * 0.0545h;
             return color;
         }
     
