@@ -23,7 +23,7 @@ Codex 在本仓库回答学习问题时，会依据 [自动整理规则](../AGEN
 - [Chapter 12：URP 自定义后处理框架（VolumeComponent + RendererFeature + RenderPass）](Chapter12-PostProcessingFramework.md)
 - [Chapter 12：边缘检测（Sobel 卷积算子）](Chapter12-EdgeDetection.md) · [3D 卷积可视化实验（HTML）](Chapter12-EdgeDetection.html)
 - [Chapter 12.4：从边缘检测改到全屏高斯模糊](Chapter12-GaussianBlur.md) · [调用链与双图倒手可视化（HTML）](Chapter12-GaussianBlur.html) · [URP 14 完整示例](Examples/Chapter12-GaussianBlur/)
-- [Chapter 12.5：Bloom（泛光 / 辉光）底层原理与 URP 14 避坑](Chapter12-Bloom.md)
+- [Chapter 12.5：Bloom（泛光 / 辉光）底层原理与 URP 14 避坑](Chapter12-Bloom.md) · [前后效果交互对比（HTML）](Chapter12-Bloom.html)
 - [Chapter 12.6：运动模糊（帧累积法）原理与 URP 14 避坑](Chapter12-MotionBlur.md) · [URP 14 完整示例](Examples/Chapter12-MotionBlur/)
 
 ## 我的理解
