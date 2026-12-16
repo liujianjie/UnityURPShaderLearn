@@ -161,9 +161,9 @@ $$\text{val} = \text{clamp}(L - T,\; 0,\; 1), \qquad C_{\text{bright}} = C \cdot
 1. **`UsePass` 跨管线/变量名不匹配（本项目现存差异）**
    - 本项目的 [Chapter12-GaussianBlur.shader](../Assets/Shaders/Chapter12/Chapter12-GaussianBlur.shader#L1-L62) 已改造成 URP 14 + `Blit.hlsl`（采样 `_BlitTexture`、读全局 `_Chapter12BlurSize`），而 [Chapter12-Bloom.shader](../Assets/Shaders/Chapter12/Chapter12-Bloom.shader) 仍是 Built-in `CGPROGRAM`（采样 `_MainTex`、读 `_BlurSize`）。
    - **URP 14 正确写法**：将 Bloom 的 4 个 Pass 统一写进带 `Tags { "RenderPipeline" = "UniversalPipeline" }` 的 `HLSLINCLUDE` + `Blit.hlsl` 中（或让 `UsePass` 两侧统一使用 `_BlitTexture` 与 `_Chapter12BlurSize`）。
-2. **Pass 3 合成时禁止对 `cameraColor` 同时读写**
-   - 在 `ScriptableRenderPass.Execute` 里不能把 `cameraColor` 同时当作 `Blitter.BlitCameraTexture` 的源和目标，否则在部分平台会出现花屏或未定义行为。
-   - **正确写法**：Pass 3 合成时先输出到一张全分辨率临时 `RTHandle` 再拷回 `cameraColor`，或者先将 `cameraColor` 备份到临时 `RTHandle`，再从备份图 + 光晕图叠加写回 `cameraColor`。
+2. **Pass 3 叠加时禁止对 `cameraColor` 同时读写（推荐用硬件加法混合省掉原图备份）**
+   - 在 `ScriptableRenderPass.Execute` 里不能把 `cameraColor` 同时当作 `Blitter.BlitCameraTexture` 的源和目标，否则在部分平台会出现花屏。
+   - **更省的做法**：Pass 3 直接配置硬件混合 `Blend One One` + `ColorMask RGB`，并调用带 `RenderBufferLoadAction.Load, RenderBufferStoreAction.Store` 的 `Blitter.BlitCameraTexture(cmd, m_BloomA, cameraColor, Load, Store, m_Material, 3)`，直接把光晕叠到 `cameraColor` 上，既避免读写冲突，又省掉一整张全分辨率原图备份和 1 次全屏拷贝。
 3. **多轮循环中设置模糊跨度必须用 `cmd.SetGlobalFloat`**
    - `CommandBuffer` 是先录完所有指令再统一交 GPU 执行；若在 `for` 循环里用 `material.SetFloat`，所有轮次都会读到最后一轮覆盖后的值。参考本项目 [GaussianBlurFeature.cs](../Assets/Scripts/Chapter12/GaussianBlurFeature.cs#L139-L142)，应使用 `cmd.SetGlobalFloat` 录进命令流。
 4. **不要把临时贴图格式降成 8 位 LDR**
@@ -179,9 +179,9 @@ $$\text{val} = \text{clamp}(L - T,\; 0,\; 1), \qquad C_{\text{bright}} = C \cdot
 
 | 文件 | 路径 | 职责 |
 | --- | --- | --- |
-| [BloomVolume.cs](../Assets/Scripts/Chapter12/BloomVolume.cs) | `Assets/Scripts/Chapter12/` | Volume 参数面板（开关、亮度门槛、迭代轮数、扩散步长、降采样、叠加强度、只看光晕图调试开关） |
-| [BloomFeature.cs](../Assets/Scripts/Chapter12/BloomFeature.cs) | `Assets/Scripts/Chapter12/` | 3 道门禁 + 3 张 `RTHandle`（原图备份防读写冲突 + 两张缩图 Ping-Pong）+ 4-Pass Blit 调度 |
-| [Chapter12-Bloom-URP.shader](../Assets/Shaders/Chapter12/Chapter12-Bloom-URP.shader) | `Assets/Shaders/Chapter12/` | 基于 `Blit.hlsl` 的自包含 4-Pass URP Shader（抠亮 → 竖模糊 → 横模糊 → 加法合成） |
+| [BloomVolume.cs](../Assets/Scripts/Chapter12/BloomVolume.cs) | `Assets/Scripts/Chapter12/` | Volume 参数面板（开关、亮度门槛、迭代轮数、扩散步长、降采样） |
+| [BloomFeature.cs](../Assets/Scripts/Chapter12/BloomFeature.cs) | `Assets/Scripts/Chapter12/` | 3 道门禁 + 两张降采样 `RTHandle` Ping-Pong + 4-Pass Blit 调度（Pass 3 走硬件 `Blend One One` 直接叠回） |
+| [Chapter12-Bloom-URP.shader](../Assets/Shaders/Chapter12/Chapter12-Bloom-URP.shader) | `Assets/Shaders/Chapter12/` | 基于 `Blit.hlsl` 的自包含 4-Pass URP Shader（线性抠亮 → 竖模糊 → 横模糊 → 硬件加法合成） |
 
 Unity 编辑器中的手动配置步骤：
 
@@ -192,9 +192,8 @@ Unity 编辑器中的手动配置步骤：
 3. **把 Feature 接到 URP Renderer**：选中当前画质使用的 [URP-HighFidelity-Renderer.asset](../Assets/Settings/URP-HighFidelity-Renderer.asset)，点 `Add Renderer Feature` 添加 `Bloom Feature`，把 `Chapter12-Bloom-URP.shader` 拖进 `Shader` 槽，保持 `Pass Event` 为 `Before Rendering Post Processing`。
 4. **添加场景 Volume 参数**：在场景中创建 `GameObject → Volume → Global Volume`（放在 `Default` 层），点 `New` 新建 Profile，点 `Add Override → Custom → Chapter12 Bloom`：
    - 勾上 `Is Enable` 左侧覆写框和右侧勾选框；
-   - 可参考原场景默认值设置：`Luminance Threshold = 0.59`、`Iterations = 3`、`Blur Spread = 0.6`、`Down Sample = 2`、`Bloom Intensity = 1`，保存场景。
+   - 可参考原场景默认值设置：`Luminance Threshold = 0.59`、`Iterations = 3`、`Blur Spread = 0.6`、`Down Sample = 2`，保存场景。
 5. **运行与调试验证**：
    - 在 `Game` 窗口盯住樱花受光发白的花瓣与亮空边缘，反复切换 `Is Enable` 对比前后效果；
-   - 勾选 `Debug Show Glow Only` 可直接查看中间产物（抠亮 + 模糊后的光晕图），拖动 `Luminance Threshold` 从 `0.2` 拉到 `0.8` 肉眼验证暗部过滤效果；
-   - 打开 `Window → Analysis → Frame Debugger`，在 `Chapter12_Bloom` 分组下应能按顺序看到 `Pass 0（抠亮缩图） → 3 轮竖/横模糊 → 备份原图 → Pass 3（叠加写回）`。
+   - 打开 `Window → Analysis → Frame Debugger`，在 `Chapter12_Bloom` 分组下可逐次查看 `Pass 0（抠亮缩图） → 3 轮竖/横模糊 → Pass 3（硬件加法叠回）` 每一步的中间贴图。
 
