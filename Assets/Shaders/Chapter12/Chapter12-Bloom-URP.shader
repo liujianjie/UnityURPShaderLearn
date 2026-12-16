@@ -2,31 +2,46 @@ Shader "Unity Shaders Book/Chapter 12/Bloom (URP)"
 {
     SubShader
     {
+        // 只在 URP 管线生效；全屏后处理是在镜头前盖一张大三角形，不需要深度遮挡测试、不做背面剔除，也不能改写场景深度缓冲。
         Tags { "RenderPipeline" = "UniversalPipeline" }
         ZTest Always Cull Off ZWrite Off
 
         HLSLINCLUDE
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+        // Blit.hlsl 内部已帮你写好以下隐式符号（本文件里看不到定义，但下面直接用）：
+        //   - Vert / Varyings     : 全屏三角形顶点着色器与输出结构（input.texcoord 即屏幕 UV）
+        //   - _BlitTexture        : 当前 Blit 的源贴图（声明为 TEXTURE2D_X）
+        //   - sampler_LinearClamp : 双线性插值 + 边缘钳制采样器（防采样越界，顺带实现缩图平滑放大）
+        //   - Luminance()         : 来自 Color.hlsl 的 Rec.709 人眼亮度函数
         #include "Packages/com.unity.render-pipelines.core/Runtime/Utilities/Blit.hlsl"
 
-        // Blitter.BlitCameraTexture 每次调用都会自动把当前源图绑给 _BlitTexture，并更新其单像素尺寸 _BlitTexture_TexelSize：
+        // Unity 按命名约定自动填充：(1/宽, 1/高, 宽, 高)，所以 .x/.y 就是相邻 1 个像素的 UV 间距。
+        // 每次 Blitter.BlitCameraTexture(cmd, src, dst, ...) 都会把 src 绑到 _BlitTexture 并更新此尺寸：
         // Pass 0 指向全分辨率相机原图；Pass 1/2/3 指向降采样后的 m_BloomA 或 m_BloomB。
         float4 _BlitTexture_TexelSize;
         float _Chapter12BloomThreshold;
         float _Chapter12BloomBlurSize;
 
+        // 为什么用 SAMPLE_TEXTURE2D_X（带 _X）而不是普通 SAMPLE_TEXTURE2D / tex2D？
+        // 在 VR/XR 单通道立体渲染中，屏幕贴图是存着“左眼+右眼”两层的 Texture2DArray；普通屏幕则是 Texture2D。
+        // _X 宏会在 VR 时自动按当前眼睛索引取对应层，在普通 PC/手机上退化为普通 2D 采样（零额外开销）。
+        // 颜色计算用 half（16 位半精度，移动端省带宽）；UV 坐标保持 float2（32 位，防止高分辨率下像素对不齐）。
         half4 ReadColor(float2 uv)
         {
             return SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, uv);
         }
 
         // Pass 0：提取超过门槛的高亮区域（暗部归零，亮部按超出量线性保留并维持自身色相）
+        // `: SV_Target` 语义告诉 GPU：把返回的 RGBA 颜色写进当前绑定的目标贴图（RenderTarget）。
         half4 FragExtractBright(Varyings input) : SV_Target
         {
+            // 与上面的 SAMPLE_TEXTURE2D_X 配套使用：把顶点阶段传来的 VR 左/右眼索引写入当前片元全局状态，
+            // 让紧随其后的 SAMPLE_TEXTURE2D_X 知道该采哪只眼的贴图层；非 VR 项目中该宏编译为空（零开销）。
+            // （下方 Pass 1/2/3 片元函数开头的同一句作用相同，不再重复注释）
             UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
             half3 color = ReadColor(input.texcoord).rgb;
 
-            // 使用 URP 内置 Rec.709 人眼加权亮度（绿 > 红 > 蓝）
+            // Rec.709 人眼加权亮度（绿 71.5% > 红 21.3% > 蓝 7.2%）；字面量加 h 后缀表示 half 精度，避免隐式转换
             half lum = Luminance(color);
 
             // 关键：为什么这里要除以 lum，而不是直接写 color * max(lum - T, 0)？
@@ -74,6 +89,7 @@ Shader "Unity Shaders Book/Chapter 12/Bloom (URP)"
         {
             Name "BLOOM_EXTRACT_BRIGHT"
             HLSLPROGRAM
+            // 借用 Blit.hlsl 里的全屏顶点函数 Vert（注意 HLSL 区分大小写，首字母必须大写）
             #pragma vertex Vert
             #pragma fragment FragExtractBright
             ENDHLSL
@@ -113,5 +129,6 @@ Shader "Unity Shaders Book/Chapter 12/Bloom (URP)"
         }
     }
 
+    // 后处理 Shader 不需要降级回退到默认漫反射 Shader
     FallBack Off
 }
