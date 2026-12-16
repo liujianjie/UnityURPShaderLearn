@@ -132,3 +132,16 @@ URP 14.0.12 的材质转换器按 Shader 声明名匹配，内置规则会把 `L
 
 - **为什么有 `SAMPLE_TEXTURE2D_X`（带 `_X`）**：在普通屏幕渲染里，相机颜色图是普通 `Texture2D`；但在 VR 单通道立体渲染里，左眼和右眼画面存在同一张 `Texture2DArray` 的第 `0` 层和第 `1` 层。`TEXTURE2D_X` / `SAMPLE_TEXTURE2D_X` 会根据平台编译条件自动展开——普通项目展开成 `SAMPLE_TEXTURE2D`，VR 项目展开成按当前眼睛索引切片采样的 `SAMPLE_TEXTURE2D_ARRAY`。
 - **为什么片元开头要写 `UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input)`**：顶点着色器 `Blit.hlsl` 的 `Vert` 把当前正在画哪只眼的索引塞进了 `Varyings input`；片元着色器开头调用这个宏，把眼睛索引恢复到片元阶段的全局宏变量 `unity_StereoEyeIndex` 里，紧随其后的 `SAMPLE_TEXTURE2D_X` 才能采到正确那只眼的画面。非 VR 模式下这行宏会展开为空语句。
+
+<a id="blitter-blit-camera-texture"></a>
+## `Blitter.BlitCameraTexture` 是干什么的？怎么和 Shader 联动、谁传给谁？
+
+`Blitter.BlitCameraTexture` 的作用是**向 `CommandBuffer` 录一条全屏绘制指令**：把一张“源贴图”经由指定 Shader 处理后，画到一张“目标贴图”上（不传材质时使用 URP 内置拷贝 Shader，做原样整张复制）。
+
+对照 URP Core 14.0.12 `Runtime/Utilities/Blitter.cs`（L397–L403、L258–L263），调用 `Blitter.BlitCameraTexture(cmd, source, destination, loadAction, storeAction, material, pass)` 时内部固定完成 3 步接线：
+
+1. **绑定输出画布（`destination` → `SV_Target` / `Blend`）**：调用 `CoreUtils.SetRenderTarget(cmd, destination, loadAction, storeAction, ...)`，把第 3 个参数设成 GPU 当前渲染目标。因此 Shader 里片元函数的 `: SV_Target` 返回值和硬件 `Blend` 读取的旧值 `Dst`，全部自动对应到 `destination`。
+2. **绑定输入源图（`source` → `_BlitTexture`）**：调用 `s_PropertyBlock.SetTexture("_BlitTexture", source)`，把第 2 个参数强行绑到固定名字 `_BlitTexture`（同时设置 `_BlitScaleBias` 处理视口缩放）。因此 Shader 引入 `Blit.hlsl` 后直接采样 `_BlitTexture` 就能读到 `source`，不需要自己传材质贴图属性。
+3. **画全屏三角形触发指定 Pass（`material` + `pass` → `Vert` + `Frag`）**：调用 `DrawTriangle(cmd, material, pass)` 画一个铺满目标画布的大三角形，按 `pass` 下标（从 `0` 开始）选中 Shader 中对应的 `Pass` 块，由 `Blit.hlsl` 的 `Vert` 生成全屏 `0~1` UV，驱动片元着色器跑遍每一个像素。
+
+至于自定义的数值参数（如模糊强度 `_Chapter12MotionBlurAmount`），则由 C# 在调用 `BlitCameraTexture` 前用 `cmd.SetGlobalFloat(...)` 写进命令流，由 Shader 里的同名全局变量接收。

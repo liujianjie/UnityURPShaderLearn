@@ -7,13 +7,16 @@ Shader "Unity Shaders Book/Chapter 12/Motion Blur"
 
         HLSLINCLUDE
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
-        // Blit.hlsl 隐式提供全屏三角形顶点函数 Vert、Varyings 以及源图 _BlitTexture（由 C# Blitter 自动绑定当前帧）。
+        // Blit.hlsl 隐式提供 3 样东西，配合 C# Blitter.BlitCameraTexture 自动联动：
+        //   1. Vert + Varyings：接收 Blitter 画出的全屏三角形，生成覆盖整张画布的 0~1 UV（input.texcoord）；
+        //   2. _BlitTexture：Blitter 会把传入的第 2 个参数（源图 cameraColor）自动塞进这个变量，所以这里直接采样即可。
         #include "Packages/com.unity.render-pipelines.core/Runtime/Utilities/Blit.hlsl"
 
-        // 由 MotionBlurFeature 通过 cmd.SetGlobalFloat 写入，值等于 1 - blurAmount（当前帧在混合中的权重 α）。
+        // 与 C# 中 cmd.SetGlobalFloat("_Chapter12MotionBlurAmount", 1f - blur) 同名对接，接收当前帧权重 α。
         float _Chapter12MotionBlurAmount;
 
-        // : SV_Target 表示片元返回值直接写入当前绑定的颜色缓冲（此处为持久底片 m_Accumulation）。
+        // : SV_Target 表示返回值会交给当前绑定的画布（即 BlitCameraTexture 第 3 个参数 m_Accumulation），
+        // 在 Pass 0 中先经过下方 Blend 硬件与 m_Accumulation 旧值混合，再写入 m_Accumulation。
         half4 FragRGB(Varyings input) : SV_Target
         {
             // VR 单通道立体渲染配套宏：按当前片元对应的眼睛索引配合 SAMPLE_TEXTURE2D_X 采样，普通单屏相机零额外开销。

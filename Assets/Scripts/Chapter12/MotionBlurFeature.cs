@@ -92,7 +92,8 @@ public class MotionBlurFeature : ScriptableRendererFeature
             {
                 if (m_ResetHistory)
                 {
-                    // 首帧无历史可叠：直接无混合拷入底片初始化，防止把未初始化的黑屏/脏数据混进来；
+                    // 首帧无历史可叠：不传 m_Material 时，BlitCameraTexture 会用 URP 内置拷贝 Shader，
+                    // 直接把 cameraColor 原样抄进 m_Accumulation 当初始底片（不触发运动模糊 Shader）；
                     // 屏幕本身已是清晰第 1 帧，无需再拷回 cameraColor。
                     Blitter.BlitCameraTexture(cmd, cameraColor, m_Accumulation);
                     m_ResetHistory = false;
@@ -109,12 +110,14 @@ public class MotionBlurFeature : ScriptableRendererFeature
 
                     // GPU 透明混合公式为 SrcAlpha * 新帧 + (1 - SrcAlpha) * 旧底片，
                     // 而 blur 是“旧底片保留比例”，故传给 Shader 的当前帧权重必须反转为 1 - blur（例：blur=0.8 -> 新帧 0.2）。
-                    // 用 cmd.SetGlobalFloat 录进命令流，确保 GPU 执行到本次 Blit 时读到对应值。
+                    // 用 cmd.SetGlobalFloat 录进命令流，直接传给 Shader 里同名的 float _Chapter12MotionBlurAmount。
                     cmd.SetGlobalFloat(BlurAmountId, 1f - blur);
 
-                    // 必须显式指定 Load + Store（URP 14 中等价于旧版 MarkRestoreExpected）：
-                    // 普通 BlitCameraTexture 重载不保证加载目标原有像素，Tile-Based GPU 可能直接丢弃旧底片导致混合失效；
-                    // Pass 0 需要读旧底片 RGB，Pass 1 需要保住 Pass 0 刚算好的新 RGB，因此两次都必须 Load + Store。
+                    // BlitCameraTexture(cmd, 源图, 目标图, Load, Store, 材质, Pass号) 内部自动完成 3 件接线工作：
+                    //   1. 把「源图 cameraColor」按固定名字绑定成 Shader 里的 _BlitTexture（供 FragRGB 采样新帧）；
+                    //   2. 把「目标图 m_Accumulation」设为当前画布（决定 Blend 读谁当旧值 Dst，以及 SV_Target 往哪写）；
+                    //   3. 画一个铺满画布的全屏三角形，按 Pass 号触发 m_Material 对应的 Pass（0=FragRGB, 1=FragA）。
+                    // 必须显式 Load + Store（URP 14 版 MarkRestoreExpected），防止 Tile GPU 在混合前清空 m_Accumulation 旧像素。
                     Blitter.BlitCameraTexture(
                         cmd,
                         cameraColor,
@@ -122,7 +125,7 @@ public class MotionBlurFeature : ScriptableRendererFeature
                         RenderBufferLoadAction.Load,
                         RenderBufferStoreAction.Store,
                         m_Material,
-                        0);
+                        0); // Pass 0：读 cameraColor -> 经 Blend 混入 m_Accumulation 的 RGB
 
                     Blitter.BlitCameraTexture(
                         cmd,
@@ -131,8 +134,9 @@ public class MotionBlurFeature : ScriptableRendererFeature
                         RenderBufferLoadAction.Load,
                         RenderBufferStoreAction.Store,
                         m_Material,
-                        1);
+                        1); // Pass 1：读 cameraColor -> 仅把原始 A 写回 m_Accumulation（保住刚混好的 RGB）
 
+                    // 不传材质 = 纯拷贝：把更新后的底片 m_Accumulation 整张抄回 cameraColor 上屏显示（底片本身保留给下一帧）。
                     Blitter.BlitCameraTexture(cmd, m_Accumulation, cameraColor);
                 }
             }
