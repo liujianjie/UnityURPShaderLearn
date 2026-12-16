@@ -4,7 +4,7 @@
 
 ## 当前方向
 
-用 HTML 可视化和 Markdown 笔记讲清第 12.4 节已实现的高斯模糊中 C#、Unity 配置和 Shader 的调用关系，并给相关 C# 代码加上易懂的注释。讲解运动模糊等 Shader 和 URP 原理时，先把简单算例完整讲通，再逐步深入内核原理。
+第 12.4 节高斯模糊配 HTML、Markdown 和 C# 注释，运动模糊与 Bloom 先讲算例和效果对照，运动模糊附源码及步骤。Bloom 由助手实现、用户手动操作，讲清合成分支并审查冗余代码，按逻辑的重要性安排注释详略，讲透关键处，并在后续对话沿用用户认可的标准。
 
 ## 关键转折
 
@@ -16,6 +16,11 @@
 - **2026-12-12** 用户明确要照着给出的源码和步骤自行修改。讲解高斯模糊时，用户指出在简单算例中间插入复杂内核会打断阅读，并追问怎样让后续对话也按由浅入深的顺序解释原理。（原文 [#126](#prompt-126)、[#127](#prompt-127)、[#128](#prompt-128)、[#129](#prompt-129)、[#130](#prompt-130)）
 - **2026-12-15** 用户确认已做出第 12.4 节的高斯模糊效果，学习重点转到理解 C#、Unity 配置和 Shader 在一帧里如何接力。（原文 [#138](#prompt-138)、[#139](#prompt-139)、[#140](#prompt-140)、[#143](#prompt-143)）
 - **2026-12-15** 用户明确要弄懂运动模糊效果是怎么产生的，并沿用由浅入深的原理讲解规则。此前同链接的两次提问见《零散提示词》[#141](零散提示词.md#prompt-141)、[#142](零散提示词.md#prompt-142)。（原文 [#144](#prompt-144)）
+- **2026-12-16** 运动模糊的提问从原理延伸到更改步骤和源码，随后要求沿用项目规则讲解 Bloom 效果的原理。（原文 [#145](#prompt-145)、[#146](#prompt-146)）
+- **2026-12-16** 用户希望讲解配上效果前后对照，并认可用 HTML 保留交互图示。Bloom 从原理讲解推进到实现代码和注释，手动操作由用户负责。（原文 [#147](#prompt-147)、[#148](#prompt-148)、[#151](#prompt-151)）
+- **2026-12-16** 用户指出 Bloom 正常合成分支的写法难懂，随后把审查范围扩展到 Bloom 实现中其余难读或多余的代码和注释。（原文 [#156](#prompt-156)、[#158](#prompt-158)、[#160](#prompt-160)）
+- **2026-12-16** 用户指出 Bloom 第一版注释过多，调整后又过少，要求在两版之间找到合适的注释详略。（原文 [#163](#prompt-163)）
+- **2026-12-16** 用户明确要求按关键逻辑分配注释篇幅，确认调整后的 Bloom 注释符合预期，并要求把这一标准延续到后续对话。（原文 [#166](#prompt-166)、[#167](#prompt-167)、[#168](#prompt-168)）
 
 ## 提示词原文
 
@@ -307,6 +312,200 @@ https://zhuanlan.zhihu.com/p/573505361
 ```text
 https://zhuanlan.zhihu.com/p/574118904
 讲解运动模糊原理，需遵守rule。不是讲解这个文章原理。。
+```
+
+<a id="prompt-145"></a>
+
+### 2026-12-15 17:35:50+08:00 · Antigravity · #145
+
+<!-- 会话 fb70f577-2006-4b73-bdd5-4cd5e797cc95 -->
+
+```text
+给出更改步骤和源码
+```
+
+<a id="prompt-146"></a>
+
+### 2026-12-16 14:37:49+08:00 · Antigravity · #146
+
+<!-- 会话 82999a09-a96f-4181-b75c-f0dd87d11445 -->
+
+```text
+https://zhuanlan.zhihu.com/p/573886210
+
+讲解bloom原理，需遵守rule。不是讲解这个文章原理。。
+```
+
+<a id="prompt-147"></a>
+
+### 2026-12-16 14:47:38+08:00 · Antigravity · #147
+
+<!-- 会话 82999a09-a96f-4181-b75c-f0dd87d11445 -->
+
+```text
+更改rule，除了文字讲解，最好能够配上图示，之前什么效果，加上是什么效果这种表达，你觉得呢？
+```
+
+<a id="prompt-148"></a>
+
+### 2026-12-16 14:53:11+08:00 · Antigravity · #148
+
+<!-- 会话 82999a09-a96f-4181-b75c-f0dd87d11445 -->
+
+```text
+你这个图示这么落地到md中呢？我挺喜欢这个交互的，如果md无法存储表达，不必要一定md，可以是html
+```
+
+<a id="prompt-151"></a>
+
+### 2026-12-16 15:30:07+08:00 · Antigravity · #151
+
+<!-- 会话 82999a09-a96f-4181-b75c-f0dd87d11445 -->
+
+```text
+落地bloom相关代码+注释，手动操作我来。
+```
+
+<a id="prompt-156"></a>
+
+### 2026-12-16 15:50:18+08:00 · Antigravity · #156
+
+<!-- 会话 beca26ad-5ac5-4dcb-910b-3e1b48d5a744 -->
+
+```text
+// 第 3 步（输出或加法合成）：
+                if (m_Volume.debugShowGlowOnly.value)
+                {
+                    // 调试模式：直接把中间光晕图放大铺到屏幕，方便观察亮度门槛是否把暗部过滤干净。
+                    Blitter.BlitCameraTexture(cmd, m_BloomA, cameraColor, bilinear: true);
+                }
+                else
+                {
+                    // 先把清晰原图备份到 m_SourceCopy，避免 Pass 3 对 cameraColor 同时读写。
+                    Blitter.BlitCameraTexture(cmd, cameraColor, m_SourceCopy);
+
+                    // 绑定模糊好的光晕图，并同步计算两张 RTHandle 的有效 UV 缩放比（防止窗口缩放时错位）。
+                    Vector2 srcScale = m_SourceCopy.useScaling
+                        ? new Vector2(m_SourceCopy.rtHandleProperties.rtHandleScale.x, m_SourceCopy.rtHandleProperties.rtHandleScale.y)
+                        : Vector2.one;
+                    Vector2 bloomScale = m_BloomA.useScaling
+                        ? new Vector2(m_BloomA.rtHandleProperties.rtHandleScale.x, m_BloomA.rtHandleProperties.rtHandleScale.y)
+                        : Vector2.one;
+                    Vector4 uvScale = new Vector4(
+                        srcScale.x > 0f ? bloomScale.x / srcScale.x : 1f,
+                        srcScale.y > 0f ? bloomScale.y / srcScale.y : 1f,
+                        0f,
+                        0f);
+
+                    cmd.SetGlobalVector(BloomUvScaleId, uvScale);
+                    cmd.SetGlobalTexture(BloomTexId, m_BloomA);
+
+                    // Pass 3 合成：Blitter 把 m_SourceCopy 绑到 _BlitTexture，与 _Chapter12BloomTex 相加后写回 cameraColor。
+                    Blitter.BlitCameraTexture(cmd, m_SourceCopy, cameraColor, m_Material, 3);
+                }
+
+为什么这里的else部分写的这么垃圾？看不懂啥
+```
+
+<a id="prompt-158"></a>
+
+### 2026-12-16 15:52:55+08:00 · Antigravity · #158
+
+<!-- 会话 82999a09-a96f-4181-b75c-f0dd87d11445 -->
+
+```text
+// 第 3 步（输出或加法合成）：
+                if (m_Volume.debugShowGlowOnly.value)
+                {
+                    // 调试模式：直接把中间光晕图放大铺到屏幕，方便观察亮度门槛是否把暗部过滤干净。
+                    Blitter.BlitCameraTexture(cmd, m_BloomA, cameraColor, bilinear: true);
+                }
+                else
+                {
+                    // 先把清晰原图备份到 m_SourceCopy，避免 Pass 3 对 cameraColor 同时读写。
+                    Blitter.BlitCameraTexture(cmd, cameraColor, m_SourceCopy);
+
+                    // 绑定模糊好的光晕图，并同步计算两张 RTHandle 的有效 UV 缩放比（防止窗口缩放时错位）。
+                    Vector2 srcScale = m_SourceCopy.useScaling
+                        ? new Vector2(m_SourceCopy.rtHandleProperties.rtHandleScale.x, m_SourceCopy.rtHandleProperties.rtHandleScale.y)
+                        : Vector2.one;
+                    Vector2 bloomScale = m_BloomA.useScaling
+                        ? new Vector2(m_BloomA.rtHandleProperties.rtHandleScale.x, m_BloomA.rtHandleProperties.rtHandleScale.y)
+                        : Vector2.one;
+                    Vector4 uvScale = new Vector4(
+                        srcScale.x > 0f ? bloomScale.x / srcScale.x : 1f,
+                        srcScale.y > 0f ? bloomScale.y / srcScale.y : 1f,
+                        0f,
+                        0f);
+
+                    cmd.SetGlobalVector(BloomUvScaleId, uvScale);
+                    cmd.SetGlobalTexture(BloomTexId, m_BloomA);
+
+                    // Pass 3 合成：Blitter 把 m_SourceCopy 绑到 _BlitTexture，与 _Chapter12BloomTex 相加后写回 cameraColor。
+                    Blitter.BlitCameraTexture(cmd, m_SourceCopy, cameraColor, m_Material, 3);
+                }
+
+为什么这里的else部分写的这么垃圾？看不懂啥
+```
+
+<a id="prompt-160"></a>
+
+### 2026-12-16 15:57:07+08:00 · Antigravity · #160
+
+<!-- 会话 82999a09-a96f-4181-b75c-f0dd87d11445 -->
+
+```text
+还有其它的烂代码，多余代码，多余注释吗。
+```
+
+<a id="prompt-162"></a>
+
+### 2026-12-16 15:59:14+08:00 · Antigravity · #162
+
+<!-- 会话 82999a09-a96f-4181-b75c-f0dd87d11445 -->
+
+```text
+可以
+```
+
+<a id="prompt-163"></a>
+
+### 2026-12-16 16:00:29+08:00 · Antigravity · #163
+
+<!-- 会话 82999a09-a96f-4181-b75c-f0dd87d11445 -->
+
+```text
+你走极端啊，现在的注释又很少了！第一版的注释又多，你怎么不找个平衡走极端
+```
+
+<a id="prompt-166"></a>
+
+### 2026-12-16 16:02:57+08:00 · Antigravity · #166
+
+<!-- 会话 82999a09-a96f-4181-b75c-f0dd87d11445 -->
+
+```text
+还是少了点。。
+```
+
+<a id="prompt-167"></a>
+
+### 2026-12-16 16:03:19+08:00 · Antigravity · #167
+
+<!-- 会话 82999a09-a96f-4181-b75c-f0dd87d11445 -->
+
+```text
+关键地方少了点，不是看密度平分的，该讲清楚的清楚点。
+```
+
+<a id="prompt-168"></a>
+
+### 2026-12-16 16:10:17+08:00 · Antigravity · #168
+
+<!-- 会话 82999a09-a96f-4181-b75c-f0dd87d11445 -->
+
+```text
+这版注释还行，符合我想要的，你看怎么让之后对话也可以这样的注释水平。
 ```
 
 <!-- prompt-archive:end -->

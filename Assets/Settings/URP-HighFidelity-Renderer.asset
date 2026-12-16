@@ -101,7 +101,8 @@ MonoBehaviour:
   - {fileID: -1562157360888622338}
   - {fileID: -4936986363264646836}
   - {fileID: -1643978405838941907}
-  m_RendererFeatureMap: adc0de57c6d2eee5fed2f82c281a52ea4cc1a9540f4d7cbb2d918e9d596a2fe9
+  - {fileID: 6185465020387893190}
+  m_RendererFeatureMap: adc0de57c6d2eee5fed2f82c281a52ea4cc1a9540f4d7cbb2d918e9d596a2fe9c61fd3fea92fd755
   m_UseNativeRenderPass: 0
   postProcessData: {fileID: 11400000, guid: 41439944d30ece34e96484bdb6645b55, type: 2}
   xrSystemData: {fileID: 11400000, guid: 60e1133243b97e347b653163a8c01b64, type: 2}
@@ -150,3 +151,18 @@ MonoBehaviour:
   m_CopyDepthMode: 0
   m_AccurateGbufferNormals: 0
   m_IntermediateTextureMode: 1
+--- !u!114 &6185465020387893190
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0c8935c53d2f53349919c2894a7cbb3f, type: 3}
+  m_Name: BloomFeature
+  m_EditorClassIdentifier: 
+  m_Active: 1
+  shader: {fileID: 4800000, guid: 82d439cb2ff31714c891f32e7d901661, type: 3}
+  passEvent: 550
