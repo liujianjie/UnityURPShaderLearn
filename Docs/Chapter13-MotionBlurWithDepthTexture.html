@@ -1,0 +1,985 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>深度纹理运动模糊前后效果与原理交互实验 · Unity URP 第 13.2 章</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #f4f0e4;
+      --card: #fdfbf3;
+      --ink: #18342d;
+      --muted: #52685f;
+      --line: #cbd2c2;
+      --accent: #216150;
+      --accent-soft: #e3efe9;
+      --warn: #b45309;
+      --warn-soft: #fef3c7;
+      --danger: #991b1b;
+      --danger-soft: #fee2e2;
+      --sans: "Microsoft YaHei UI", "PingFang SC", "Noto Sans CJK SC", system-ui, sans-serif;
+      --serif: "Noto Serif SC", "Source Han Serif SC", STZhongsong, Georgia, serif;
+      --mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: var(--sans);
+      line-height: 1.6;
+      font-size: 14px;
+    }
+    a { color: var(--accent); text-underline-offset: 3px; }
+    button, input { font: inherit; }
+
+    .wrap {
+      width: min(1160px, calc(100% - 32px));
+      margin: 0 auto;
+    }
+
+    .topbar {
+      border-bottom: 1px solid var(--line);
+      background: rgba(253, 251, 243, 0.82);
+      font-size: 13px;
+    }
+    .topbar .wrap {
+      min-height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .topbar .brand { font-weight: 700; color: var(--ink); text-decoration: none; }
+    .topbar .links { display: flex; gap: 16px; }
+    .topbar .links a { text-decoration: none; color: var(--muted); }
+    .topbar .links a:hover { color: var(--ink); text-decoration: underline; }
+
+    .hero { padding: 20px 0 14px; }
+    .eyebrow {
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--accent);
+      letter-spacing: 0.06em;
+    }
+    h1 {
+      margin: 4px 0 6px;
+      font-family: var(--serif);
+      font-size: clamp(22px, 3vw, 28px);
+      line-height: 1.25;
+    }
+    .lead { margin: 0; color: var(--muted); max-width: 82ch; }
+
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+
+    .controls-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-bottom: 12px;
+      margin-bottom: 12px;
+      border-bottom: 1px solid var(--line);
+    }
+    .presets, .toggle-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .btn {
+      border: 1px solid var(--line);
+      background: var(--paper);
+      color: var(--ink);
+      padding: 6px 11px;
+      border-radius: 8px;
+      font-size: 13px;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .btn:hover { border-color: var(--accent); }
+    .btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+      font-weight: 600;
+    }
+    .btn.warn-active {
+      background: var(--warn);
+      border-color: var(--warn);
+      color: #fff;
+      font-weight: 600;
+    }
+
+    .sliders {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px 24px;
+      margin-bottom: 14px;
+    }
+    .slider-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .slider-item input[type="range"] {
+      width: 140px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    .val {
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+      color: var(--ink);
+      font-weight: 600;
+      min-width: 48px;
+    }
+
+    /* 三联画布 */
+    .triptych {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+    }
+    .stage-card {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+    }
+    .stage-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 13px;
+    }
+    .stage-title { font-weight: 700; color: var(--ink); }
+    .stage-tag { font-size: 12px; color: var(--muted); }
+    .stage-tag.highlight { color: var(--accent); font-weight: 600; }
+    .stage-tag.warn { color: var(--warn); font-weight: 600; }
+
+    canvas.view {
+      width: 100%;
+      aspect-ratio: 3 / 2;
+      display: block;
+      border-radius: 8px;
+      border: 1px solid #263242;
+      background: #0d1320;
+    }
+
+    .status-bar {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: var(--accent-soft);
+      color: var(--ink);
+      font-size: 13px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .status-bar.warn {
+      background: var(--warn-soft);
+      color: #7c2d12;
+    }
+
+    /* 俯视反推 + 1D 切片 */
+    .section-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+    .section-title { font-family: var(--serif); font-size: 17px; margin: 0; }
+    .section-desc { margin: 0 0 12px; font-size: 13px; color: var(--muted); }
+
+    .geom-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+      gap: 16px;
+      align-items: stretch;
+    }
+    canvas.geom-canvas {
+      width: 100%;
+      height: 260px;
+      display: block;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      background: #fbf8ee;
+    }
+
+    .readout-cards {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+    .rcard {
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 13px;
+    }
+    .rcard-title {
+      font-weight: 700;
+      margin-bottom: 4px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .badge {
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 99px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 700;
+    }
+    .badge.warn { background: var(--warn-soft); color: var(--warn); }
+    .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+    .table-wrap { overflow-x: auto; margin-top: 12px; }
+    table.slice {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      min-width: 580px;
+    }
+    table.slice th, table.slice td {
+      border: 1px solid var(--line);
+      padding: 7px 8px;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+    table.slice th { background: var(--paper); font-weight: 600; }
+    table.slice td:first-child, table.slice th:first-child {
+      text-align: left;
+      font-weight: 600;
+      width: 220px;
+      background: #f8f5ec;
+    }
+    .cell-blur { background: #fff7db; font-weight: 700; color: #92400e; }
+    .cell-sharp { background: #e3efe9; font-weight: 700; color: #14532d; }
+
+    details.code-box {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 12px 16px;
+      margin-bottom: 24px;
+    }
+    details.code-box summary {
+      cursor: pointer;
+      font-weight: 700;
+      color: var(--accent);
+    }
+    pre {
+      margin: 12px 0 0;
+      padding: 12px;
+      border-radius: 8px;
+      background: #17212b;
+      color: #e6edf3;
+      overflow-x: auto;
+      font-family: var(--mono);
+      font-size: 12.5px;
+      line-height: 1.55;
+    }
+
+    @media (max-width: 860px) {
+      .triptych { grid-template-columns: 1fr; }
+      .geom-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap">
+      <a class="brand" href="README.md">Unity URP Shader 学习笔记</a>
+      <nav class="links">
+        <a href="Chapter13-MotionBlurWithDepthTexture.md">配套笔记（MD）</a>
+        <a href="Chapter12-MotionBlur.html">对比：第 12.6 章帧累积法</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <div class="eyebrow">CHAPTER 13.2 · MOTION BLUR WITH DEPTH TEXTURE</div>
+      <h1>深度纹理运动模糊：从“深度反推速度”到沿线采样</h1>
+      <p class="lead">不留上一帧画面，只靠当前帧深度纹理还原 3D 位置、重投回上一帧相机算出每像素速度（近快远慢），再沿速度方向在当前图上多次采样平均。</p>
+    </section>
+
+    <!-- 面板 1：三联对比 -->
+    <section class="panel" id="triptychPanel">
+      <div class="controls-top">
+        <div class="presets">
+          <button class="btn active" data-preset="normal">镜头横移（近糊远清）</button>
+          <button class="btn" data-preset="ghost">步长拉满（3点重影反例）</button>
+          <button class="btn" data-preset="movingObj">相机不动+赛车飞驰（盲区）</button>
+          <button class="btn" data-preset="off">关闭对比（步长=0）</button>
+        </div>
+        <div class="toggle-group">
+          <button class="btn active" data-mid="velocity">中图：速度场</button>
+          <button class="btn" data-mid="depth">中图：深度图</button>
+        </div>
+      </div>
+
+      <div class="sliders">
+        <label class="slider-item">
+          <span>相机横移 ΔX</span>
+          <input id="camDxSlider" type="range" min="0" max="0.6" step="0.02" value="0.34" />
+          <span class="val" id="camDxVal">0.34 m</span>
+        </label>
+        <label class="slider-item">
+          <span>模糊步长 _BlurSize</span>
+          <input id="blurSlider" type="range" min="0" max="1.4" step="0.02" value="0.26" />
+          <span class="val" id="blurVal">0.26</span>
+        </label>
+        <label class="slider-item">
+          <span>采样次数 N</span>
+          <input id="samplesSlider" type="range" min="3" max="9" step="2" value="3" />
+          <span class="val" id="samplesVal">3 次</span>
+        </label>
+      </div>
+
+      <div class="triptych" id="triptychCapture">
+        <div class="stage-card">
+          <div class="stage-head">
+            <span class="stage-title">① 加之前：当前清晰帧</span>
+            <span class="stage-tag">单帧输入（无历史颜色）</span>
+          </div>
+          <canvas id="cBefore" class="view" width="330" height="220"></canvas>
+        </div>
+        <div class="stage-card">
+          <div class="stage-head">
+            <span class="stage-title" id="midTitle">② 中间产物：深度推算速度场</span>
+            <span class="stage-tag highlight" id="midTag">近长远短（像素位移）</span>
+          </div>
+          <canvas id="cMid" class="view" width="330" height="220"></canvas>
+        </div>
+        <div class="stage-card">
+          <div class="stage-head">
+            <span class="stage-title">③ 加上后：沿速度方向模糊</span>
+            <span class="stage-tag highlight" id="afterTag">近景拖尾 · 远山锐利</span>
+          </div>
+          <canvas id="cAfter" class="view" width="330" height="220"></canvas>
+        </div>
+      </div>
+
+      <div class="status-bar" id="statusBar">
+        <span id="statusText"></span>
+        <span class="mono" id="statusFormula"></span>
+      </div>
+    </section>
+
+    <!-- 面板 2：俯视几何反推 + 7 格 1D 切片 -->
+    <section class="panel">
+      <div class="section-head">
+        <h2 class="section-title">为什么近处比远处糊得多？俯视几何反推 + 7 格切片实算</h2>
+        <div class="toggle-group">
+          <button class="btn active" id="btnGeomSync">联动上方滑块</button>
+          <button class="btn" id="btnGeomTeach">手算教学值（ΔX=2m, 步=1格）</button>
+        </div>
+      </div>
+      <p class="section-desc">同样把相机往右搬一段距离，离镜头 1 米的近柱在屏幕里甩开一大截，离镜头 4 米的远牌几乎原地不动；随后每个像素只凭当前静帧，按自己的步长连续抓 N 把颜色求平均。</p>
+
+      <div class="geom-grid">
+        <canvas id="cGeom" class="geom-canvas" width="560" height="260"></canvas>
+        <div class="readout-cards">
+          <div class="rcard">
+            <div class="rcard-title">
+              <span>近处柱子（深度 z = 1.0 m）</span>
+              <span class="badge warn" id="nearSpeedBadge">向左滑 2.00 格</span>
+            </div>
+            <div>当前帧落点：<strong class="mono">格 4.00</strong> → 倒带到上一帧相机落点：<strong class="mono" id="nearPrevCell">格 6.00</strong></div>
+            <div style="color:var(--muted);margin-top:3px;">距离近，同样 3D 偏移投到屏幕上跨度放大，速度箭头最长。</div>
+          </div>
+          <div class="rcard">
+            <div class="rcard-title">
+              <span>远处路牌（深度 z = 4.0 m）</span>
+              <span class="badge" id="farSpeedBadge">向左滑 0.50 格</span>
+            </div>
+            <div>当前帧落点：<strong class="mono">格 4.00</strong> → 倒带到上一帧相机落点：<strong class="mono" id="farPrevCell">格 4.50</strong></div>
+            <div style="color:var(--muted);margin-top:3px;">距离远 4 倍，屏幕偏移按近大远小缩小为 1/4，几乎保持锐利。</div>
+          </div>
+          <div class="rcard">
+            <div class="rcard-title">
+              <span>核心对比：和 12.6 章帧累积法的本质区别</span>
+            </div>
+            <div style="color:var(--muted);">帧累积法靠<strong>跨帧旧底片</strong>叠出时间记忆；深度纹理法<strong>不存旧颜色</strong>，而是靠「当前深度 + 上一帧相机矩阵」现场算出速度箭头，在<strong>当前单帧</strong>里拉丝采样。</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="slice">
+          <thead>
+            <tr>
+              <th>7 格 1D 亮度切片（白块在格 3~4）</th>
+              <th>格 1</th><th>格 2</th><th>格 3</th><th>格 4</th><th>格 5</th><th>格 6</th><th>格 7</th>
+            </tr>
+          </thead>
+          <tbody id="sliceBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 折叠源码对照 -->
+    <details class="code-box">
+      <summary>展开对照核心 Shader 逻辑（Chapter13-MotionBlurWithDepthTexture.shader）</summary>
+      <pre>// 1. 读当前像素深度 d，拼出 NDC 齐次坐标 H（注：DX/URP Reverse-Z 需用 ComputeWorldSpacePosition）
+float d = SAMPLE_DEPTH_TEXTURE(_CameraDepthTexture, i.uv_depth);
+float4 H = float4(i.uv.x * 2 - 1, i.uv.y * 2 - 1, d * 2 - 1, 1);
+
+// 2. 用当前 VP 逆矩阵反推 3D 世界坐标，除以 D.w 抵消透视缩放 1/w_c
+float4 D = mul(_CurrentViewProjectionInverseMatrix, H);
+float4 worldPos = D / D.w;
+
+// 3. 把世界坐标投回上一帧相机，算出上一帧 NDC 位置
+float4 previousPos = mul(_PreviousViewProjectionMatrix, worldPos);
+previousPos /= previousPos.w;
+
+// 4. NDC 宽 2 -> UV 宽 1，除以 2 得到每像素 UV 速度向量
+float2 velocity = (H.xy - previousPos.xy) / 2.0f;
+
+// 5. 在当前单帧颜色图里沿 velocity 方向连续采样 3 次求平均
+float2 uv = i.uv;
+float4 c = tex2D(_MainTex, uv);
+uv += velocity * _BlurSize;
+for (int it = 1; it < 3; it++, uv += velocity * _BlurSize) {
+    c += tex2D(_MainTex, uv);
+}
+c /= 3;</pre>
+    </details>
+  </main>
+
+  <script>
+    (function () {
+      const W = 330, H = 220;
+      const cBefore = document.getElementById('cBefore');
+      const cMid = document.getElementById('cMid');
+      const cAfter = document.getElementById('cAfter');
+      const ctxB = cBefore.getContext('2d');
+      const ctxM = cMid.getContext('2d');
+      const ctxA = cAfter.getContext('2d');
+      const cGeom = document.getElementById('cGeom');
+      const ctxG = cGeom.getContext('2d');
+
+      const camDxSlider = document.getElementById('camDxSlider');
+      const blurSlider = document.getElementById('blurSlider');
+      const samplesSlider = document.getElementById('samplesSlider');
+      const camDxVal = document.getElementById('camDxVal');
+      const blurVal = document.getElementById('blurVal');
+      const samplesVal = document.getElementById('samplesVal');
+      const midTitle = document.getElementById('midTitle');
+      const midTag = document.getElementById('midTag');
+      const afterTag = document.getElementById('afterTag');
+      const statusBar = document.getElementById('statusBar');
+      const statusText = document.getElementById('statusText');
+      const statusFormula = document.getElementById('statusFormula');
+      const sliceBody = document.getElementById('sliceBody');
+
+      const nearSpeedBadge = document.getElementById('nearSpeedBadge');
+      const farSpeedBadge = document.getElementById('farSpeedBadge');
+      const nearPrevCell = document.getElementById('nearPrevCell');
+      const farPrevCell = document.getElementById('farPrevCell');
+
+      const presetBtns = Array.from(document.querySelectorAll('[data-preset]'));
+      const midBtns = Array.from(document.querySelectorAll('[data-mid]'));
+      const btnGeomSync = document.getElementById('btnGeomSync');
+      const btnGeomTeach = document.getElementById('btnGeomTeach');
+
+      const state = {
+        preset: 'normal',
+        midMode: 'velocity',
+        camDx: 0.34,
+        blurSize: 0.26,
+        samples: 3,
+        geomTeach: false
+      };
+
+      function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
+
+      function buildScene(movingObj) {
+        const img = ctxB.createImageData(W, H);
+        const d = img.data;
+        const depth = new Float32Array(W * H);
+
+        for (let y = 0; y < H; y++) {
+          const ny = y / H;
+          for (let x = 0; x < W; x++) {
+            const idx = y * W + x;
+            const o = idx * 4;
+
+            // 夜空 z = 60m
+            let r = 15 + ny * 26;
+            let g = 23 + ny * 34;
+            let b = 45 + ny * 44;
+            let z = 60.0;
+
+            // 远景雪山 z = 24m
+            const m1 = 100 - Math.max(0, 48 - Math.abs(x - 82) * 0.65);
+            const m2 = 104 - Math.max(0, 56 - Math.abs(x - 234) * 0.54);
+            const mTop = Math.min(m1, m2);
+            if (y >= mTop && y < 126) {
+              const snow = (y - mTop) < 12;
+              r = snow ? 228 : 42;
+              g = snow ? 236 : 59;
+              b = snow ? 248 : 88;
+              z = 24.0;
+            }
+
+            // 道路透视地面 z = 10m -> 1.8m
+            if (y >= 126) {
+              const t = (y - 126) / (H - 126);
+              z = 10.0 / (1.0 + t * 4.5);
+              r = 31 + t * 15;
+              g = 37 + t * 17;
+              b = 48 + t * 19;
+              if (y >= 158 && y <= 163 && ((x % 38) < 19)) {
+                r = 216; g = 188; b = 106;
+              }
+            }
+
+            // 中景建筑 z = 7.5m
+            if (x >= 142 && x <= 202 && y >= 70 && y <= 134) {
+              z = 7.5;
+              r = 45; g = 58; b = 78;
+              const wx = (x - 148) % 13;
+              const wy = (y - 78) % 13;
+              if (x >= 148 && x <= 196 && y >= 78 && y <= 122 && wx < 7 && wy < 7) {
+                r = 250; g = 212; b = 114;
+              }
+            }
+
+            // 动车反例：高速右行的青色跑车 z = 3.2m
+            if (movingObj) {
+              if (x >= 120 && x <= 212 && y >= 128 && y <= 164) {
+                const inRoof = (x >= 140 && x <= 188 && y >= 128 && y < 143);
+                const inBody = (y >= 143 && y <= 160);
+                if (inRoof || inBody) {
+                  z = 3.2;
+                  r = 28; g = 198; b = 226;
+                  if (inRoof && x >= 146 && x <= 182 && y >= 132) {
+                    r = 194; g = 244; b = 255;
+                  }
+                  if (x >= 202 && y >= 146 && y <= 155) {
+                    r = 255; g = 244; b = 154;
+                  }
+                }
+              }
+              const d1 = (x - 142) * (x - 142) + (y - 162) * (y - 162);
+              const d2 = (x - 190) * (x - 190) + (y - 162) * (y - 162);
+              if (d1 <= 64 || d2 <= 64) {
+                z = 3.1; r = 24; g = 28; b = 36;
+                if (d1 <= 16 || d2 <= 16) { r = 185; g = 196; b = 210; }
+              }
+            }
+
+            // 近景护栏带（整条近景平面 z = 1.65m）
+            if (y >= 170 && y <= 212) {
+              z = 1.65;
+              r = 43; g = 50; b = 60;
+              const stripe = ((x + 16) % 60);
+              if (stripe >= 0 && stripe <= 14) {
+                r = 246; g = 120; b = 60;
+                if (y >= 178 && y <= 193 && stripe >= 3 && stripe <= 11) {
+                  r = 255; g = 246; b = 214;
+                }
+              } else if (y >= 186 && y <= 191) {
+                r = 144; g = 156; b = 172;
+              }
+            }
+
+            // 近景左侧路灯柱 z = 1.55m
+            if (x >= 50 && x <= 64 && y >= 34 && y <= 212) {
+              z = 1.55;
+              r = 236; g = 110; b = 56;
+              if ((y % 24) < 12) { r = 248; g = 238; b = 220; }
+            }
+            const dl = (x - 57) * (x - 57) + (y - 32) * (y - 32);
+            if (dl <= 110) {
+              z = 1.55; r = 255; g = 232; b = 126;
+            }
+
+            d[o] = r; d[o + 1] = g; d[o + 2] = b; d[o + 3] = 255;
+            depth[idx] = z;
+          }
+        }
+        return { img, depth };
+      }
+
+      function drawArrow(ctx, x1, y1, x2, y2, color, lw) {
+        const dx = x2 - x1, dy = y2 - y1;
+        const len = Math.hypot(dx, dy);
+        if (len < 2) return;
+        ctx.strokeStyle = color;
+        ctx.fillStyle = color;
+        ctx.lineWidth = lw || 2;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+        const ang = Math.atan2(dy, dx);
+        const hl = 6;
+        ctx.beginPath();
+        ctx.moveTo(x2, y2);
+        ctx.lineTo(x2 - hl * Math.cos(ang - 0.48), y2 - hl * Math.sin(ang - 0.48));
+        ctx.lineTo(x2 - hl * Math.cos(ang + 0.48), y2 - hl * Math.sin(ang + 0.48));
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      function renderTriptych() {
+        const movingObj = state.preset === 'movingObj';
+        const { img, depth } = buildScene(movingObj);
+        ctxB.putImageData(img, 0, 0);
+
+        const midImg = ctxM.createImageData(W, H);
+        const outImg = ctxA.createImageData(W, H);
+        const src = img.data;
+        const md = midImg.data;
+        const od = outImg.data;
+        const camDx = state.camDx;
+        const blurSize = state.blurSize;
+        const N = state.samples;
+
+        for (let y = 0; y < H; y++) {
+          for (let x = 0; x < W; x++) {
+            const idx = y * W + x;
+            const o = idx * 4;
+            const z = depth[idx];
+            const velU = -camDx / (2.0 * z);
+
+            if (state.midMode === 'velocity') {
+              const speedNorm = clamp(Math.abs(velU) / 0.11, 0, 1);
+              md[o] = Math.round(14 + speedNorm * 240);
+              md[o + 1] = Math.round(22 + Math.pow(speedNorm, 0.8) * 145);
+              md[o + 2] = Math.round(44 + (1 - speedNorm) * 68);
+              md[o + 3] = 255;
+            } else {
+              // 深度图（近亮远暗，类似 Reverse-Z 直觉）
+              const nearness = clamp((1.5 / z), 0, 1);
+              const gVal = Math.round(18 + Math.pow(nearness, 0.72) * 235);
+              md[o] = gVal; md[o + 1] = gVal; md[o + 2] = gVal; md[o + 3] = 255;
+            }
+
+            let sr = 0, sg = 0, sb = 0;
+            let u = (x + 0.5) / W;
+            for (let it = 0; it < N; it++) {
+              const sx = clamp(Math.floor(u * W), 0, W - 1);
+              const so = (y * W + sx) * 4;
+              sr += src[so]; sg += src[so + 1]; sb += src[so + 2];
+              u += velU * blurSize;
+            }
+            od[o] = Math.round(sr / N);
+            od[o + 1] = Math.round(sg / N);
+            od[o + 2] = Math.round(sb / N);
+            od[o + 3] = 255;
+          }
+        }
+
+        ctxM.putImageData(midImg, 0, 0);
+        ctxA.putImageData(outImg, 0, 0);
+
+        // 标注
+        ctxM.font = 'bold 12px "Microsoft YaHei UI", sans-serif';
+        if (state.midMode === 'velocity') {
+          midTitle.textContent = '② 中间产物：深度推算速度场';
+          midTag.textContent = '近长远短（像素位移）';
+          if (camDx === 0) {
+            ctxM.fillStyle = 'rgba(255,255,255,0.9)';
+            ctxM.fillText('相机未移动 → 全屏推导速度 = 0', 74, 114);
+          } else {
+            const nearArrow = clamp(camDx / (2 * 1.65) * 480, 12, 80);
+            const midArrow = clamp(camDx / (2 * 7.5) * 480, 6, 36);
+            const farArrow = clamp(camDx / (2 * 24) * 480, 4, 14);
+            drawArrow(ctxM, 240, 84, 240 - farArrow, 84, '#bae6fd');
+            ctxM.fillStyle = '#e0f2fe';
+            ctxM.fillText('远山极慢', 246, 88);
+
+            drawArrow(ctxM, 185, 108, 185 - midArrow, 108, '#fde68a');
+            ctxM.fillStyle = '#fef3c7';
+            ctxM.fillText('中景中等', 192, 112);
+
+            drawArrow(ctxM, 210, 192, 210 - nearArrow, 192, '#ffffff');
+            ctxM.fillStyle = '#ffffff';
+            ctxM.fillText('近景极快', 216, 196);
+          }
+        } else {
+          midTitle.textContent = '② 中间产物：深度纹理（近亮远暗）';
+          midTag.textContent = '每个像素离镜头几米';
+          ctxM.fillStyle = '#0f172a';
+          ctxM.fillText('近景 1.6m', 120, 195);
+          ctxM.fillStyle = '#e2e8f0';
+          ctxM.fillText('远山 24m', 210, 84);
+        }
+
+        if (movingObj) {
+          drawArrow(ctxB, 220, 148, 266, 148, '#67e8f9', 2.4);
+          ctxB.font = 'bold 12px "Microsoft YaHei UI", sans-serif';
+          ctxB.fillStyle = '#cffafe';
+          ctxB.fillText('赛车疾驰 →', 216, 138);
+        }
+
+        // 状态栏
+        const nearPx = (camDx / (2 * 1.65)) * W;
+        const farPx = (camDx / (2 * 24.0)) * W;
+        const stepPx = nearPx * blurSize;
+        statusBar.className = 'status-bar';
+        afterTag.className = 'stage-tag highlight';
+
+        if (movingObj && camDx === 0) {
+          statusBar.classList.add('warn');
+          afterTag.className = 'stage-tag warn';
+          afterTag.textContent = '赛车一丝不糊！';
+          statusText.textContent = '盲区复现：相机没动，只有青色赛车在飞驰——只靠深度与相机矩阵差算出的速度全为 0，动态物体无法模糊。';
+        } else if (blurSize === 0 || camDx === 0) {
+          afterTag.textContent = '完全清晰（无偏移）';
+          statusText.textContent = '当前步长或相机位移为 0：所有采样点都踩在原地，输出与原图完全一致。';
+        } else if (N === 3 && stepPx > 22) {
+          statusBar.classList.add('warn');
+          afterTag.className = 'stage-tag warn';
+          afterTag.textContent = '3 点采样裂成重影';
+          statusText.textContent = '重影反例：近景单步跨度已达 ' + stepPx.toFixed(1) + 'px（超过亮柱宽度），3 次采样拉出离散分身；试着把「采样次数 N」拉到 7~9 即可变平滑。';
+        } else {
+          afterTag.textContent = '近景拖尾 · 远山锐利';
+          statusText.textContent = '正常视差模糊：近景护栏/灯柱拉出清晰水平拖尾，远处雪山几乎不变；这就是深度纹理带来的“近快远慢”。';
+        }
+        statusFormula.textContent = `近景位移 ${nearPx.toFixed(1)}px · 远山 ${farPx.toFixed(1)}px · 单步 ${stepPx.toFixed(1)}px`;
+      }
+
+      function renderGeometryAndSlice() {
+        const dxMeters = state.geomTeach ? 2.0 : (state.camDx * 5.88);
+        const stepNear = state.geomTeach ? 1.0 : clamp((state.camDx / (2 * 1.0)) * 7 * state.blurSize, 0, 2.0);
+        const stepFar = stepNear / 4.0;
+        const N = state.geomTeach ? 3 : state.samples;
+
+        const nearShift = dxMeters / 1.0; // z=1m
+        const farShift = dxMeters / 4.0;  // z=4m
+        nearPrevCell.textContent = '格 ' + (4 + nearShift).toFixed(2);
+        farPrevCell.textContent = '格 ' + (4 + farShift).toFixed(2);
+        nearSpeedBadge.textContent = dxMeters === 0 ? '静止 0.00 格' : `向左滑 ${nearShift.toFixed(2)} 格`;
+        farSpeedBadge.textContent = dxMeters === 0 ? '静止 0.00 格' : `向左滑 ${farShift.toFixed(2)} 格`;
+
+        // 绘制俯视几何图
+        const cw = cGeom.width, ch = cGeom.height;
+        ctxG.clearRect(0, 0, cw, ch);
+
+        // 网格背景
+        ctxG.strokeStyle = '#e6e2d3';
+        ctxG.lineWidth = 1;
+        for (let gx = 40; gx < cw; gx += 40) {
+          ctxG.beginPath(); ctxG.moveTo(gx, 16); ctxG.lineTo(gx, ch - 16); ctxG.stroke();
+        }
+        for (let gy = 30; gy < ch; gy += 36) {
+          ctxG.beginPath(); ctxG.moveTo(20, gy); ctxG.lineTo(cw - 20, gy); ctxG.stroke();
+        }
+
+        const camY = 224;
+        const prevCamX = 180;
+        const currCamX = prevCamX + dxMeters * 52; // 2m -> 104px
+        const nearY = 154; // z = 1m
+        const farY = 44;   // z = 4m
+        const objX = currCamX; // 两个物体当前帧都在当前相机正前方（格 4）
+
+        // 视锥线（当前帧）
+        ctxG.strokeStyle = 'rgba(33,97,80,0.22)';
+        ctxG.setLineDash([4, 4]);
+        ctxG.beginPath();
+        ctxG.moveTo(currCamX, camY); ctxG.lineTo(currCamX - 120, 26);
+        ctxG.moveTo(currCamX, camY); ctxG.lineTo(currCamX + 120, 26);
+        ctxG.stroke();
+        ctxG.setLineDash([]);
+
+        // 当前相机到物体正视线（绿色）
+        ctxG.strokeStyle = '#216150';
+        ctxG.lineWidth = 2;
+        ctxG.beginPath();
+        ctxG.moveTo(currCamX, camY);
+        ctxG.lineTo(objX, farY);
+        ctxG.stroke();
+
+        // 上一帧相机回看近物体（橙色，夹角大！）
+        ctxG.strokeStyle = '#d97706';
+        ctxG.lineWidth = 2.2;
+        ctxG.beginPath();
+        ctxG.moveTo(prevCamX, camY);
+        ctxG.lineTo(objX, nearY);
+        ctxG.stroke();
+
+        // 上一帧相机回看远物体（蓝色，夹角小！）
+        ctxG.strokeStyle = '#2563eb';
+        ctxG.lineWidth = 2;
+        ctxG.beginPath();
+        ctxG.moveTo(prevCamX, camY);
+        ctxG.lineTo(objX, farY);
+        ctxG.stroke();
+
+        // 上一帧虚像成像面（辅助横线）
+        const planeY = camY - 44;
+        ctxG.strokeStyle = '#94a3b8';
+        ctxG.lineWidth = 1.5;
+        ctxG.beginPath();
+        ctxG.moveTo(prevCamX - 75, planeY);
+        ctxG.lineTo(prevCamX + 115, planeY);
+        ctxG.stroke();
+        ctxG.font = '11px "Microsoft YaHei UI", sans-serif';
+        ctxG.fillStyle = '#64748b';
+        ctxG.fillText('上一帧屏幕', prevCamX - 75, planeY - 5);
+
+        // 交点（成像位置）
+        const tNear = (camY - planeY) / (camY - nearY);
+        const ixNear = prevCamX + (objX - prevCamX) * tNear;
+        const tFar = (camY - planeY) / (camY - farY);
+        const ixFar = prevCamX + (objX - prevCamX) * tFar;
+
+        ctxG.fillStyle = '#d97706';
+        ctxG.beginPath(); ctxG.arc(ixNear, planeY, 4.5, 0, Math.PI * 2); ctxG.fill();
+        ctxG.fillStyle = '#2563eb';
+        ctxG.beginPath(); ctxG.arc(ixFar, planeY, 4.5, 0, Math.PI * 2); ctxG.fill();
+
+        // 相机平移箭头
+        if (dxMeters > 0.05) {
+          drawArrow(ctxG, prevCamX + 10, camY, currCamX - 10, camY, '#18342d', 2);
+          ctxG.fillStyle = '#18342d';
+          ctxG.font = 'bold 12px "Microsoft YaHei UI", sans-serif';
+          ctxG.textAlign = 'center';
+          ctxG.fillText(`相机右移 ${dxMeters.toFixed(1)}m`, (prevCamX + currCamX) / 2, camY - 10);
+          ctxG.textAlign = 'left';
+        }
+
+        // 相机点
+        ctxG.fillStyle = '#64748b';
+        ctxG.beginPath(); ctxG.arc(prevCamX, camY, 6, 0, Math.PI * 2); ctxG.fill();
+        ctxG.fillStyle = '#475569';
+        ctxG.font = '12px "Microsoft YaHei UI", sans-serif';
+        ctxG.textAlign = 'right';
+        ctxG.fillText('上一帧相机', prevCamX + 12, camY + 22);
+
+        ctxG.fillStyle = '#216150';
+        ctxG.beginPath(); ctxG.arc(currCamX, camY, 7, 0, Math.PI * 2); ctxG.fill();
+        ctxG.fillStyle = '#216150';
+        ctxG.font = 'bold 12px "Microsoft YaHei UI", sans-serif';
+        ctxG.textAlign = 'left';
+        ctxG.fillText('当前相机', currCamX - 14, camY + 22);
+
+        // 物体钉子
+        ctxG.fillStyle = '#ea580c';
+        ctxG.beginPath(); ctxG.arc(objX, nearY, 7, 0, Math.PI * 2); ctxG.fill();
+        ctxG.fillStyle = '#9a3412';
+        ctxG.font = 'bold 12px "Microsoft YaHei UI", sans-serif';
+        ctxG.fillText('近处柱子 (1m) · 回看偏角大!', objX + 12, nearY + 4);
+
+        ctxG.fillStyle = '#2563eb';
+        ctxG.beginPath(); ctxG.arc(objX, farY, 7, 0, Math.PI * 2); ctxG.fill();
+        ctxG.fillStyle = '#1e40af';
+        ctxG.fillText('远处路牌 (4m) · 回看几乎正对', objX + 12, farY + 4);
+
+        // 7 格 1D 切片计算
+        const input = [0, 0, 100, 100, 0, 0, 0];
+        function sample1D(arr, pos) {
+          const idx = clamp(Math.round(pos), 0, arr.length - 1);
+          return arr[idx];
+        }
+        function blurRow(step) {
+          const out = [];
+          for (let i = 0; i < 7; i++) {
+            let sum = 0;
+            for (let k = 0; k < N; k++) {
+              sum += sample1D(input, i + k * step);
+            }
+            out.push(Math.round(sum / N));
+          }
+          return out;
+        }
+        const nearOut = blurRow(stepNear);
+        const farOut = blurRow(stepFar);
+
+        function rowHtml(label, arr, cls) {
+          return '<tr><td>' + label + '</td>' + arr.map(v => {
+            const hl = (v > 0 && v < 100) ? cls : '';
+            return `<td class="mono ${hl}">${v}</td>`;
+          }).join('') + '</tr>';
+        }
+
+        sliceBody.innerHTML =
+          rowHtml('当前帧输入亮度（静止静帧）', input, '') +
+          rowHtml(`近景采样结果（步=${stepNear.toFixed(2)}格，采${N}次）`, nearOut, 'cell-blur') +
+          rowHtml(`远景采样结果（步=${stepFar.toFixed(2)}格，采${N}次）`, farOut, 'cell-sharp');
+      }
+
+      function syncUI() {
+        camDxSlider.value = state.camDx;
+        blurSlider.value = state.blurSize;
+        samplesSlider.value = state.samples;
+        camDxVal.textContent = state.camDx.toFixed(2) + ' m';
+        blurVal.textContent = state.blurSize.toFixed(2);
+        samplesVal.textContent = state.samples + ' 次';
+
+        presetBtns.forEach(b => {
+          const on = b.dataset.preset === state.preset;
+          b.classList.remove('active', 'warn-active');
+          if (on) b.classList.add((state.preset === 'ghost' || state.preset === 'movingObj') ? 'warn-active' : 'active');
+        });
+        midBtns.forEach(b => b.classList.toggle('active', b.dataset.mid === state.midMode));
+        btnGeomSync.classList.toggle('active', !state.geomTeach);
+        btnGeomTeach.classList.toggle('active', state.geomTeach);
+
+        renderTriptych();
+        renderGeometryAndSlice();
+      }
+
+      presetBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.preset = btn.dataset.preset;
+          if (state.preset === 'normal') {
+            state.camDx = 0.34; state.blurSize = 0.26; state.samples = 3;
+          } else if (state.preset === 'ghost') {
+            state.camDx = 0.42; state.blurSize = 1.15; state.samples = 3;
+          } else if (state.preset === 'movingObj') {
+            state.camDx = 0.0; state.blurSize = 0.60; state.samples = 3;
+          } else {
+            state.camDx = 0.34; state.blurSize = 0.0; state.samples = 3;
+          }
+          syncUI();
+        });
+      });
+
+      midBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.midMode = btn.dataset.mid;
+          syncUI();
+        });
+      });
+
+      camDxSlider.addEventListener('input', () => { state.camDx = parseFloat(camDxSlider.value); syncUI(); });
+      blurSlider.addEventListener('input', () => { state.blurSize = parseFloat(blurSlider.value); syncUI(); });
+      samplesSlider.addEventListener('input', () => { state.samples = parseInt(samplesSlider.value, 10); syncUI(); });
+      btnGeomSync.addEventListener('click', () => { state.geomTeach = false; syncUI(); });
+      btnGeomTeach.addEventListener('click', () => { state.geomTeach = true; syncUI(); });
+
+      syncUI();
+    })();
+  </script>
+</body>
+</html>
