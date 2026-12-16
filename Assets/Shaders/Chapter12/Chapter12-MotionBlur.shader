@@ -15,22 +15,24 @@ Shader "Unity Shaders Book/Chapter 12/Motion Blur"
         // 与 C# 中 cmd.SetGlobalFloat("_Chapter12MotionBlurAmount", 1f - blur) 同名对接，接收当前帧权重 α。
         float _Chapter12MotionBlurAmount;
 
-        // : SV_Target 表示返回值会交给当前绑定的画布（即 BlitCameraTexture 第 3 个参数 m_Accumulation），
-        // 在 Pass 0 中先经过下方 Blend 硬件与 m_Accumulation 旧值混合，再写入 m_Accumulation。
+        // : SV_Target 表示返回值会交给当前绑定的画布（即 BlitCameraTexture 第 3 个参数 m_Accumulation）。
+        // 注意：FragRGB 里故意不读旧底片、也没写“旧+新”加法——它只把“新帧 RGB + 权重 .a”递出去，
+        // 真正的加权平均（100 -> 50 -> 25 -> 12.5）由下方 Pass 0 开启的 GPU 固定混合硬件自动算完写回。
         half4 FragRGB(Varyings input) : SV_Target
         {
             // VR 单通道立体渲染配套宏：按当前片元对应的眼睛索引配合 SAMPLE_TEXTURE2D_X 采样，普通单屏相机零额外开销。
             UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
             half3 color = SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, input.texcoord).rgb;
 
-            // 把“当前帧权重”塞进 Alpha，交给下方 Pass 0 的 Blend SrcAlpha OneMinusSrcAlpha 驱动新旧 RGB 融合；
-            // 例如 _Chapter12MotionBlurAmount = 0.2 时，输出 RGB = 0.2 * 新帧 + 0.8 * 旧底片。
+            // GPU 的 Blend SrcAlpha OneMinusSrcAlpha 只认第 4 个分量 .a 当混合权重，
+            // 因此这里暂时丢掉原图 Alpha，把权重 _Chapter12MotionBlurAmount 塞进 .a 驱动混合。
             return half4(color, _Chapter12MotionBlurAmount);
         }
 
         half4 FragA(Varyings input) : SV_Target
         {
             UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
+            // 不再塞假权重，原样读出当前帧真实的 Alpha 通道，交给 Pass 1 还原底片透明度。
             return SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, input.texcoord);
         }
         ENDHLSL
@@ -38,8 +40,9 @@ Shader "Unity Shaders Book/Chapter 12/Motion Blur"
         Pass
         {
             Name "MOTION_BLUR_RGB"
-            // ColorMask RGB 只禁止写入目标贴图的 A 通道，绝不会把参与混合计算的 SrcAlpha 变成 0；
-            // 这样既借用了 Alpha 做 RGB 混合系数，又避免把临时权重污染进画布本身的透明通道。
+            // 【4 通道算例】设旧底片 Dst=(100,100,100, 1.0)、新帧原图=(0,0,0, 0.9)、权重 α=0.2：
+            //   - Blend 硬件算出新 RGB = 0.2*0 + 0.8*100 = 80；若不加遮罩，A 会被误算成 0.2*0.2 + 0.8*1.0 = 0.84（被污染）；
+            //   - ColorMask RGB 像美纹纸胶带贴住 A 不准写（绝不会把 SrcAlpha 变 0！）-> 底片变为 (80,80,80, 1.0)。
             Blend SrcAlpha OneMinusSrcAlpha
             ColorMask RGB
 
@@ -52,8 +55,8 @@ Shader "Unity Shaders Book/Chapter 12/Motion Blur"
         Pass
         {
             Name "MOTION_BLUR_A"
-            // 锁住 Pass 0 刚混好的 RGB 不动，把当前帧原始 Alpha 按 1 * 新A + 0 * 旧A 原样写回目标，
-            // 确保后续若还有读取透明通道的后处理不会拿到过时或失真的 Alpha。
+            // 【承接上例】ColorMask A 贴住刚混好的 RGB(80,80,80) 不动，Blend One Zero 按 1*新 + 0*旧 直接覆写 A，
+            // 底片最终变为 (80,80,80, 0.9)：既有拖尾颜色又保住当前帧真实 Alpha（不依赖屏幕 Alpha 时可省此 Pass）。
             Blend One Zero
             ColorMask A
 
