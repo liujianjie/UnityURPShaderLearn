@@ -132,6 +132,14 @@ $$\sum_{k=0}^{\infty} (1 - b) b^k = (1 - b) \cdot \frac{1}{1 - b} = 1$$
   - Pass 0 返回 `half4(color.rgb, _BlurAmount)`，配合 `Blend SrcAlpha OneMinusSrcAlpha` + `ColorMask RGB` 完成旧底片与新画面的 RGB 融合。
   - Pass 1 直接返回原贴图采样结果，配合 `Blend One Zero` + `ColorMask A` 还原 A 通道。
 
+### 为什么 Shader 里没写加法，每格像素却能算成 `100 → 50 → 25 → 12.5`？
+
+原理里的“每一个格子”对应的就是屏幕上的 **1 个像素坐标 `(x, y)`**；Shader 函数体里确实没有手写 `旧底片 * 0.5 + 新画面 * 0.5`，真正做乘法和加法的是 **Shader 返回之后的 GPU 固定混合硬件（由 `Blend SrcAlpha OneMinusSrcAlpha` 开启）**：
+
+1. **C# 准备两张同尺寸图**：当前清晰帧 `cameraColor`（绑给 `_BlitTexture`）和跨帧常驻底片 `m_Accumulation`。在 [MotionBlurFeature.cs](../Assets/Scripts/Chapter12/MotionBlurFeature.cs#L113-L125) 中先通过 `cmd.SetGlobalFloat` 传入当前帧权重 `1 - blur`（如 `0.5`），再用 `RenderBufferLoadAction.Load` 保住 `m_Accumulation` 原先存着的旧数值（如格 1 的 `100`）不被清空。
+2. **Shader 只读新图并贴上权重标签**：在 [Chapter12-MotionBlur.shader](../Assets/Shaders/Chapter12/Chapter12-MotionBlur.shader#L17-L26) 中，`FragRGB` 不采样旧底片，只从 `_BlitTexture` 读出当前帧格 1 的新颜色（如 `0`），把权重 `0.5` 装进 `.a`，返回 `half4(0, 0, 0, 0.5)`。
+3. **GPU 硬件混合器算出最终值并写回**：收到 `FragRGB` 返回值后，[Pass 0 的 `Blend SrcAlpha OneMinusSrcAlpha`](../Assets/Shaders/Chapter12/Chapter12-MotionBlur.shader#L40-L41) 触发硬件自动去目标 `m_Accumulation` 格 1 取出旧值 `100`，算出 `0.5 × 0 + (1 - 0.5) × 100 = 50` 写回 `m_Accumulation`（`ColorMask RGB` 只写颜色不覆盖 A）。第 3 帧重复同样流程，`50` 又自动变成 `25 → 12.5`。
+
 ### 2. 知乎原文代码与注释中的 4 个典型坑位
 
 1. **【最致命】原文 URP 脚本每帧创建并释放临时 RT，根本存不住上一帧**
