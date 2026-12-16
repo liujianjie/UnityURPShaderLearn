@@ -168,3 +168,27 @@ $$\text{velocity} = \frac{H.xy - H_{\text{prev}}.xy}{2.0}$$
    - **正确改法**：在 `AddRenderPasses` 里只放行 `CameraType.Game`（或用 `Dictionary<int, Matrix4x4>` 按 `camera.GetInstanceID()` 分开缓存）；在每个相机**首次渲染**或切换镜头时，把 `previousVP` 初始化成 `currentVP`（速度归零），避免首帧出现满屏拉丝。
 4. **【采样质量与边界优化】**
    - 原书固定采 3 次且只往 `velocity` 正方向拉（拖尾偏一侧）；实战中建议改为**以当前像素为中心对称采样**（如从 `-0.5` 到 `+0.5` 均匀采 5~7 次），并对 `velocity` 长度做上限钳制（如限制单帧最大偏移不超过屏幕宽度的 5%），同时使用 `sampler_LinearClamp` 防止采样越出屏幕边界后卷回另一侧。
+
+---
+
+## URP 14 落地文件与手动配置步骤（对接本项目 Scene_13_2）
+
+本仓库已落地可直接运行的 URP 14 完整代码（保留原有 Built-in 脚本和 Shader 作对照）：
+
+| 文件 | 职责 |
+| --- | --- |
+| [MotionBlurWithDepthTextureVolume.cs](../Assets/Scripts/Chapter13/MotionBlurWithDepthTextureVolume.cs) | Volume 参数面板（`isEnable`、`blurSize`、`sampleCount`、`maxVelocity`） |
+| [MotionBlurWithDepthTextureFeature.cs](../Assets/Scripts/Chapter13/MotionBlurWithDepthTextureFeature.cs) | `ConfigureInput(Depth)` 请求深度图 + 跨帧缓存 `m_PreviousVP` + `m_Temp` 中转 Blit |
+| [Chapter13-MotionBlurWithDepthTexture-URP.shader](../Assets/Shaders/Chapter13/Chapter13-MotionBlurWithDepthTexture-URP.shader) | 基于 `Blit.hlsl` + `DeclareDepthTexture.hlsl` 的跨平台世界坐标反推与可调采样数模糊 |
+
+手动配置步骤：
+
+1. **回到 Unity 等编译完成**：确认 Console 无报错（首次生成 `.meta` 文件属正常现象）。
+2. **把 Feature 挂到 URP Renderer**：选中当前画质使用的 [URP-HighFidelity-Renderer.asset](../Assets/Settings/URP-HighFidelity-Renderer.asset)（若使用 Balanced / Performant 同步添加），点 `Add Renderer Feature` 添加 **`Motion Blur With Depth Texture Feature`**，把 `Chapter13-MotionBlurWithDepthTexture-URP.shader` 拖进 `Shader` 槽，`Pass Event` 保持 `Before Rendering Post Processing`。
+   - 注：Pass 构造里已调用 `ConfigureInput(ScriptableRenderPassInput.Depth)`，URP 会按需自动生成深度纹理，无需强制在 URP Asset 全局开启 `Depth Texture`（如想在其他 Shader 也全局读取深度再按需勾选）。
+3. **清理旧场景相机并开后处理**：打开 [Scene_13_2通过深度来实现运动模糊.unity](../Assets/Scenes/Chapter13/Scene_13_2通过深度来实现运动模糊.unity#L841)，选中 `Main Camera`：
+   - **保留**负责相机左右往复运动的脚本（`speed: 5 / startPoint: (-5,1,-8) / endPoint: (5,1,-8) / pingpong`）；
+   - **移除或取消勾选**挂在相机上的旧 Built-in 组件 `MotionBlurWithDepthTexture`（防止报兼容或无效调用）；
+   - 在 `Camera` 组件勾选 `Rendering → Post Processing`，确认 `Environment → Volumes → Volume Mask` 包含 `Default`。
+4. **添加场景 Volume 参数**：创建 `GameObject → Volume → Global Volume`（Layer 为 `Default`），点 `New` 新建 Profile，点 `Add Override → Custom → Chapter13 Motion Blur With Depth Texture`；勾选左侧覆写框并打开 `Is Enable`，保持默认 `Blur Size = 0.5`、`Sample Count = 3`、`Max Velocity = 0.05`，保存场景。
+5. **运行验证**：点击 **Play**（仅对 `Game` 相机生效），观察相机横向摆动时**近处立方体拖尾明显、远处墙面/背景相对清晰**；把 `Blur Size` 拖到 `1.5` 观察 `Sample Count = 3` 下的离散重影，再把 `Sample Count` 拖到 `7` 验证重影消融；打开 `Window → Analysis → Frame Debugger`，在 `Chapter13_MotionBlurWithDepthTexture` 分组下应看到 2 次 Blit（`cameraColor → m_Temp` 模糊 + `m_Temp → cameraColor` 拷回）。
