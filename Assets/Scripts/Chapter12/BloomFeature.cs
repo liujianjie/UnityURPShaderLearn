@@ -71,7 +71,6 @@ public class BloomFeature : ScriptableRendererFeature
         private static readonly int BlurSizeId = Shader.PropertyToID("_Chapter12BloomBlurSize");
         private static readonly int BloomIntensityId = Shader.PropertyToID("_Chapter12BloomIntensity");
         private static readonly int BloomTexId = Shader.PropertyToID("_Chapter12BloomTex");
-        private static readonly int BloomUvScaleId = Shader.PropertyToID("_Chapter12BloomUvScale");
 
         private readonly Material m_Material;
 
@@ -184,23 +183,9 @@ public class BloomFeature : ScriptableRendererFeature
                     // 先把清晰原图备份到 m_SourceCopy，避免 Pass 3 对 cameraColor 同时读写。
                     Blitter.BlitCameraTexture(cmd, cameraColor, m_SourceCopy);
 
-                    // 绑定模糊好的光晕图，并同步计算两张 RTHandle 的有效 UV 缩放比（防止窗口缩放时错位）。
-                    Vector2 srcScale = m_SourceCopy.useScaling
-                        ? new Vector2(m_SourceCopy.rtHandleProperties.rtHandleScale.x, m_SourceCopy.rtHandleProperties.rtHandleScale.y)
-                        : Vector2.one;
-                    Vector2 bloomScale = m_BloomA.useScaling
-                        ? new Vector2(m_BloomA.rtHandleProperties.rtHandleScale.x, m_BloomA.rtHandleProperties.rtHandleScale.y)
-                        : Vector2.one;
-                    Vector4 uvScale = new Vector4(
-                        srcScale.x > 0f ? bloomScale.x / srcScale.x : 1f,
-                        srcScale.y > 0f ? bloomScale.y / srcScale.y : 1f,
-                        0f,
-                        0f);
-
-                    cmd.SetGlobalVector(BloomUvScaleId, uvScale);
+                    // 把模糊好的光晕图绑给 _Chapter12BloomTex，
+                    // 再用 Pass 3 读取原图备份（_BlitTexture）与光晕图相加，写回 cameraColor。
                     cmd.SetGlobalTexture(BloomTexId, m_BloomA);
-
-                    // Pass 3 合成：Blitter 把 m_SourceCopy 绑到 _BlitTexture，与 _Chapter12BloomTex 相加后写回 cameraColor。
                     Blitter.BlitCameraTexture(cmd, m_SourceCopy, cameraColor, m_Material, 3);
                 }
             }

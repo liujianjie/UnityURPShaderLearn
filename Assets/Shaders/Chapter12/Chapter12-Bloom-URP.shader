@@ -19,7 +19,6 @@ Shader "Unity Shaders Book/Chapter 12/Bloom (URP)"
         float _Chapter12BloomThreshold;   // 亮度门槛（低于此值归零）
         float _Chapter12BloomBlurSize;    // 当前轮模糊采样跨度（1 + i * blurSpread）
         float _Chapter12BloomIntensity;   // 光晕叠加强度（1.0 = 原书纯加法）
-        float4 _Chapter12BloomUvScale;    // 光晕图与原图备份之间的 RTHandle UV 缩放校正（取 .xy）
 
         // Pass 3 合成时用到的模糊光晕图（清晰原图由 Blitter 自动绑在 _BlitTexture）。
         TEXTURE2D_X(_Chapter12BloomTex);
@@ -95,8 +94,7 @@ Shader "Unity Shaders Book/Chapter 12/Bloom (URP)"
             // _Chapter12BloomTex 是缩图并多轮模糊后的光晕图（m_BloomA），
             // 经 sampler_LinearClamp 采样时自动做双线性平滑放大。
             half4 sourceColor = ReadBlitColor(input.texcoord);
-            float2 bloomUV = input.texcoord * _Chapter12BloomUvScale.xy;
-            half3 bloomColor = SAMPLE_TEXTURE2D_X(_Chapter12BloomTex, sampler_LinearClamp, bloomUV).rgb;
+            half3 bloomColor = SAMPLE_TEXTURE2D_X(_Chapter12BloomTex, sampler_LinearClamp, input.texcoord).rgb;
 
             // 光能量线性叠加：暗部光晕为 0 保持原貌不发灰，亮处向四周自然溢光；保留原图 Alpha。
             return half4(sourceColor.rgb + bloomColor * (half)_Chapter12BloomIntensity, sourceColor.a);
