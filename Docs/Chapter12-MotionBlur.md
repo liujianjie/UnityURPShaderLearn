@@ -113,12 +113,17 @@ $$\sum_{k=0}^{\infty} (1 - b) b^k = (1 - b) \cdot \frac{1}{1 - b} = 1$$
 
 因此当像素静止（$I_t = I_{t-1} = \dots = I$）时，$C_t = I$，画面既不会越叠越亮爆白，也不会发灰变暗。
 
-### 3. 为什么 Shader 要分两个 Pass？
+### 3. 为什么 Shader 要分两个 Pass？（4 通道数值算例）
 
-硬件混合状态 `Blend SrcAlpha OneMinusSrcAlpha` 会同时作用于 R、G、B、A 四个通道。若合并成单 Pass，目标贴图的 A 通道也会被算成 $\alpha^2 + (1-\alpha)A_{\text{old}}$ 而失真。因此拆成两个职责单一的 Pass：
+画布上的每个像素都有 4 个通道 `(R, G, B, A)`。因为 `Blend SrcAlpha OneMinusSrcAlpha` 只认片元输出的第 4 个数 `.a` 当权重，Pass 0 不得不把原图真正的 Alpha 扔掉，把混合权重（例如 `0.2`）塞进 `.a`；而硬件 `Blend` 会**同时对 R、G、B、A 四个通道一起算**，不隔离就会把底片原本的 Alpha 污染掉。
 
-- **Pass 0**：`Blend SrcAlpha OneMinusSrcAlpha` + `ColorMask RGB` → 借用 `fragRGB` 输出的 `.a = _BlurAmount` 驱动 RGB 混合，同时阻止写入目标的 A 通道。
-- **Pass 1**：`Blend One Zero` + `ColorMask A` → 阻止改写刚刚混好的 RGB，直接把当前帧原始 A 通道写回目标。
+以单像素具体数值为例（设旧底片 `Dst = (100, 100, 100, 1.0)`、当前新帧 `Src原图 = (0, 0, 0, 0.9)`、当前帧权重 `α = 0.2`）：
+- **若不加 `ColorMask` 只跑 1 个 Pass**：`A` 会被误算成 `0.2×0.2 + 0.8×1.0 = 0.84`，原图的 `0.9` 被假权重污染。
+- **拆成两趟并用 `ColorMask` 当“通道遮蔽胶带”**：
+  - **Pass 0（`Blend SrcAlpha OneMinusSrcAlpha` + `ColorMask RGB`）**：用 `.a = 0.2` 算出新颜色 `RGB = (80, 80, 80)`，`ColorMask RGB` 贴住 `A` 不准改写 → 底片变为 `(80, 80, 80, 1.0)`（颜色已混好，但 `A` 还是上一帧旧的 `1.0`）。
+  - **Pass 1（`Blend One Zero` + `ColorMask A`）**：原样读取当前帧 `(0, 0, 0, 0.9)`，`ColorMask A` 贴住 `RGB` 不准改写、只覆写 `A` → 底片变为 `(80, 80, 80, 0.9)`。
+
+**有什么用 / 能否省略？** 它的作用是守住后处理管线的通道契约：确保后续若还有依赖屏幕 Alpha 通道的效果（如 FXAA 亮度存 Alpha、透明背景截屏、相机叠层混合）不会读到被假权重污染的透明值。如果项目后续完全不用相机颜色图的 Alpha，删掉 Pass 1 肉眼看 RGB 画面不变且省一次 Blit。
 
 ---
 
