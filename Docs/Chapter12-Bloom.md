@@ -170,3 +170,31 @@ $$\text{val} = \text{clamp}(L - T,\; 0,\; 1), \qquad C_{\text{bright}} = C \cdot
    - 在 `OnCameraSetup` 中分配亮部图和模糊图时，直接从 `renderingData.cameraData.cameraTargetDescriptor` 拷贝规格（仅改 `depthBufferBits = 0`、`msaaSamples = 1` 及缩放后的宽高），保留相机原本的 HDR 浮点格式（如 `R16G16B16A16_SFloat`），防止高亮信息一进亮部图就被 `1.0` 截断。
 5. **学习 vs 实战的分界**
    - 手写 4-Pass Bloom 非常适合练手理解后处理链路；实际项目建议直接使用 URP 内置 `Volume → Bloom`（多级金字塔降采样/升采样 + Soft Knee + 高光抗闪烁 + Scatter 控制光晕范围），性能与画质都更优。
+
+---
+
+## URP 14 落地文件与手动配置步骤（对接本项目 Scene_12.5Bloom效果）
+
+已直接落盘到项目工程的 3 个 URP 14 文件（原有 Built-in 参考文件 `Bloom.cs` 与 `Chapter12-Bloom.shader` 保持不动，方便对照）：
+
+| 文件 | 路径 | 职责 |
+| --- | --- | --- |
+| [BloomVolume.cs](../Assets/Scripts/Chapter12/BloomVolume.cs) | `Assets/Scripts/Chapter12/` | Volume 参数面板（开关、亮度门槛、迭代轮数、扩散步长、降采样、叠加强度、只看光晕图调试开关） |
+| [BloomFeature.cs](../Assets/Scripts/Chapter12/BloomFeature.cs) | `Assets/Scripts/Chapter12/` | 3 道门禁 + 3 张 `RTHandle`（原图备份防读写冲突 + 两张缩图 Ping-Pong）+ 4-Pass Blit 调度 |
+| [Chapter12-Bloom-URP.shader](../Assets/Shaders/Chapter12/Chapter12-Bloom-URP.shader) | `Assets/Shaders/Chapter12/` | 基于 `Blit.hlsl` 的自包含 4-Pass URP Shader（抠亮 → 竖模糊 → 横模糊 → 加法合成） |
+
+Unity 编辑器中的手动配置步骤：
+
+1. **回到 Unity 等待编译完成**：确认 Console 无报错（首次打开若无 `.meta`，Unity 会自动生成）。
+2. **清理旧场景相机并开启后处理**：打开 [Scene_12.5Bloom效果.unity](../Assets/Scenes/Chapter12/Scene_12.5Bloom效果.unity)，选中 `Main Camera`：
+   - 移除挂在相机上的两个旧 Built-in 后处理组件（旧调色脚本/Missing 组件，以及旧 `Bloom` 组件）；
+   - 在 `Camera` 组件里勾选 `Rendering → Post Processing`，确认 `Environment → Volumes → Volume Mask` 包含 `Default`。
+3. **把 Feature 接到 URP Renderer**：选中当前画质使用的 [URP-HighFidelity-Renderer.asset](../Assets/Settings/URP-HighFidelity-Renderer.asset)，点 `Add Renderer Feature` 添加 `Bloom Feature`，把 `Chapter12-Bloom-URP.shader` 拖进 `Shader` 槽，保持 `Pass Event` 为 `Before Rendering Post Processing`。
+4. **添加场景 Volume 参数**：在场景中创建 `GameObject → Volume → Global Volume`（放在 `Default` 层），点 `New` 新建 Profile，点 `Add Override → Custom → Chapter12 Bloom`：
+   - 勾上 `Is Enable` 左侧覆写框和右侧勾选框；
+   - 可参考原场景默认值设置：`Luminance Threshold = 0.59`、`Iterations = 3`、`Blur Spread = 0.6`、`Down Sample = 2`、`Bloom Intensity = 1`，保存场景。
+5. **运行与调试验证**：
+   - 在 `Game` 窗口盯住樱花受光发白的花瓣与亮空边缘，反复切换 `Is Enable` 对比前后效果；
+   - 勾选 `Debug Show Glow Only` 可直接查看中间产物（抠亮 + 模糊后的光晕图），拖动 `Luminance Threshold` 从 `0.2` 拉到 `0.8` 肉眼验证暗部过滤效果；
+   - 打开 `Window → Analysis → Frame Debugger`，在 `Chapter12_Bloom` 分组下应能按顺序看到 `Pass 0（抠亮缩图） → 3 轮竖/横模糊 → 备份原图 → Pass 3（叠加写回）`。
+
