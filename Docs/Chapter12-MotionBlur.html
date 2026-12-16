@@ -1,0 +1,883 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>运动模糊（帧累积法）前后效果与原理交互对比 · Unity URP 第 12.6 章</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #f4f0e4;
+      --card: #fdfbf3;
+      --ink: #18342d;
+      --muted: #52685f;
+      --line: #cbd2c2;
+      --accent: #216150;
+      --accent-soft: #e3efe9;
+      --warn: #b45309;
+      --warn-soft: #fef3c7;
+      --sans: "Microsoft YaHei UI", "PingFang SC", "Noto Sans CJK SC", system-ui, sans-serif;
+      --serif: "Noto Serif SC", "Source Han Serif SC", STZhongsong, Georgia, serif;
+      --mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: var(--sans);
+      line-height: 1.6;
+      font-size: 14px;
+    }
+    a { color: var(--accent); text-underline-offset: 3px; }
+    button, input { font: inherit; }
+
+    .wrap {
+      width: min(1160px, calc(100% - 32px));
+      margin: 0 auto;
+    }
+
+    .topbar {
+      border-bottom: 1px solid var(--line);
+      background: rgba(253, 251, 243, 0.78);
+      font-size: 13px;
+    }
+    .topbar .wrap {
+      min-height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .topbar .brand { font-weight: 700; color: var(--ink); text-decoration: none; }
+    .topbar .links { display: flex; gap: 16px; }
+    .topbar .links a { text-decoration: none; color: var(--muted); }
+    .topbar .links a:hover { color: var(--ink); text-decoration: underline; }
+
+    .hero { padding: 20px 0 14px; }
+    .eyebrow {
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--accent);
+      letter-spacing: 0.06em;
+    }
+    h1 {
+      margin: 4px 0 6px;
+      font-family: var(--serif);
+      font-size: clamp(22px, 3vw, 28px);
+      line-height: 1.25;
+    }
+    .lead { margin: 0; color: var(--muted); max-width: 78ch; }
+
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+
+    .controls-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-bottom: 12px;
+      margin-bottom: 12px;
+      border-bottom: 1px solid var(--line);
+    }
+    .presets, .play-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .btn {
+      border: 1px solid var(--line);
+      background: var(--paper);
+      color: var(--ink);
+      padding: 6px 11px;
+      border-radius: 8px;
+      font-size: 13px;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .btn:hover { border-color: var(--accent); }
+    .btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+      font-weight: 600;
+    }
+    .btn.warn-active {
+      background: var(--warn);
+      border-color: var(--warn);
+      color: #fff;
+      font-weight: 600;
+    }
+
+    .sliders {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px 24px;
+      margin-bottom: 14px;
+    }
+    .slider-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .slider-item input[type="range"] {
+      width: 148px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    .val {
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+      color: var(--ink);
+      font-weight: 600;
+      min-width: 48px;
+    }
+
+    /* 三联画布 */
+    .triptych {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+    }
+    .stage-card {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+    }
+    .stage-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 13px;
+    }
+    .stage-title { font-weight: 700; color: var(--ink); }
+    .stage-tag { font-size: 12px; color: var(--muted); }
+    .stage-tag.highlight { color: var(--accent); font-weight: 600; }
+    .stage-tag.warn { color: var(--warn); font-weight: 600; }
+
+    canvas.view {
+      width: 100%;
+      aspect-ratio: 3 / 2;
+      display: block;
+      border-radius: 8px;
+      border: 1px solid #263242;
+      background: #0d1320;
+    }
+
+    .status-bar {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: var(--accent-soft);
+      color: var(--ink);
+      font-size: 13px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .status-bar.warn {
+      background: var(--warn-soft);
+      color: #7c2d12;
+    }
+
+    /* 1D 切片同步算表 */
+    .section-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+    .section-title { font-family: var(--serif); font-size: 17px; margin: 0; }
+    .section-desc { margin: 0 0 12px; font-size: 13px; color: var(--muted); }
+    .frame-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+
+    .table-wrap { overflow-x: auto; }
+    table.slice {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      min-width: 580px;
+    }
+    table.slice th, table.slice td {
+      border: 1px solid var(--line);
+      padding: 7px 8px;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+    table.slice th { background: var(--paper); font-weight: 600; }
+    table.slice td:first-child, table.slice th:first-child {
+      text-align: left;
+      font-weight: 600;
+      width: 210px;
+      background: #f8f5ec;
+    }
+    .mono { font-family: var(--mono); }
+    .cell-tail { background: #fff7db; font-weight: 700; color: #92400e; }
+    .cell-body { background: #e3efe9; font-weight: 700; color: #14532d; }
+
+    .bars-row {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .bar-col {
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 8px 6px 6px;
+      text-align: center;
+    }
+    .bar-track {
+      height: 76px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      gap: 5px;
+      margin-bottom: 6px;
+    }
+    .bar {
+      width: 15px;
+      border-radius: 3px 3px 0 0;
+      transition: height 0.14s ease;
+    }
+    .bar.curr { background: #64748b; }
+    .bar.accum { background: #0e7490; }
+    .bar-lbl { font-size: 12px; color: var(--muted); }
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 8px;
+    }
+    .dot {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 2px;
+      margin-right: 5px;
+      vertical-align: -1px;
+    }
+
+    details.code-box {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 12px 16px;
+      margin-bottom: 24px;
+    }
+    details.code-box summary {
+      cursor: pointer;
+      font-weight: 700;
+      color: var(--ink);
+    }
+    pre.code {
+      margin: 12px 0 0;
+      padding: 12px;
+      border-radius: 8px;
+      background: #13221f;
+      color: #e6f2ec;
+      overflow-x: auto;
+      font-family: var(--mono);
+      font-size: 12.5px;
+      line-height: 1.55;
+    }
+
+    @media (max-width: 820px) {
+      .triptych { grid-template-columns: 1fr; }
+      .bars-row { grid-template-columns: repeat(7, minmax(64px, 1fr)); overflow-x: auto; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap">
+      <a class="brand" href="README.md">Unity URP Shader 学习笔记</a>
+      <nav class="links">
+        <a href="Chapter12-MotionBlur.md">返回 12.6 文字笔记</a>
+        <a href="Chapter12-Bloom.html">12.5 Bloom 对比</a>
+        <a href="Chapter12-GaussianBlur.html">12.4 高斯模糊</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <div class="eyebrow">CHAPTER 12.6 · MOTION BLUR（帧累积法）</div>
+      <h1>把过去几帧留在“旧底片”上：运动模糊前后对比实验</h1>
+      <p class="lead">
+        帧累积运动模糊并不去模糊静止边缘，而是每帧只把当前清晰画面按一部分比例盖到跨帧保留的“旧底片”上。
+        观察下图中<strong>左侧静止路灯与窗格</strong>如何始终锐利，以及<strong>行驶小车</strong>如何在身后拉出逐渐淡去的残影。
+      </p>
+    </section>
+
+    <!-- 实验一：同构图三联对比 -->
+    <section class="panel" aria-label="同构图三联效果对比">
+      <div class="controls-top">
+        <div class="presets">
+          <button class="btn active" data-preset="normal">正常拖尾（0.78）</button>
+          <button class="btn" data-preset="teach">手算教学值（0.50）</button>
+          <button class="btn" data-preset="heavy">长尾慢淡（0.88）</button>
+          <button class="btn" data-preset="ghost">高速分身重影反例</button>
+          <button class="btn" data-preset="freeze">封顶定格反例（1.0）</button>
+          <button class="btn" data-preset="off">关闭对比（0.0）</button>
+        </div>
+        <div class="play-group">
+          <button id="playBtn" class="btn">暂停</button>
+          <button id="stepBtn" class="btn">单步 +1 帧</button>
+          <button id="resetBtn" class="btn">重置首帧</button>
+        </div>
+      </div>
+
+      <div class="sliders">
+        <label class="slider-item">
+          <span>旧底片保留比例（Blur Amount）</span>
+          <input id="blurSlider" type="range" min="0" max="1" step="0.02" value="0.75" />
+          <span id="blurVal" class="val">0.75</span>
+        </label>
+        <label class="slider-item">
+          <span>单帧移动步长（像素/帧）</span>
+          <input id="speedSlider" type="range" min="4" max="42" step="2" value="10" />
+          <span id="speedVal" class="val">10 px</span>
+        </label>
+        <span class="slider-item">
+          <span>当前帧权重（1 − Blur）</span>
+          <span id="newWeightVal" class="val">0.25</span>
+        </span>
+      </div>
+
+      <div id="triptychArea" class="triptych">
+        <div class="stage-card">
+          <div class="stage-head">
+            <span class="stage-title">① 加之前（当前单帧清晰图）</span>
+            <span class="stage-tag">边缘锐利无拖尾</span>
+          </div>
+          <canvas id="cBefore" class="view" width="360" height="240"></canvas>
+        </div>
+
+        <div class="stage-card">
+          <div class="stage-head">
+            <span class="stage-title">② 中间产物（按比例衰减的旧底片）</span>
+            <span id="midTag" class="stage-tag">留存 75% 待叠新帧</span>
+          </div>
+          <canvas id="cMid" class="view" width="360" height="240"></canvas>
+        </div>
+
+        <div class="stage-card">
+          <div class="stage-head">
+            <span class="stage-title">③ 加上后（新旧混合结果）</span>
+            <span id="afterTag" class="stage-tag highlight">静物锐利 · 动体拖尾</span>
+          </div>
+          <canvas id="cAfter" class="view" width="360" height="240"></canvas>
+        </div>
+      </div>
+
+      <div id="statusBar" class="status-bar">
+        <span id="statusText">每帧保留旧底片 75% + 叠入当前帧 25%：左侧静止路灯与楼房窗格纹丝不动，移动小车拉出平滑红青尾迹。</span>
+        <span id="frameBadge" class="mono">第 14 帧</span>
+      </div>
+    </section>
+
+    <!-- 实验二：1D 7 格像素切片同步算表 -->
+    <section class="panel" aria-label="1D 像素切片手算同步表">
+      <div class="section-head">
+        <h2 class="section-title">同步复算：7 格 1D 切片里，宽 3 格白块（亮度 100）逐帧右移 1 格</h2>
+        <div class="frame-tabs">
+          <button class="btn slice-btn" data-frame="1">第 1 帧（初始化）</button>
+          <button class="btn slice-btn" data-frame="2">第 2 帧</button>
+          <button class="btn slice-btn" data-frame="3">第 3 帧</button>
+          <button class="btn slice-btn active" data-frame="4">第 4 帧（拖尾成形）</button>
+        </div>
+      </div>
+      <p id="sliceDesc" class="section-desc">
+        当前保留比例 <strong id="sliceBlurTxt" class="mono">0.50</strong>（旧底片占 <strong id="sliceOldPct">50%</strong>，新画面占 <strong id="sliceNewPct">50%</strong>）。点击上方帧数或拖动滑块，核对每格如何算出平滑尾迹。
+      </p>
+
+      <div class="table-wrap">
+        <table class="slice">
+          <thead>
+            <tr>
+              <th>像素位置（第 1→7 格）</th>
+              <th>格 1</th>
+              <th>格 2</th>
+              <th>格 3</th>
+              <th>格 4</th>
+              <th>格 5</th>
+              <th>格 6</th>
+              <th>格 7（静止黑）</th>
+            </tr>
+          </thead>
+          <tbody id="sliceBody"></tbody>
+        </table>
+      </div>
+
+      <div id="barsRow" class="bars-row"></div>
+      <div class="legend">
+        <span><i class="dot" style="background:#64748b"></i>当前帧单帧亮度（无拖尾）</span>
+        <span><i class="dot" style="background:#0e7490"></i>混合后的底片亮度（身后渐隐残影 + 前沿柔化）</span>
+      </div>
+    </section>
+
+    <!-- 折叠源码速查 -->
+    <details class="code-box">
+      <summary>展开对照：URP 14 核心双 Pass Shader 与持久化底片要点</summary>
+      <pre class="code">// 1. C#（MotionBlurFeature.cs）：必须用持久化 RTHandle + Load/Store，绝不能每帧释放临时 RT
+cmd.SetGlobalFloat(BlurAmountId, 1f - blur); // 传给 Shader 的是当前帧权重 α = 1 - blur
+Blitter.BlitCameraTexture(cmd, cameraColor, m_Accumulation,
+    RenderBufferLoadAction.Load, RenderBufferStoreAction.Store, m_Material, 0); // Pass 0：混 RGB
+Blitter.BlitCameraTexture(cmd, cameraColor, m_Accumulation,
+    RenderBufferLoadAction.Load, RenderBufferStoreAction.Store, m_Material, 1); // Pass 1：还原 A
+Blitter.BlitCameraTexture(cmd, m_Accumulation, cameraColor);                    // 写回屏幕
+
+// 2. Shader（Chapter12-MotionBlur-URP.shader）：分两步写，保护透明通道不被混合系数污染
+Pass { Name "MOTION_BLUR_RGB"  Blend SrcAlpha OneMinusSrcAlpha  ColorMask RGB ... } // 返回 half4(rgb, _Chapter12MotionBlurAmount)
+Pass { Name "MOTION_BLUR_A"    Blend One Zero                   ColorMask A   ... } // 原样写回当前帧 Alpha</pre>
+    </details>
+  </main>
+
+  <script>
+    (function () {
+      const W = 360, H = 240;
+      const cBefore = document.getElementById('cBefore');
+      const cMid = document.getElementById('cMid');
+      const cAfter = document.getElementById('cAfter');
+      const ctxB = cBefore.getContext('2d');
+      const ctxM = cMid.getContext('2d');
+      const ctxA = cAfter.getContext('2d');
+
+      const off = document.createElement('canvas');
+      off.width = W;
+      off.height = H;
+      const offCtx = off.getContext('2d', { willReadFrequently: true });
+
+      const blurSlider = document.getElementById('blurSlider');
+      const speedSlider = document.getElementById('speedSlider');
+      const blurVal = document.getElementById('blurVal');
+      const speedVal = document.getElementById('speedVal');
+      const newWeightVal = document.getElementById('newWeightVal');
+      const midTag = document.getElementById('midTag');
+      const afterTag = document.getElementById('afterTag');
+      const statusBar = document.getElementById('statusBar');
+      const statusText = document.getElementById('statusText');
+      const frameBadge = document.getElementById('frameBadge');
+      const playBtn = document.getElementById('playBtn');
+      const stepBtn = document.getElementById('stepBtn');
+      const resetBtn = document.getElementById('resetBtn');
+      const presetBtns = Array.from(document.querySelectorAll('[data-preset]'));
+      const sliceBtns = Array.from(document.querySelectorAll('.slice-btn'));
+      const sliceBody = document.getElementById('sliceBody');
+      const barsRow = document.getElementById('barsRow');
+      const sliceBlurTxt = document.getElementById('sliceBlurTxt');
+      const sliceOldPct = document.getElementById('sliceOldPct');
+      const sliceNewPct = document.getElementById('sliceNewPct');
+
+      const state = {
+        preset: 'normal',
+        blur: 0.75,
+        stepPx: 10,
+        playing: true,
+        frame: 0,
+        carX: 70,
+        sliceFrame: 4,
+        sliceBlurOverride: null,
+        prevAccum: new Float32Array(W * H * 4),
+        prevScaled: new Float32Array(W * H * 4),
+        currAccum: new Float32Array(W * H * 4),
+        hasHistory: false
+      };
+
+      function drawScene(ctx, carX) {
+        const sky = ctx.createLinearGradient(0, 0, 0, H);
+        sky.addColorStop(0, '#0b1324');
+        sky.addColorStop(0.72, '#16243d');
+        sky.addColorStop(1, '#182230');
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, W, H);
+
+        // 星空点
+        ctx.fillStyle = 'rgba(226,232,240,0.75)';
+        [[42, 26], [116, 18], [204, 34], [292, 22], [332, 42]].forEach(([sx, sy]) => {
+          ctx.fillRect(sx, sy, 2.5, 2.5);
+        });
+
+        // 左侧静止大楼（静止对照组）
+        ctx.fillStyle = '#243248';
+        ctx.fillRect(20, 74, 68, 110);
+        ctx.fillStyle = '#60748f';
+        ctx.fillRect(32, 92, 16, 22);
+        ctx.fillRect(58, 92, 16, 22);
+        ctx.fillStyle = '#f5c76b';
+        ctx.fillRect(32, 126, 16, 22);
+        ctx.fillStyle = '#405069';
+        ctx.fillRect(58, 126, 16, 22);
+
+        // 静止路灯 + 虚线观察环
+        ctx.fillStyle = '#475569';
+        ctx.fillRect(110, 64, 5, 120);
+        ctx.fillRect(110, 64, 22, 5);
+        ctx.fillStyle = '#fef3c7';
+        ctx.beginPath();
+        ctx.arc(132, 74, 10, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.save();
+        ctx.strokeStyle = 'rgba(254, 243, 199, 0.42)';
+        ctx.setLineDash([4, 4]);
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(132, 74, 20, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        // 右侧静止大楼
+        ctx.fillStyle = '#1f2d42';
+        ctx.fillRect(284, 88, 56, 96);
+        ctx.fillStyle = '#3b4e6b';
+        ctx.fillRect(296, 106, 32, 12);
+        ctx.fillRect(296, 130, 32, 12);
+
+        // 马路与标线
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(0, 184, W, 56);
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(0, 184, W, 2);
+        ctx.fillStyle = '#64748b';
+        for (let x = 12; x < W; x += 40) {
+          ctx.fillRect(x, 208, 22, 4);
+        }
+
+        // 移动小车（亮青车身 + 亮白车窗 + 鲜红尾灯 + 暖黄车头灯）
+        const cy = 177;
+        ctx.fillStyle = '#22d3ee';
+        ctx.beginPath();
+        ctx.roundRect(carX - 28, cy - 19, 56, 19, 6);
+        ctx.fill();
+
+        ctx.fillStyle = '#67e8f9';
+        ctx.beginPath();
+        ctx.roundRect(carX - 15, cy - 31, 30, 14, 5);
+        ctx.fill();
+
+        ctx.fillStyle = '#e0f2fe';
+        ctx.fillRect(carX - 11, cy - 27, 22, 8);
+
+        // 鲜红尾灯（加亮加醒目，直观看到红色尾迹）
+        ctx.fillStyle = '#ff2a55';
+        ctx.fillRect(carX - 32, cy - 17, 8, 13);
+
+        // 暖黄头灯
+        ctx.fillStyle = '#fde047';
+        ctx.fillRect(carX + 25, cy - 15, 7, 9);
+
+        // 车轮
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(carX - 15, cy + 1, 7, 0, Math.PI * 2);
+        ctx.arc(carX + 15, cy + 1, 7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#cbd5e1';
+        ctx.beginPath();
+        ctx.arc(carX - 15, cy + 1, 2.8, 0, Math.PI * 2);
+        ctx.arc(carX + 15, cy + 1, 2.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      function floatToCanvas(buf, targetCtx) {
+        const img = targetCtx.createImageData(W, H);
+        const d = img.data;
+        for (let i = 0; i < buf.length; i += 4) {
+          d[i] = Math.round(buf[i]);
+          d[i + 1] = Math.round(buf[i + 1]);
+          d[i + 2] = Math.round(buf[i + 2]);
+          d[i + 3] = 255;
+        }
+        targetCtx.putImageData(img, 0, 0);
+      }
+
+      function renderOneFrame() {
+        drawScene(offCtx, state.carX);
+        const curr = offCtx.getImageData(0, 0, W, H);
+        const src = curr.data;
+
+        if (!state.hasHistory) {
+          for (let i = 0; i < src.length; i += 4) {
+            state.prevAccum[i] = src[i];
+            state.prevAccum[i + 1] = src[i + 1];
+            state.prevAccum[i + 2] = src[i + 2];
+            state.prevAccum[i + 3] = 255;
+            state.prevScaled[i] = src[i] * state.blur;
+            state.prevScaled[i + 1] = src[i + 1] * state.blur;
+            state.prevScaled[i + 2] = src[i + 2] * state.blur;
+            state.prevScaled[i + 3] = 255;
+            state.currAccum[i] = src[i];
+            state.currAccum[i + 1] = src[i + 1];
+            state.currAccum[i + 2] = src[i + 2];
+            state.currAccum[i + 3] = 255;
+          }
+          state.hasHistory = true;
+        } else {
+          state.prevAccum.set(state.currAccum);
+          const b = state.blur;
+          const a = 1 - b;
+          for (let i = 0; i < src.length; i += 4) {
+            const pr = b * state.prevAccum[i];
+            const pg = b * state.prevAccum[i + 1];
+            const pb = b * state.prevAccum[i + 2];
+            state.prevScaled[i] = pr;
+            state.prevScaled[i + 1] = pg;
+            state.prevScaled[i + 2] = pb;
+            state.prevScaled[i + 3] = 255;
+
+            state.currAccum[i] = a * src[i] + pr;
+            state.currAccum[i + 1] = a * src[i + 1] + pg;
+            state.currAccum[i + 2] = a * src[i + 2] + pb;
+            state.currAccum[i + 3] = 255;
+          }
+        }
+
+        ctxB.putImageData(curr, 0, 0);
+        floatToCanvas(state.prevScaled, ctxM);
+        floatToCanvas(state.currAccum, ctxA);
+
+        // 三张图统一标出本帧车头参照线，直观对比旧底片滞后与合帧后亮度恢复
+        [ctxB, ctxM, ctxA].forEach(c => {
+          c.save();
+          c.strokeStyle = 'rgba(103, 232, 249, 0.55)';
+          c.setLineDash([4, 4]);
+          c.beginPath();
+          c.moveTo(state.carX + 31, 134);
+          c.lineTo(state.carX + 31, 194);
+          c.stroke();
+          c.restore();
+        });
+        frameBadge.textContent = `第 ${state.frame} 帧`;
+      }
+
+      function advance() {
+        state.frame += 1;
+        state.carX += state.stepPx;
+        if (state.carX > W + 38) state.carX = -32;
+        renderOneFrame();
+      }
+
+      function warmStart(steps, startX = 68) {
+        state.hasHistory = false;
+        state.frame = 1;
+        state.carX = startX;
+        renderOneFrame();
+        for (let k = 0; k < steps; k++) advance();
+      }
+
+      function fmtNum(v) {
+        const r = Math.round(v * 10) / 10;
+        return Number.isInteger(r) ? String(r) : r.toFixed(1);
+      }
+
+      function renderSlice() {
+        const b = state.blur;
+        const a = 1 - b;
+        const f = state.sliceFrame;
+
+        sliceBlurTxt.textContent = b.toFixed(2);
+        sliceOldPct.textContent = `${Math.round(b * 100)}%`;
+        sliceNewPct.textContent = `${Math.round(a * 100)}%`;
+
+        let prev = [100, 100, 100, 0, 0, 0, 0];
+        let curr = [100, 100, 100, 0, 0, 0, 0];
+        let next = prev.slice();
+
+        for (let step = 2; step <= f; step++) {
+          prev = next.slice();
+          curr = [0, 0, 0, 0, 0, 0, 0];
+          const startIdx = step - 1; // 格索引 0..6，白块宽 3 格
+          for (let j = startIdx; j < startIdx + 3 && j < 7; j++) curr[j] = 100;
+          next = prev.map((pv, i) => b * pv + a * curr[i]);
+        }
+
+        if (f === 1) {
+          prev = [0, 0, 0, 0, 0, 0, 0];
+        }
+
+        const rowPrev = `<tr><td>上一帧旧底片（乘 ${b.toFixed(2)}）</td>${prev.map(v => `<td class="mono">${f === 1 ? '—' : fmtNum(v)}</td>`).join('')}</tr>`;
+        const rowCurr = `<tr><td>第 ${f} 帧当前画面（乘 ${a.toFixed(2)}）</td>${curr.map(v => `<td class="mono">${fmtNum(v)}</td>`).join('')}</tr>`;
+        const rowOut = `<tr><td><strong>本帧混合底片（输出）</strong></td>${next.map((v, i) => {
+          const isCurr = curr[i] > 0;
+          const cls = (!isCurr && v > 0.05) ? 'mono cell-tail' : (isCurr && v > 0.05 ? 'mono cell-body' : 'mono');
+          return `<td class="${cls}">${fmtNum(v)}</td>`;
+        }).join('')}</tr>`;
+
+        sliceBody.innerHTML = rowPrev + rowCurr + rowOut;
+
+        barsRow.innerHTML = next.map((v, i) => {
+          const hCurr = Math.max(2, Math.round(curr[i] * 0.7));
+          const hAcc = Math.max(2, Math.round(v * 0.7));
+          return `
+            <div class="bar-col">
+              <div class="bar-track">
+                <div class="bar curr" style="height:${hCurr}px" title="当前帧: ${fmtNum(curr[i])}"></div>
+                <div class="bar accum" style="height:${hAcc}px" title="混合结果: ${fmtNum(v)}"></div>
+              </div>
+              <div class="bar-lbl">格 ${i + 1} · <strong class="mono">${fmtNum(v)}</strong></div>
+            </div>`;
+        }).join('');
+
+        sliceBtns.forEach(btn => {
+          btn.classList.toggle('active', Number(btn.dataset.frame) === f);
+        });
+      }
+
+      function updateUI() {
+        const b = state.blur;
+        const bPct = Math.round(b * 100);
+        const aPct = 100 - bPct;
+        blurSlider.value = String(b);
+        speedSlider.value = String(state.stepPx);
+        blurVal.textContent = b.toFixed(2);
+        speedVal.textContent = `${state.stepPx} px`;
+        newWeightVal.textContent = (1 - b).toFixed(2);
+
+        statusBar.classList.remove('warn');
+        afterTag.className = 'stage-tag highlight';
+
+        if (b >= 0.999) {
+          midTag.textContent = '保留 100% 旧底片';
+          afterTag.textContent = '画面冻住定格！';
+          afterTag.className = 'stage-tag warn';
+          statusBar.classList.add('warn');
+          statusText.textContent = '警示反例（Blur = 1.0）：新画面权重降为 0%，① 中小车已经开走了，③ 却彻底冻死在旧画面！这就是面板上限必须卡在 0.9 的原因。';
+        } else if (b <= 0.001) {
+          midTag.textContent = '旧底片权重 0%（丢弃）';
+          afterTag.textContent = '与原图完全相同';
+          afterTag.className = 'stage-tag';
+          statusText.textContent = '关闭对比（Blur = 0.0）：每帧 100% 用新画面覆盖，无历史残留、无拖尾。';
+        } else if (state.stepPx >= 28) {
+          midTag.textContent = `跨帧保留 ${bPct}%`;
+          afterTag.textContent = '跨度过大出现分身重影';
+          afterTag.className = 'stage-tag warn';
+          statusBar.classList.add('warn');
+          statusText.textContent = `高速跳跃反例（每帧跳 ${state.stepPx}px + 旧底片留 ${bPct}%）：帧间空隙太大，拉不出连续光带，而是出现一串离散“分身重影”。`;
+        } else {
+          midTag.textContent = `跨帧保留 ${bPct}%`;
+          afterTag.textContent = '静物锐利 · 动体拖尾';
+          statusText.textContent = `每帧保留旧底片 ${bPct}% + 叠入当前帧 ${aPct}%：左侧静止路灯与楼房窗格纹丝不动，行驶小车拖出平滑红青尾迹。`;
+        }
+
+        presetBtns.forEach(btn => {
+          btn.classList.remove('active', 'warn-active');
+          if (btn.dataset.preset === state.preset) {
+            btn.classList.add((state.preset === 'ghost' || state.preset === 'freeze') ? 'warn-active' : 'active');
+          }
+        });
+
+        renderSlice();
+      }
+
+      function applyPreset(name) {
+        state.preset = name;
+        if (name === 'normal') {
+          state.blur = 0.78;
+          state.stepPx = 6;
+          warmStart(28, 66);
+        } else if (name === 'teach') {
+          state.blur = 0.50;
+          state.stepPx = 6;
+          warmStart(28, 66);
+        } else if (name === 'heavy') {
+          state.blur = 0.88;
+          state.stepPx = 6;
+          warmStart(30, 66);
+        } else if (name === 'ghost') {
+          state.blur = 0.78;
+          state.stepPx = 42;
+          warmStart(4, 72);
+        } else if (name === 'freeze') {
+          state.blur = 1.0;
+          state.stepPx = 12;
+          warmStart(1, 90);
+          // 再推 10 帧，让①开走而③定格对比更强烈
+          for (let k = 0; k < 10; k++) advance();
+        } else if (name === 'off') {
+          state.blur = 0.0;
+          state.stepPx = 6;
+          warmStart(28, 66);
+        }
+        updateUI();
+      }
+
+      presetBtns.forEach(btn => btn.addEventListener('click', () => applyPreset(btn.dataset.preset)));
+      sliceBtns.forEach(btn => btn.addEventListener('click', () => {
+        state.sliceFrame = Number(btn.dataset.frame);
+        renderSlice();
+      }));
+
+      blurSlider.addEventListener('input', () => {
+        state.blur = parseFloat(blurSlider.value);
+        state.preset = 'custom';
+        updateUI();
+        if (!state.playing) advance();
+      });
+
+      speedSlider.addEventListener('input', () => {
+        state.stepPx = parseInt(speedSlider.value, 10);
+        state.preset = 'custom';
+        updateUI();
+        if (!state.playing) advance();
+      });
+
+      playBtn.addEventListener('click', () => {
+        state.playing = !state.playing;
+        playBtn.textContent = state.playing ? '暂停' : '播放';
+      });
+
+      stepBtn.addEventListener('click', () => {
+        state.playing = false;
+        playBtn.textContent = '播放';
+        advance();
+      });
+
+      resetBtn.addEventListener('click', () => {
+        state.hasHistory = false;
+        state.frame = 1;
+        state.carX = 66;
+        renderOneFrame();
+      });
+
+      // 供无头测试脚本直接停在确定静帧
+      window.__motionBlurDemo = { applyPreset, advance, setPlaying: (v) => { state.playing = v; playBtn.textContent = v ? '暂停' : '播放'; } };
+
+      applyPreset('normal');
+
+      let lastTime = 0;
+      function tick(ts) {
+        if (state.playing && ts - lastTime >= 90) {
+          lastTime = ts;
+          advance();
+        }
+        requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+    })();
+  </script>
+</body>
+</html>
