@@ -406,6 +406,35 @@
     .dstep-eq .em { color: #0e6650; font-weight: 700; }
     .dstep-eq .em-warn { color: #b45309; font-weight: 700; }
 
+    /* 4-component alignment table inside Step 1 */
+    table.comp-tbl {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 6px;
+      font: 12px/1.55 var(--mono);
+      background: rgba(255, 255, 255, .92);
+      border-radius: 7px;
+      overflow: hidden;
+    }
+    table.comp-tbl th, table.comp-tbl td {
+      border: 1px solid #d5dacb;
+      padding: 6px 8px;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+    table.comp-tbl th {
+      background: #eceae0;
+      font-family: var(--sans);
+      font-size: 12px;
+      color: var(--ink);
+    }
+    table.comp-tbl tr.w-row td {
+      background: #fff3d1;
+      font-weight: 700;
+      color: #8a4b06;
+    }
+    table.comp-tbl td.res-col { color: #0e6650; font-weight: 700; }
+
     /* Interactive "What if we forget / D.w ?" button bar */
     .compare-bar {
       display: flex;

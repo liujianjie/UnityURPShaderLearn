@@ -689,26 +689,45 @@ return half4(sum / count, 1.0);`,
     let html = '';
 
     if (state.step === 0) {
+      const dwStr = trace.D.w.toFixed(3);
+      const wcStr = wc.toFixed(2);
+      const row3 = trace.invRow3;
+      const dotCheck = row3[0] * trace.H.x + row3[1] * trace.H.y + row3[2] * trace.H.z + row3[3] * 1.0;
+
       html += cardStep(
         1,
-        '先看“正向渲染”当年干了什么：除以了深度 w_c',
-        `画到屏幕时，GPU 先把真实世界点 <code>worldPos</code> 乘以 <code>VP</code> 得到裁剪坐标 <code>C</code>，其中第 4 格 <strong><code>w_c = ${wc.toFixed(2)}</code></strong>（正好是离镜头的深度距离）。为了实现近大远小，GPU 把整个 <code>C</code> 除以 <code>${wc.toFixed(2)}</code>，变成你现在手里的屏幕坐标 <code>H</code>（第 4 格被迫变成 <code>1</code>）。`,
-        `H = C ÷ <span class="em-warn">${wc.toFixed(2)}</span> = (${s2(trace.H.x)}, ${s2(trace.H.y)}, ${s2(trace.H.z)}, 1.00)`
+        '先记住两个前提：① 真实世界点第 4 格永远是 1；② 逆矩阵满足“提公因数”',
+        `任何 3D 世界点写成齐次坐标，第 4 格都固定是 <strong><code>1</code></strong>（就像随身带了一把“标准 1 米尺子”）：<code>worldPos = (${s2(trace.worldPos.x)}, ${s2(trace.worldPos.y)}, ${s2(trace.worldPos.z)}, 1)</code>。<br>` +
+        `正向渲染时 <code>VP × worldPos = C</code>，其中第 4 格 <code>w_c = ${wcStr}</code>；GPU 做透视除法把 <code>C</code> 整体除以 <code>${wcStr}</code>，才得到你手里的屏幕点 <code>H = C ÷ ${wcStr}</code>。`,
+        `正向：VP × (${s2(trace.worldPos.x)}, ${s2(trace.worldPos.y)}, ${s2(trace.worldPos.z)}, <span class="em">1</span>) = C  →  透视除法得 H = C ÷ <span class="em-warn">${wcStr}</span>`
       );
       html += cardStep(
         2,
-        '反推乘逆矩阵 VP⁻¹：那个“缩小倍数 1 / w_c”会被原样带出来！',
-        `我们手里只有被缩小了 <code>${wc.toFixed(2)}</code> 倍的 <code>H</code>，并不知道当初的 <code>w_c</code> 是多少。直接乘逆矩阵得到 <code>D = VP⁻¹ × (C ÷ ${wc.toFixed(2)}) = worldPos ÷ ${wc.toFixed(2)}</code>。所以 <code>D</code> 整条坐标都被缩小了 <code>${wc.toFixed(2)}</code> 倍，而最妙的是——它的第 4 格 <strong><code>D.w</code> 恰好把 <code>1 ÷ ${wc.toFixed(2)} = ${trace.D.w.toFixed(3)}</code> 给“吐”了出来！</strong>`,
-        `D = VP⁻¹ × H = (${s2(trace.D.x)}, ${s2(trace.D.y)}, ${s2(trace.D.z)}, <span class="em-warn">D.w = ${trace.D.w.toFixed(3)}</span>)  ← 正好 = 1 ÷ ${wc.toFixed(2)}`,
+        '关键一步：把 ÷ ' + wcStr + ' 提到矩阵外面，第 4 格的 1 跟着一起被除！',
+        `就像 <code>5 × (10 ÷ 2) = (5 × 10) ÷ 2</code> 一样，矩阵乘法可以把公共的除法提到外面！因为如果喂给 <code>VP⁻¹</code> 的是完整的 <code>C</code>，它会原路还回 <code>worldPos</code>（第 4 格是 <strong><code>1</code></strong>）；但我们喂给它的是 <code>C ÷ ${wcStr}</code>，所以输出 <code>D</code> 的<strong>全部 4 格都会一视同仁除以 ${wcStr}</strong>——原本是 <code>1</code> 的第 4 格，自然就变成了 <strong><code>1 ÷ ${wcStr} = ${dwStr}</code></strong>！`,
+        `D = VP⁻¹ × (C ÷ ${wcStr}) = (VP⁻¹ × C) ÷ ${wcStr} = (${s2(trace.worldPos.x)}, ${s2(trace.worldPos.y)}, ${s2(trace.worldPos.z)}, <span class="em">1</span>) ÷ <span class="em-warn">${wcStr}</span><br>` +
+        `<span style="color:var(--muted);font-weight:400;">矩阵第 4 行实算验算：</span>` +
+        `D.w = (${row3[0].toFixed(2)})×(${s2(trace.H.x)}) + (${row3[1].toFixed(2)})×(${s2(trace.H.y)}) + (${row3[2].toFixed(2)})×(${s2(trace.H.z)}) + (${row3[3].toFixed(2)})×1 = <span class="em-warn">${dotCheck.toFixed(3)}</span>`,
         'warn'
       );
-      html += cardStep(
-        3,
-        '除以 D.w：把缩小的倍数还回去，精准复原 worldPos！',
-        `既然 <code>D</code> 的每一格都比真实世界坐标小了 <code>${wc.toFixed(2)}</code> 倍，只要整体除以 <code>D.w (${trace.D.w.toFixed(3)})</code>（等价于乘回 <code>${wc.toFixed(2)}</code>），缩放因子立刻抵消，第 4 格恢复成 <code>1</code>，精准落回方块表面！`,
-        `worldPos = (${s2(trace.D.x)}, ${s2(trace.D.y)}, ${s2(trace.D.z)}) ÷ <span class="em-warn">${trace.D.w.toFixed(3)}</span> = <span class="em">(${s2(trace.worldPos.x)}, ${s2(trace.worldPos.y)}, ${s2(trace.worldPos.z)})</span>`,
-        'highlight'
-      );
+
+      const tbl = `<table class="comp-tbl">
+        <thead>
+          <tr><th>分量</th><th>原 worldPos</th><th>D = worldPos ÷ ${wcStr}（4格同缩）</th><th>D ÷ D.w(${dwStr})（4格还原）</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>x</td><td>${s2(trace.worldPos.x)}</td><td>${s2(trace.worldPos.x)} ÷ ${wcStr} = ${s2(trace.D.x)}</td><td class="res-col">${s2(trace.D.x)} ÷ ${dwStr} = ${s2(trace.worldPos.x)}</td></tr>
+          <tr><td>y</td><td>${s2(trace.worldPos.y)}</td><td>${s2(trace.worldPos.y)} ÷ ${wcStr} = ${s2(trace.D.y)}</td><td class="res-col">${s2(trace.D.y)} ÷ ${dwStr} = ${s2(trace.worldPos.y)}</td></tr>
+          <tr><td>z</td><td>${s2(trace.worldPos.z)}</td><td>${s2(trace.worldPos.z)} ÷ ${wcStr} = ${s2(trace.D.z)}</td><td class="res-col">${s2(trace.D.z)} ÷ ${dwStr} = ${s2(trace.worldPos.z)}</td></tr>
+          <tr class="w-row"><td>w (尺子)</td><td>1.00</td><td>1.00 ÷ ${wcStr} = ${dwStr} ← 吐出缩放比</td><td>${dwStr} ÷ ${dwStr} = 1.00</td></tr>
+        </tbody>
+      </table>`;
+
+      html += `<div class="dstep highlight">
+        <div class="dstep-title"><span class="dstep-num">3</span><span>逐格对照：看“1 米尺子”怎么帮你把 4 格全部还回去</span></div>
+        <div class="dstep-why">你事先并不知道 <code>${wcStr}</code> 是多少，但看见原本 <code>1.00</code> 的第 4 格变成了 <strong><code>${dwStr}</code></strong>，就立刻知道整条向量被乘了 <code>${dwStr}</code>。把 4 格一起除以 <code>D.w</code>，第 4 格回到 <code>1.00</code>，前 3 格就精准复原成 <code>worldPos</code>！</div>
+        ${tbl}
+      </div>`;
     } else if (state.step === 1) {
       const pndcX = trace.prevCS.x / trace.prevCS.w;
       const pndcY = trace.prevCS.y / trace.prevCS.w;
@@ -903,8 +922,12 @@ return half4(sum / count, 1.0);`,
       }
     });
 
+    const invE = currVPInv.elements;
+    // Matrix4.elements is column-major, so row 3 is indices [3, 7, 11, 15]
+    const invRow3 = [invE[3], invE[7], invE[11], invE[15]];
+
     latestTrace = {
-      hitClip, H, uv, D, badDPos, worldPos,
+      hitClip, H, uv, D, invRow3, badDPos, worldPos,
       prevCS, prevUV, rawVel, rawSpeed, clamped, vel,
       totalSpan, stepUV, samples, avgRGB,
       distZ: Math.abs(currVirtCam.position.z - worldPos.z),
