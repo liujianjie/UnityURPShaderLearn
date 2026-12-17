@@ -95,6 +95,21 @@ MonoBehaviour:
   m_Active: 1
   passEvent: 550
   shader: {fileID: 4800000, guid: db2ae9af3424470448e5158c1550ffb4, type: 3}
+--- !u!114 &-497245354831269979
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c069b91b3e52bd2489becb9a374635b6, type: 3}
+  m_Name: MotionBlurWithDepthTextureFeature
+  m_EditorClassIdentifier: 
+  m_Active: 1
+  shader: {fileID: 4800000, guid: 7569e41819e2cdc46a6f8d93f4cf48e0, type: 3}
+  passEvent: 550
 --- !u!114 &11400000
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -118,7 +133,8 @@ MonoBehaviour:
   - {fileID: -1643978405838941907}
   - {fileID: 6185465020387893190}
   - {fileID: -6637049299635027242}
-  m_RendererFeatureMap: adc0de57c6d2eee5fed2f82c281a52ea4cc1a9540f4d7cbb2d918e9d596a2fe9c61fd3fea92fd755d6c27f9ad376e4a3
+  - {fileID: -497245354831269979}
+  m_RendererFeatureMap: adc0de57c6d2eee5fed2f82c281a52ea4cc1a9540f4d7cbb2d918e9d596a2fe9c61fd3fea92fd755d6c27f9ad376e4a3a5af11fbfb6d19f9
   m_UseNativeRenderPass: 0
   postProcessData: {fileID: 11400000, guid: 41439944d30ece34e96484bdb6645b55, type: 2}
   xrSystemData: {fileID: 11400000, guid: 60e1133243b97e347b653163a8c01b64, type: 2}
