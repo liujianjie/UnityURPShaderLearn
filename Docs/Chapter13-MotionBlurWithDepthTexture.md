@@ -17,7 +17,7 @@ flowchart LR
 
 ![深度纹理运动模糊加之前、中间产物与加上后三联对比](assets/chapter13-motion-blur-depth-compare.png)
 
-> 交互式前后对比演示：[深度纹理运动模糊前后效果与几何反推实验（HTML）](Chapter13-MotionBlurWithDepthTexture.html)（零外链离线可开，支持切换“镜头横移近糊远清 / 步长过大裂成 3 重影 / 相机不动+赛车飞驰盲区 / 关闭对比”，并可实时看俯视视线反推与 7 格切片复算）。
+> 交互式前后对比演示：[2D 前后效果与 7 格切片实验（HTML）](Chapter13-MotionBlurWithDepthTexture.html) · **[Frag() 逐行 3D 矩阵与双视锥可视化实验（Three.js）](Chapter13-MotionBlurWithDepthTexture-3D.html)**（均零外链离线可开）。
 
 ### 1. 物理心智模型：带“激光测距仪”的窗户 + 相机倒带
 
