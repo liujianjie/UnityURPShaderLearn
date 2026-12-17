@@ -706,8 +706,8 @@ return half4(sum / count, 1.0);`,
         '关键一步：把 ÷ ' + wcStr + ' 提到矩阵外面，第 4 格的 1 跟着一起被除！',
         `就像 <code>5 × (10 ÷ 2) = (5 × 10) ÷ 2</code> 一样，矩阵乘法可以把公共的除法提到外面！因为如果喂给 <code>VP⁻¹</code> 的是完整的 <code>C</code>，它会原路还回 <code>worldPos</code>（第 4 格是 <strong><code>1</code></strong>）；但我们喂给它的是 <code>C ÷ ${wcStr}</code>，所以输出 <code>D</code> 的<strong>全部 4 格都会一视同仁除以 ${wcStr}</strong>——原本是 <code>1</code> 的第 4 格，自然就变成了 <strong><code>1 ÷ ${wcStr} = ${dwStr}</code></strong>！`,
         `D = VP⁻¹ × (C ÷ ${wcStr}) = (VP⁻¹ × C) ÷ ${wcStr} = (${s2(trace.worldPos.x)}, ${s2(trace.worldPos.y)}, ${s2(trace.worldPos.z)}, <span class="em">1</span>) ÷ <span class="em-warn">${wcStr}</span><br>` +
-        `<span style="color:var(--muted);font-weight:400;">矩阵第 4 行实算验算：</span>` +
-        `D.w = (${row3[0].toFixed(2)})×(${s2(trace.H.x)}) + (${row3[1].toFixed(2)})×(${s2(trace.H.y)}) + (${row3[2].toFixed(2)})×(${s2(trace.H.z)}) + (${row3[3].toFixed(2)})×1 = <span class="em-warn">${dotCheck.toFixed(3)}</span>`,
+        `<span style="color:var(--muted);font-weight:400;">展开看矩阵第 4 行 × 向量 H（前两格为 0 因深度与屏幕 X/Y 无关，后两格把 H.z 倒解成 1/z）：</span><br>` +
+        `<span style="color:var(--muted);font-weight:400;">VP⁻¹第4行</span> [${row3[0].toFixed(2)}, ${row3[1].toFixed(2)}, ${row3[2].toFixed(2)}, ${row3[3].toFixed(2)}] · <span style="color:var(--muted);font-weight:400;">H</span> (${s2(trace.H.x)}, ${s2(trace.H.y)}, ${s2(trace.H.z)}, 1) = (${row3[2].toFixed(2)})×(${s2(trace.H.z)}) + (${row3[3].toFixed(2)})×1 = <span class="em-warn">${dotCheck.toFixed(3)}</span>`,
         'warn'
       );
 
