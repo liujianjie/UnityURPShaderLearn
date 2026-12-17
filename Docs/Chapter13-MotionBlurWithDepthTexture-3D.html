@@ -11,22 +11,20 @@
       --card: #fdfcf7;
       --ink: #17302a;
       --muted: #526860;
-      --line: #d1d6c8;
+      --line: #d4d8ca;
       --sea: #0d2226;
       --sea-deep: #071619;
       --sea-line: #21444a;
       --accent: #1f5f4e;
-      --accent-soft: #e6f1ec;
+      --accent-soft: #e6f2ed;
       --curr: #4ee6b8;
       --prev: #ffad42;
       --nail: #ffe169;
       --vel: #ff6b6b;
-      --warn-bg: #fff8e6;
-      --warn-line: #e9d298;
-      --warn-ink: #7c4a08;
       --serif: "Noto Serif SC", "Source Han Serif SC", STZhongsong, Georgia, serif;
       --sans: "Microsoft YaHei UI", "PingFang SC", "Noto Sans CJK SC", system-ui, sans-serif;
       --mono: "Cascadia Mono", "IBM Plex Mono", Consolas, ui-monospace, monospace;
+      --math: "Cambria Math", "Times New Roman", Georgia, serif;
     }
 
     *, *::before, *::after { box-sizing: border-box; }
@@ -66,12 +64,12 @@
     .hero { padding: 18px 0 12px; }
     .eyebrow { color: var(--accent); font: 700 12px var(--mono); letter-spacing: .08em; }
     h1 {
-      margin: 4px 0 5px;
+      margin: 4px 0 4px;
       font-family: var(--serif);
-      font-size: clamp(22px, 2.5vw, 29px);
+      font-size: clamp(22px, 2.5vw, 28px);
       line-height: 1.25;
     }
-    .hero-sub { color: var(--muted); max-width: 92ch; font-size: 14px; }
+    .hero-sub { color: var(--muted); font-size: 14px; }
 
     /* 4-step tabs */
     .steps {
@@ -81,7 +79,7 @@
       border-radius: 10px;
       overflow: hidden;
       background: #ece8da;
-      margin-bottom: 14px;
+      margin-bottom: 12px;
     }
     .steps button {
       display: flex;
@@ -105,29 +103,29 @@
     }
     .steps b { font: 700 12px var(--mono); color: var(--accent); flex-shrink: 0; }
 
-    /* Known scene parameters strip (eliminates orphan numbers!) */
+    /* Clean single-line current-state bar (no clutter) */
     .params-bar {
       display: flex;
       flex-wrap: wrap;
-      gap: 5px 14px;
+      gap: 6px 18px;
       padding: 8px 14px;
       margin-bottom: 16px;
       border: 1px solid var(--line);
       border-radius: 9px;
       background: #f0ede0;
-      font: 12px/1.6 var(--mono);
+      font: 12.5px/1.55 var(--mono);
       color: var(--ink);
     }
     .params-bar span { white-space: nowrap; }
     .params-bar b { color: var(--accent); font-family: var(--sans); font-weight: 700; }
 
-    /* Main balanced two-column workspace */
+    /* Main two-column workspace (wider right column for clean math breathing room!) */
     .workspace {
       display: grid;
-      grid-template-columns: minmax(0, 1.04fr) minmax(0, 1fr);
-      gap: 24px;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+      gap: 26px;
       align-items: start;
-      padding-bottom: 40px;
+      padding-bottom: 44px;
     }
     .stage-col, .card-col { min-width: 0; }
 
@@ -145,14 +143,14 @@
       color: #eaf5ee;
       border-radius: 12px;
       overflow: hidden;
-      box-shadow: 0 10px 26px rgba(13, 34, 38, .15);
+      box-shadow: 0 10px 26px rgba(13, 34, 38, .14);
     }
     .inst-head {
       display: flex;
       flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
-      gap: 8px 12px;
+      gap: 8px 10px;
       padding: 10px 14px;
       border-bottom: 1px solid var(--sea-line);
       background: rgba(7, 22, 25, .68);
@@ -169,32 +167,16 @@
       transition: background .15s, border-color .15s;
     }
     .chip:hover { border-color: var(--curr); color: #fff; }
-    .chip.active {
-      background: var(--accent);
-      border-color: var(--curr);
-      color: #fff;
-      font-weight: 700;
-    }
-    .chip.play-on {
-      background: #b45309;
-      border-color: #ffad42;
-      color: #fff;
-      font-weight: 700;
-    }
+    .chip.active { background: var(--accent); border-color: var(--curr); color: #fff; font-weight: 700; }
+    .chip.play-on { background: #b45309; border-color: #ffad42; color: #fff; font-weight: 700; }
 
     .stage-wrap {
       position: relative;
-      height: 390px;
+      height: 380px;
       background: radial-gradient(ellipse at 50% 35%, #16373f 0%, var(--sea-deep) 78%);
       overflow: hidden;
     }
-    #stage3d {
-      width: 100%;
-      height: 100%;
-      display: block;
-      cursor: grab;
-      touch-action: none;
-    }
+    #stage3d { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
     #stage3d:active { cursor: grabbing; }
 
     .labels-overlay { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
@@ -240,7 +222,7 @@
       vertical-align: middle;
     }
 
-    /* Light spacious controls panel */
+    /* Controls panel */
     .ctrl-card {
       background: var(--card);
       border: 1px solid var(--line);
@@ -292,17 +274,19 @@
       background: #0b181b;
     }
 
-    /* Right Picture-First Lesson Card */
+    /* =====================================================================
+       Right Column: Spacious, Uncluttered Formula <-> Live-Value Card
+       ===================================================================== */
     .card {
       background: var(--card);
       border: 1px solid var(--line);
       border-radius: 12px;
-      padding: 20px 22px;
+      padding: 24px 26px;
       display: flex;
       flex-direction: column;
-      gap: 16px;
+      gap: 18px;
     }
-    .card-top { display: flex; flex-direction: column; gap: 6px; }
+    .card-top { display: flex; flex-direction: column; gap: 8px; }
     .card-top-meta {
       display: flex;
       flex-wrap: wrap;
@@ -311,7 +295,6 @@
       gap: 8px;
     }
     .step-badge {
-      display: inline-block;
       font: 700 11.5px var(--mono);
       color: var(--accent);
       background: var(--accent-soft);
@@ -320,26 +303,53 @@
     }
     .target-pill {
       font: 600 11.5px var(--mono);
-      color: var(--accent);
-      background: var(--accent-soft);
-      padding: 3px 9px;
-      border-radius: 99px;
+      color: var(--muted);
     }
     .card h2 {
       font-family: var(--serif);
-      font-size: 20.5px;
-      line-height: 1.3;
+      font-size: 21px;
+      line-height: 1.32;
     }
-    /* One-sentence Click takeaway */
     .click-line {
       color: var(--ink);
-      font-size: 14px;
-      font-weight: 600;
-      padding-left: 10px;
+      font-size: 14.5px;
+      padding-left: 12px;
       border-left: 3px solid var(--accent);
     }
+    .coord-premise {
+      font-size: 13px;
+      color: var(--muted);
+      background: #f5f3ea;
+      border-radius: 8px;
+      padding: 8px 12px;
+    }
 
-    /* Step Mechanism Picture Panel (The Picture + The What-if) */
+    /* Compact action bar (Steps 1-3 drive left 3D/2D directly without squeezing right side!) */
+    .action-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .whatif-btn {
+      border: 1px solid var(--accent);
+      background: #fff;
+      color: var(--accent);
+      padding: 6px 12px;
+      border-radius: 7px;
+      font-size: 12.5px;
+      font-weight: 700;
+      transition: background .15s, color .15s;
+    }
+    .whatif-btn:hover { background: var(--accent-soft); }
+    .whatif-btn.active { background: var(--accent); color: #fff; }
+    .whatif-btn.danger { border-color: #dc2626; color: #b91c1c; }
+    .whatif-btn.danger:hover { background: #fef2f2; }
+    .whatif-btn.danger.active { background: #dc2626; color: #fff; }
+    .whatif-btn.subtle { border-color: var(--line); color: var(--muted); font-weight: 600; }
+    .whatif-btn.subtle:hover { border-color: var(--accent); color: var(--ink); }
+
+    /* Dedicated Step 4 _BlitTexture black-padding & clamp diagram (only shown in Step 4!) */
     .diagram-panel {
       background: var(--sea);
       border-radius: 11px;
@@ -352,7 +362,7 @@
       justify-content: space-between;
       align-items: center;
       gap: 6px 10px;
-      padding: 8px 12px;
+      padding: 8px 13px;
       background: rgba(7, 22, 25, .72);
       border-bottom: 1px solid var(--sea-line);
       font-size: 12px;
@@ -372,13 +382,13 @@
       background: rgba(255, 107, 107, .16);
       border-color: rgba(255, 107, 107, .45);
     }
-    #stepDiagram {
+    #step4Canvas {
       width: 100%;
-      aspect-ratio: 520 / 265;
+      aspect-ratio: 520 / 260;
       display: block;
       background: #08171b;
     }
-    .whatif-bar {
+    .step4-controls {
       display: flex;
       flex-direction: column;
       gap: 8px;
@@ -386,66 +396,22 @@
       background: #f3efe2;
       border-top: 1px solid var(--line);
     }
-    .whatif-row {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 8px;
-    }
-    .whatif-btn {
-      border: 1px solid #1f5f4e;
-      background: #fff;
-      color: var(--accent);
-      padding: 5px 11px;
-      border-radius: 7px;
-      font-size: 12.5px;
-      font-weight: 700;
-      transition: background .15s, color .15s, border-color .15s;
-    }
-    .whatif-btn:hover { background: var(--accent-soft); }
-    .whatif-btn.active {
-      background: var(--accent);
-      color: #fff;
-    }
-    .whatif-btn.danger {
-      border-color: #dc2626;
-      color: #b91c1c;
-    }
-    .whatif-btn.danger:hover { background: #fef2f2; }
-    .whatif-btn.danger.active {
-      background: #dc2626;
-      color: #fff;
-    }
-    .whatif-btn.subtle {
-      border-color: var(--line);
-      color: var(--muted);
-      font-weight: 600;
-    }
-    .whatif-btn.subtle:hover { border-color: var(--accent); color: var(--ink); }
-
+    .whatif-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
     .inline-slider {
       display: flex;
       align-items: center;
       gap: 8px;
-      flex: 1 1 220px;
+      flex: 1 1 210px;
       font-size: 12px;
       color: var(--ink);
-      background: rgba(255, 255, 255, .78);
+      background: rgba(255, 255, 255, .82);
       border: 1px solid #d6dacb;
       border-radius: 7px;
       padding: 4px 10px;
     }
-    .inline-slider input[type="range"] { flex: 1; accent-color: var(--accent); margin: 0; min-width: 72px; }
+    .inline-slider input[type="range"] { flex: 1; accent-color: var(--accent); margin: 0; min-width: 70px; }
     .inline-slider output { font-weight: 700; color: var(--accent); }
-
-    .iter-pills {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 5px;
-      font-size: 12px;
-      color: var(--muted);
-    }
+    .iter-pills { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; font-size: 12px; color: var(--muted); }
     .iter-pill {
       border: 1px solid #c9cfc0;
       background: #fff;
@@ -454,104 +420,144 @@
       border-radius: 6px;
       font: 600 11.5px var(--mono);
     }
-    .iter-pill.active {
-      background: var(--accent);
-      border-color: var(--accent);
-      color: #fff;
-    }
+    .iter-pill.active { background: var(--accent); border-color: var(--accent); color: #fff; }
 
-    /* Focused 2~5 lines of current step HLSL */
-    .focus-code {
-      background: #101d22;
-      color: #e9f7f3;
-      border-radius: 9px;
-      border-left: 4px solid var(--curr);
-      padding: 10px 13px;
-      font: 12px/1.6 var(--mono);
-      overflow-x: auto;
-    }
-    .focus-code-cap {
-      font-size: 11px;
-      color: #7cc4b4;
-      margin-bottom: 4px;
-    }
-    .focus-code pre { white-space: pre-wrap; overflow-wrap: anywhere; }
-
-    /* Compact Live Derivation Flow */
-    .deriv-box {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-    .dstep {
-      background: #f8f5ec;
+    /* =====================================================================
+       Formula <-> Live-Value Pair Cards (The Heart of Readability!)
+       ===================================================================== */
+    .fv-list { display: flex; flex-direction: column; gap: 14px; }
+    .fv-card {
       border: 1px solid #d9ddcf;
-      border-radius: 9px;
-      padding: 10px 13px;
-      display: flex;
-      flex-direction: column;
-      gap: 5px;
+      border-radius: 10px;
+      background: #faf8f1;
+      overflow: hidden;
     }
-    .dstep.highlight {
-      background: #eef7f3;
-      border-color: #9dc9ba;
-    }
-    .dstep.warn {
-      background: #fff6e8;
-      border-color: #ebc987;
-    }
-    .dstep.danger {
-      background: #fef2f2;
-      border-color: #f4b6b6;
-    }
-    .dstep-title {
-      font-weight: 700;
-      font-size: 13.5px;
-      color: var(--ink);
+    .fv-card.hl { border-color: #93c4b3; background: #f2f9f6; }
+    .fv-card.warn { border-color: #e6c686; background: #fffaf0; }
+    .fv-card.danger { border-color: #f0b0b0; background: #fef5f5; }
+
+    .fv-head {
       display: flex;
       align-items: center;
-      gap: 7px;
+      gap: 8px;
+      padding: 10px 15px 6px;
+      font-weight: 700;
+      font-size: 14px;
+      color: var(--ink);
     }
-    .dstep-num {
+    .fv-num {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      width: 20px;
-      height: 20px;
+      width: 21px;
+      height: 21px;
       border-radius: 50%;
       background: var(--accent);
       color: #fff;
-      font: 700 11.5px var(--mono);
+      font: 700 12px var(--mono);
       flex-shrink: 0;
     }
-    .dstep.warn .dstep-num { background: #b45309; }
-    .dstep.danger .dstep-num { background: #dc2626; }
-    .dstep-why {
-      color: var(--muted);
-      font-size: 13px;
-      line-height: 1.55;
+    .fv-card.warn .fv-num { background: #b45309; }
+    .fv-card.danger .fv-num { background: #dc2626; }
+
+    /* Row 1: Symbolic Formula */
+    .fv-row {
+      display: grid;
+      grid-template-columns: 52px minmax(0, 1fr);
+      align-items: center;
+      gap: 10px;
+      padding: 10px 15px;
     }
-    .dstep-why strong { color: var(--ink); }
-    .dstep-eq {
-      padding: 7px 10px;
-      border-radius: 7px;
-      background: rgba(255, 255, 255, .88);
-      border: 1px solid rgba(24, 52, 45, .1);
-      font: 600 12px/1.6 var(--mono);
+    .fv-row.formula-row {
+      background: #ffffff;
+      border-top: 1px solid rgba(24, 52, 45, .08);
+      border-bottom: 1px dashed #d7dcd0;
+    }
+    .fv-row.value-row {
+      background: rgba(31, 95, 78, .045);
+    }
+    .fv-card.warn .fv-row.value-row { background: rgba(180, 83, 9, .055); }
+    .fv-card.danger .fv-row.value-row { background: rgba(220, 38, 38, .06); }
+
+    .fv-tag {
+      font: 700 11px var(--sans);
+      text-align: center;
+      padding: 2px 6px;
+      border-radius: 5px;
+      letter-spacing: .04em;
+    }
+    .fv-tag.sym { background: #eef1e8; color: #465b53; }
+    .fv-tag.val { background: var(--accent-soft); color: var(--accent); }
+    .fv-card.warn .fv-tag.val { background: #fdebc8; color: #92400e; }
+    .fv-card.danger .fv-tag.val { background: #fee2e2; color: #b91c1c; }
+
+    /* Crisp Offline CSS Math Typography (inline flow + nowrap groups -> never strands ", 1)"!) */
+    .math-expr {
+      font-family: var(--math);
+      font-size: 16px;
+      line-height: 2.15;
+      color: #102520;
+    }
+    .math-expr i { font-style: italic; }
+    .math-expr sub, .math-expr sup { font-size: 0.72em; line-height: 0; }
+    .val-expr {
+      font-family: var(--mono);
+      font-size: 13px;
+      line-height: 2.1;
       color: var(--ink);
       overflow-wrap: anywhere;
     }
-    .dstep-eq .em { color: #0e6650; font-weight: 700; }
-    .dstep-eq .em-warn { color: #b45309; font-weight: 700; }
-    .dstep-eq .em-bad { color: #dc2626; font-weight: 700; }
+    .nowrap { white-space: nowrap; display: inline-block; }
+    .frac {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      vertical-align: middle;
+      margin: 0 2px;
+      line-height: 1.15;
+      font-size: 0.88em;
+    }
+    .frac .num {
+      padding: 0 4px 2px;
+      border-bottom: 1.3px solid currentColor;
+      white-space: nowrap;
+    }
+    .frac .den {
+      padding: 2px 4px 0;
+      white-space: nowrap;
+    }
+    .arrow-op {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      vertical-align: middle;
+      margin: 0 6px;
+      line-height: 1.02;
+      color: var(--accent);
+      font-family: var(--mono);
+    }
+    .arrow-op small { font-size: 10.5px; font-weight: 700; }
+    .arrow-op span { font-size: 14px; font-weight: 700; letter-spacing: -1px; }
 
-    /* Compact alignment / iteration tables */
+    .em { color: #0e6650; font-weight: 700; }
+    .em-warn { color: #b45309; font-weight: 700; }
+    .em-bad { color: #dc2626; font-weight: 700; }
+
+    .fv-note {
+      padding: 7px 15px 10px;
+      font-size: 13px;
+      color: var(--muted);
+      border-top: 1px solid rgba(24, 52, 45, .06);
+    }
+    .fv-note strong { color: var(--ink); }
+
+    /* Step 4 iteration table inside fv-card */
+    .tbl-wrap { padding: 8px 15px 12px; }
     table.comp-tbl {
       width: 100%;
       border-collapse: collapse;
-      margin-top: 3px;
-      font: 11.5px/1.45 var(--mono);
-      background: rgba(255, 255, 255, .94);
+      font: 12px/1.5 var(--mono);
+      background: #fff;
       border-radius: 7px;
       overflow: hidden;
     }
@@ -561,22 +567,11 @@
       text-align: center;
       font-variant-numeric: tabular-nums;
     }
-    table.comp-tbl th {
-      background: #eceae0;
-      font-family: var(--sans);
-      font-size: 11.5px;
-      color: var(--ink);
-    }
-    table.comp-tbl tr.w-row td {
-      background: #fff3d1;
-      font-weight: 700;
-      color: #8a4b06;
-    }
+    table.comp-tbl th { background: #eceae0; font-family: var(--sans); font-size: 12px; color: var(--ink); }
     table.comp-tbl tr.hit-row td { background: #fff7df; }
     table.comp-tbl tr.bad-row td { background: #fee2e2; color: #991b1b; font-weight: 700; }
     table.comp-tbl tr.focus-row td { outline: 2px solid var(--accent); outline-offset: -2px; }
     table.comp-tbl td.res-col { color: #0e6650; font-weight: 700; }
-
     .mini-sw {
       display: inline-block;
       width: 14px;
@@ -591,73 +586,40 @@
       flex-wrap: wrap;
       align-items: center;
       gap: 10px;
-      margin-top: 4px;
-      padding: 6px 10px;
-      border-radius: 7px;
-      background: rgba(255, 255, 255, .86);
-      border: 1px solid rgba(24, 52, 45, .12);
-      font: 600 12px var(--mono);
+      padding: 8px 15px 12px;
+      font: 600 12.5px var(--mono);
     }
     .avg-box {
-      width: 34px;
+      width: 36px;
       height: 22px;
       border-radius: 5px;
       border: 2px solid var(--accent);
       flex-shrink: 0;
     }
 
-    /* Expandable 4x4 matrix inspector (default open so zero orphan numbers!) */
-    details.mat-fold {
-      margin-top: 4px;
-      border: 1px solid #d5dacb;
-      border-radius: 7px;
-      background: rgba(255, 255, 255, .78);
-      padding: 5px 9px;
-      font-size: 11.5px;
-    }
-    details.mat-fold summary {
-      cursor: pointer;
-      color: var(--accent);
-      font-weight: 700;
-    }
-    table.mat4 {
-      width: 100%;
-      border-collapse: collapse;
-      margin-top: 5px;
-      font: 11.5px/1.45 var(--mono);
-    }
-    table.mat4 td, table.mat4 th {
-      border: 1px solid #d5dacb;
-      padding: 3px 5px;
-      text-align: right;
-    }
-    table.mat4 th { background: #eceae0; text-align: center; font-family: var(--sans); color: var(--muted); }
-    table.mat4 tr.hl-row td { background: #fff3d1; font-weight: 700; color: #8a4b06; }
-
-    .try-box {
-      padding: 10px 13px;
+    /* Focused 3~5 lines HLSL code */
+    .focus-code {
+      background: #101d22;
+      color: #e9f7f3;
       border-radius: 9px;
-      background: var(--warn-bg);
-      border: 1px solid var(--warn-line);
-      color: var(--warn-ink);
-      font-size: 13px;
+      border-left: 4px solid var(--curr);
+      padding: 11px 14px;
+      font: 12px/1.6 var(--mono);
+      overflow-x: auto;
     }
-    .try-box b { color: #92400e; }
+    .focus-code-cap { font-size: 11.5px; color: #7cc4b4; margin-bottom: 5px; }
+    .focus-code pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 
-    /* Collapsible full Frag() source */
-    details.full-code {
+    /* Optional collapsible details (4x4 matrix & full shader kept out of main reading flow!) */
+    details.fold-box {
       border: 1px solid var(--line);
       border-radius: 9px;
       background: #f8f6ee;
       padding: 9px 13px;
-    }
-    details.full-code summary {
-      cursor: pointer;
-      font-weight: 700;
       font-size: 12.5px;
-      color: var(--accent);
     }
-    details.full-code pre {
+    details.fold-box summary { cursor: pointer; font-weight: 700; color: var(--accent); }
+    details.fold-box pre {
       margin-top: 9px;
       padding: 11px;
       border-radius: 7px;
@@ -666,19 +628,29 @@
       font: 11.5px/1.55 var(--mono);
       overflow-x: auto;
     }
+    table.mat4 {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 8px;
+      font: 11.5px/1.45 var(--mono);
+      background: #fff;
+    }
+    table.mat4 td, table.mat4 th { border: 1px solid #d5dacb; padding: 4px 6px; text-align: right; }
+    table.mat4 th { background: #eceae0; text-align: center; font-family: var(--sans); color: var(--muted); }
+    table.mat4 tr.hl-row td { background: #fff3d1; font-weight: 700; color: #8a4b06; }
 
     .card-nav {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding-top: 10px;
+      padding-top: 12px;
       border-top: 1px solid var(--line);
     }
     .nav-btn {
       border: 1px solid var(--line);
       background: var(--paper);
       color: var(--ink);
-      padding: 7px 15px;
+      padding: 7px 16px;
       border-radius: 8px;
       font-size: 13px;
       font-weight: 600;
@@ -694,10 +666,13 @@
     }
     @media (max-width: 620px) {
       .frame { width: calc(100% - 20px); }
-      .card { padding: 15px 13px; }
+      .card { padding: 16px 14px; }
       .ctrl-card, .mini-views { grid-template-columns: 1fr; }
       .stage-wrap { height: 290px; }
       .params-bar span { white-space: normal; }
+      .fv-row { grid-template-columns: 1fr; gap: 6px; }
+      .fv-tag { width: fit-content; }
+      .math-expr { font-size: 15px; }
       table.comp-tbl { font-size: 10.5px; }
       table.comp-tbl th, table.comp-tbl td { padding: 4px 3px; }
     }
@@ -717,14 +692,14 @@
   <main class="frame">
     <section class="hero">
       <div class="eyebrow">CHAPTER 13.2 · THREE.JS 3D FRAG() LAB</div>
-      <h1>把 <code>Frag()</code> 拆进 3D 空间：图解每一步怎么算、少一行会坏在哪</h1>
-      <p class="hero-sub">左侧用真实 Three.js 4×4 矩阵渲染双相机视锥，右侧每步配专属机制图、一键反例开关与零黑盒实时复算。</p>
+      <h1>把 <code>Frag()</code> 拆进 3D 空间：清晰公式 ↔ 实时数值一一对照</h1>
+      <p class="hero-sub">左侧用真实 Three.js 双相机视锥展示空间位置，右侧按 4 步给出「符号公式 + 当前点实时代入」，拖滑块立刻看到公式里每个数怎么变。</p>
     </section>
 
     <div class="steps" role="tablist" aria-label="Frag 执行步骤">
-      <button type="button" data-step="0" aria-current="step"><b>01</b> 除 D.w 还原 worldPos</button>
+      <button type="button" data-step="0" aria-current="step"><b>01</b> 为什么必须除以 D.w</button>
       <button type="button" data-step="1"><b>02</b> 重投回上一帧相机</button>
-      <button type="button" data-step="2"><b>03</b> UV 相减 &amp; 限速圆</button>
+      <button type="button" data-step="2"><b>03</b> 两帧 UV 相减 &amp; 限速</button>
       <button type="button" data-step="3"><b>04</b> _BlitScaleBias &amp; clamp 采样</button>
     </div>
 
@@ -758,7 +733,7 @@
 
             <div class="inst-legend">
               <span><i class="dot" style="background:var(--curr)"></i>当前相机 &amp; 射线</span>
-              <span><i class="dot" style="background:var(--nail)"></i>真实 worldPos</span>
+              <span><i class="dot" style="background:var(--nail)"></i>真实 worldPos (W)</span>
               <span><i class="dot" style="background:var(--prev)"></i>上一帧相机</span>
               <span><i class="dot" style="background:var(--vel)"></i>速度 / 错位点 D</span>
             </div>
@@ -798,8 +773,8 @@
           <div class="mini-views">
             <div class="mini-card">
               <div class="mini-head">
-                <b>当前帧屏幕放大镜（[0,1] UV）</b>
-                <span>落点 · 限速圈 · 采样点</span>
+                <b>屏幕放大镜（[0,1] UV）</b>
+                <span>落点 · 限速圈</span>
               </div>
               <canvas id="cUvInspector" class="mini-canvas" width="300" height="200"></canvas>
             </div>
@@ -814,7 +789,7 @@
         </div>
       </div>
 
-      <!-- 右侧：图主导（Click + Picture + What-if + 零孤儿实算） -->
+      <!-- 右侧：舒朗的「清晰公式 ↔ 实时数值对照」（仅 Step 4 附 _BlitTexture 黑边与 clamp 交互图） -->
       <aside class="card-col">
         <div class="card">
           <div class="card-top">
@@ -824,29 +799,38 @@
             </div>
             <h2 id="stepTitle"></h2>
             <p class="click-line" id="stepLead"></p>
+            <div class="coord-premise" id="coordPremise" hidden></div>
           </div>
 
-          <!-- 每步专属 2D 机制图 + 一键反例/对比控件 -->
-          <div class="diagram-panel">
+          <!-- Steps 1~3 的轻量反例按钮条（直接操控左侧 3D / 2D 视图，不挤占右侧空间） -->
+          <div class="action-strip" id="actionStrip" hidden></div>
+
+          <!-- 仅 Step 4 显示：_BlitScaleBias.xy 大贴图黑边留白 vs 有效内框 + clamp 撞墙弹回图 -->
+          <div class="diagram-panel" id="step4Panel" hidden>
             <div class="diagram-head">
-              <b id="diagramTitle">机制图</b>
-              <span class="diagram-status" id="diagramStatus">正常</span>
+              <b>_BlitTexture 显存黑边 vs 有效内框 · for 迈步与 clamp 弹回</b>
+              <span class="diagram-status" id="step4Status">内框安全</span>
             </div>
-            <canvas id="stepDiagram"></canvas>
-            <div class="whatif-bar" id="whatifBar"></div>
+            <canvas id="step4Canvas"></canvas>
+            <div class="step4-controls" id="step4Controls"></div>
           </div>
 
+          <!-- 核心：清晰符号公式 ↔ 实时数值一对一对照卡片 -->
+          <div id="derivSteps" class="fv-list"></div>
+
+          <!-- 本步 3~5 行核心 HLSL -->
           <div class="focus-code">
             <div class="focus-code-cap" id="focusCodeTitle">本步核心代码</div>
             <pre id="focusCodeBody"></pre>
           </div>
 
-          <!-- 精简零孤儿实时复算卡 -->
-          <div id="derivSteps" class="deriv-box"></div>
+          <!-- 按需折叠：完整 4×4 矩阵（仅 Step 1/2 显示）与完整 Frag() 源码 -->
+          <details class="fold-box" id="matDetails" hidden>
+            <summary id="matSummary">想核对完整 4×4 矩阵元素？点此展开</summary>
+            <div id="matBody"></div>
+          </details>
 
-          <div class="try-box" id="stepTry"></div>
-
-          <details class="full-code">
+          <details class="fold-box">
             <summary>展开查看完整 Frag() 源码对照</summary>
             <pre>float2 viewportUV = input.positionCS.xy / _ScaledScreenParams.xy;
 float depth = SampleSceneDepth(viewportUV);
@@ -890,6 +874,6 @@ return half4(sum / count, 1.0);</pre>
   </main>
 
   <script src="assets/three-shadowlab.js"></script>
-  <script src="assets/chapter13-depth-motionblur-3d.js?v=4"></script>
+  <script src="assets/chapter13-depth-motionblur-3d.js?v=5"></script>
 </body>
 </html>

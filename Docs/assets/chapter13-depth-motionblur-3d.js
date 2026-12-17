@@ -13,52 +13,49 @@
   const CAM_NEAR = 1.15;
   const CAM_FAR = 14.5;
 
-  const DIAG_W = 520;
-  const DIAG_H = 265;
+  const S4_W = 520;
+  const S4_H = 260;
 
   const STEPS = [
     {
-      badge: 'STEP 1 / 4 · 反推 worldPos 与 D.w',
-      title: '为什么乘完逆矩阵还要除以 D.w？',
-      lead: '正向渲染把坐标除以了深度 w_c，逆矩阵输出 D 的 4 格全缩了 w_c 倍——除以第 4 格 D.w（即 1/w_c）就能精准复原。',
-      diagramTitle: '齐次缩放标尺图：4 格缩扁 → 除 D.w 拉回',
+      badge: 'STEP 1 / 4 · 反推 worldPos',
+      title: '为什么乘完当前 VP 逆矩阵后，必须再除以 D.w？',
+      lead: '正向渲染把坐标除以了深度 w_c；反推乘逆矩阵时，数乘结合律把 1/w_c 透给了第 4 格（原本的 1 变成 1/w_c），所以整体除以 D.w 恰好抵消缩放、复原世界点 W。',
+      premise: '坐标约定：屏幕 <code>uv ∈ [0,1]²</code>；NDC 齐次点 <code>H = (2u−1, 2v−1, 2d−1, 1)</code>；世界点 <code>W = (W_x, W_y, W_z, 1)</code>。',
       codeTitle: '本步核心代码（ComputeWorldSpacePosition 展开）',
       code:
 `float depth = SampleSceneDepth(viewportUV);
 float4 D = mul(_Chapter13CurrentVPInverse, H);
-float3 worldPos = D.xyz / D.w; // 把缩成 1/w_c 的第 4 格拉回 1`,
-      tryHtml: '<b>动手试：</b>切换上方「近处方块 (3m)」与「远处墙面 (10.2m)」——物体越远 <code>w_c</code> 越大，没除 <code>D.w</code> 的红点 <code>D</code> 缩得越靠近原点。'
+float3 worldPos = D.xyz / D.w; // 抵消 1/w_c，还原真实世界点 W`
     },
     {
       badge: 'STEP 2 / 4 · 重投回上一帧相机',
-      title: '同一个 3D 点投回上一帧，为什么也要除 prevCS.w？',
-      lead: '乘 PreviousVP 后仍在线性裁剪空间，只有除以距上一帧深度 prevCS.w 才会产生近大远小，把近景落点甩开。',
-      diagramTitle: '俯视透视除法图：同横移下，近景分母小 → 落点甩更远',
+      title: '把同一个世界点 W 投回上一帧，怎么得到上一帧 UV？',
+      lead: '假定世界点 W 本身没动，乘上一帧矩阵 M_VP,prev 后再做一次透视除法（÷ P_prev.w）产生“近大远小”，最后把 [-1, 1] 换算到 [0, 1]。',
+      premise: '已知上一帧相机在 <code>(0, 1.35, 5.20)</code>，将 Step 1 还原出的同一世界点 <code>W</code> 重投进上一帧画面。',
       codeTitle: '本步核心代码（ComputeNormalizedDeviceCoordinates 展开）',
       code:
 `float4 prevCS = mul(_Chapter13PreviousVP, float4(worldPos, 1.0));
 float2 prevNDC = prevCS.xy / prevCS.w;        // 透视除法 -> [-1, 1]
-float2 prevViewportUV = prevNDC * 0.5 + 0.5;  // 换算到 [0, 1]`,
-      tryHtml: '<b>动手试：</b>点上方「一键反例：不除 prevCS.w」看坐标如何直接飞出 <code>[-1, 1]</code> 视口；再切换近处方块 vs 远处墙面看分母变化。'
+float2 prevViewportUV = prevNDC * 0.5 + 0.5;  // 尺子换算 -> [0, 1]`
     },
     {
-      badge: 'STEP 3 / 4 · 两帧相减 & 限速圆',
-      title: '两帧 UV 相减就是速度，为什么还要套限速圆？',
-      lead: '两帧都在 [0,1] 视口尺子上直接相减得 velocity；超速时按上限等比缩回红圈，方向不变、防止甩头跨屏撕裂。',
-      diagramTitle: '2D 速度向量与 _MaxVelocity 限速圆',
+      badge: 'STEP 3 / 4 · 两帧 UV 相减 & 限速',
+      title: '怎么由两帧落点算出速度，为什么还要限速？',
+      lead: '两帧都在 [0,1] 视口尺子上，直接相减即屏幕滑动速度；超速时按 MaxVel / speed 等比压回限速圆（方向不变），防止甩头跨屏撕裂。',
+      premise: '对照左下角「屏幕放大镜」观察青点 <code>viewportUV</code>、橙点 <code>prevUV</code> 与红色虚线限速圆。',
       codeTitle: '本步核心代码（算速度 + 模长钳制）',
       code:
 `float2 velocity = viewportUV - prevViewportUV;
 float speed = length(velocity);
 if (speed > _Chapter13MaxVelocity)
-    velocity *= _Chapter13MaxVelocity / speed;`,
-      tryHtml: '<b>动手试：</b>点「一键甩头超速」看红箭头冲出虚线圆并被压回圆边，再点「反例：关掉限速」对比右下整屏模糊的撕裂感。'
+    velocity *= _Chapter13MaxVelocity / speed;`
     },
     {
       badge: 'STEP 4 / 4 · _BlitScaleBias & clamp 采样',
-      title: '为什么要乘 _BlitScaleBias.xy，且每步 clamp 弹回？',
-      lead: 'URP 的 _BlitTexture 右上角常有黑边留白：速度先缩进有效内框，按 N−1 等分迈步并用 clamp 挡住越界点，绝不采黑边。',
-      diagramTitle: '_BlitTexture 大显存黑边 vs 有效内框 · for 迈步与 clamp 弹回',
+      title: '为什么要乘 _BlitScaleBias.xy，且每次循环都 clamp？',
+      lead: 'URP 的 _BlitTexture 右上角常有黑边留白：速度先乘 _BlitScaleBias.xy 缩进有效内框，再按 N−1 等分迈步并用 clamp 把越界点按在边界上，绝不采黑边。',
+      premise: '',
       codeTitle: '本步核心代码（折算贴图步距 + for 循环 + clamp 防黑边）',
       code:
 `float2 texVelocity = velocity * _BlitScaleBias.xy;
@@ -67,8 +64,7 @@ for (int it = 1; it < count; it++) {
     sampleUV += stepUV;
     float2 clampedUV = clamp(sampleUV, 0.0, _BlitScaleBias.xy);
     sum += SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, clampedUV).rgb;
-}`,
-      tryHtml: '<b>动手试：</b>点「贴边撞黑边」看 <code>it=1..4</code> 冲过青色内框；再切换「关掉 clamp」看黑边 <code>(0,0,0)</code> 如何直接把平均色与右下画面染黑！'
+}`
     }
   ];
 
@@ -83,10 +79,9 @@ for (int it = 1; it < count; it++) {
     maxVelocity: 0.12,
     blitScale: 0.78,
     showBadD: true,
-    skipPrevDivW: false,
     velClampEnabled: true,
     clampEnabled: true,
-    focusIter: -1, // -1 = all iterations
+    focusIter: -1,
     playing: false,
     playPhase: 0.72,
     camView: 'iso'
@@ -103,10 +98,10 @@ for (int it = 1; it < count; it++) {
   const labelsOverlay = document.getElementById('labelsOverlay');
   const uvCanvas = document.getElementById('cUvInspector');
   const blurCanvas = document.getElementById('cLiveBlur');
-  const stepDiagram = document.getElementById('stepDiagram');
+  const step4Canvas = document.getElementById('step4Canvas');
   const ctxUv = uvCanvas.getContext('2d');
   const ctxBlur = blurCanvas.getContext('2d');
-  const ctxDiag = stepDiagram.getContext('2d');
+  const ctxS4 = step4Canvas.getContext('2d');
 
   const slCamDx = document.getElementById('slCamDx');
   const slBlur = document.getElementById('slBlur');
@@ -127,14 +122,18 @@ for (int it = 1; it < count; it++) {
   const stepBadge = document.getElementById('stepBadge');
   const stepTitle = document.getElementById('stepTitle');
   const stepLead = document.getElementById('stepLead');
-  const diagramTitle = document.getElementById('diagramTitle');
-  const diagramStatus = document.getElementById('diagramStatus');
-  const whatifBar = document.getElementById('whatifBar');
+  const coordPremise = document.getElementById('coordPremise');
+  const actionStrip = document.getElementById('actionStrip');
+  const step4Panel = document.getElementById('step4Panel');
+  const step4Status = document.getElementById('step4Status');
+  const step4Controls = document.getElementById('step4Controls');
   const focusCodeTitle = document.getElementById('focusCodeTitle');
   const focusCodeBody = document.getElementById('focusCodeBody');
   const derivSteps = document.getElementById('derivSteps');
+  const matDetails = document.getElementById('matDetails');
+  const matSummary = document.getElementById('matSummary');
+  const matBody = document.getElementById('matBody');
   const traceTargetTag = document.getElementById('traceTargetTag');
-  const stepTry = document.getElementById('stepTry');
   const stepCounter = document.getElementById('stepCounter');
   const previewTag = document.getElementById('previewTag');
   const paramsBar = document.getElementById('paramsBar');
@@ -187,7 +186,6 @@ for (int it = 1; it < count; it++) {
     return new THREE.CanvasTexture(c);
   }
 
-  // Hatch pattern helper for Step 4 black padding
   const hatchTile = document.createElement('canvas');
   hatchTile.width = 12; hatchTile.height = 12;
   const hctx = hatchTile.getContext('2d');
@@ -396,10 +394,10 @@ for (int it = 1; it < count; it++) {
   }
   const tagCurrCam = createTag('当前相机', '#4ee6b8');
   const tagPrevCam = createTag('上一帧相机', '#ffad42');
-  const tagWorldPos = createTag('worldPos (除 D.w 后)', '#ffe169');
+  const tagWorldPos = createTag('worldPos (W)', '#ffe169');
   const tagBadD = createTag('未除 D.w 的错位点 D', '#ff7575');
   const tagCurrUV = createTag('viewportUV', '#4ee6b8');
-  const tagPrevUV = createTag('prevViewportUV', '#ffad42');
+  const tagPrevUV = createTag('prevUV', '#ffad42');
 
   const obsCam = new THREE.PerspectiveCamera(42, 1.5, 0.1, 80);
   const orbit = {
@@ -487,7 +485,7 @@ for (int it = 1; it < count; it++) {
   }, { passive: false });
 
   // ---------------------------------------------------------------------------
-  // Frag() Math + Virtual Screen Rendering
+  // Virtual Screen & Motion Blur Rendering
   // ---------------------------------------------------------------------------
   function uvToNearPlaneWorld(rig, u, v) {
     const { halfW, halfH, zN } = rig.userData;
@@ -586,30 +584,23 @@ for (int it = 1; it < count; it++) {
         let sr = 0, sg = 0, sb = 0;
         let su = u * scale, sv = v * scale;
         for (let k = 0; k < N; k++) {
-          let readU = su;
-          let readV = sv;
+          let readU = su, readV = sv;
           if (useUvClamp) {
             readU = Math.max(0, Math.min(scale, readU));
             readV = Math.max(0, Math.min(scale, readV));
             const sx = Math.max(0, Math.min(RT_W - 1, Math.floor((readU / scale) * RT_W)));
             const sy = Math.max(0, Math.min(RT_H - 1, Math.floor((readV / scale) * RT_H)));
             const so = (sy * RT_W + sx) * 4;
-            sr += colorPixels[so];
-            sg += colorPixels[so + 1];
-            sb += colorPixels[so + 2];
+            sr += colorPixels[so]; sg += colorPixels[so + 1]; sb += colorPixels[so + 2];
           } else {
-            // Hardware sampler_LinearClamp stops at [0, 1], NOT at _BlitScaleBias.xy!
             readU = Math.max(0, Math.min(1, readU));
             readV = Math.max(0, Math.min(1, readV));
             if (readU <= scale && readV <= scale) {
               const sx = Math.max(0, Math.min(RT_W - 1, Math.floor((readU / scale) * RT_W)));
               const sy = Math.max(0, Math.min(RT_H - 1, Math.floor((readV / scale) * RT_H)));
               const so = (sy * RT_W + sx) * 4;
-              sr += colorPixels[so];
-              sg += colorPixels[so + 1];
-              sb += colorPixels[so + 2];
+              sr += colorPixels[so]; sg += colorPixels[so + 1]; sb += colorPixels[so + 2];
             }
-            // else in unused black RTHandle padding -> adds (0, 0, 0)
           }
           su += stepTexU;
           sv += stepTexV;
@@ -651,13 +642,22 @@ for (int it = 1; it < count; it++) {
     }
 
     if (state.step >= 2) {
-      ctxUv.strokeStyle = trace.clamped ? '#ff6b6b' : 'rgba(255, 107, 107, 0.55)';
+      ctxUv.strokeStyle = trace.overSpeed ? '#ff6b6b' : 'rgba(255, 107, 107, 0.55)';
       ctxUv.setLineDash([4, 4]);
       ctxUv.lineWidth = 1.5;
       ctxUv.beginPath();
       ctxUv.ellipse(cx, cy, state.maxVelocity * w, state.maxVelocity * h, 0, 0, Math.PI * 2);
       ctxUv.stroke();
       ctxUv.setLineDash([]);
+
+      if (trace.overSpeed && state.velClampEnabled) {
+        const [rxEnd, ryEnd] = toPx(trace.uv.x + trace.rawVel.x, trace.uv.y + trace.rawVel.y);
+        ctxUv.strokeStyle = 'rgba(255, 107, 107, 0.45)';
+        ctxUv.setLineDash([3, 3]);
+        ctxUv.lineWidth = 1.6;
+        ctxUv.beginPath(); ctxUv.moveTo(cx, cy); ctxUv.lineTo(rxEnd, ryEnd); ctxUv.stroke();
+        ctxUv.setLineDash([]);
+      }
 
       const [vxEnd, vyEnd] = toPx(trace.uv.x + trace.vel.x, trace.uv.y + trace.vel.y);
       ctxUv.strokeStyle = '#ff6b6b';
@@ -701,53 +701,15 @@ for (int it = 1; it < count; it++) {
   }
 
   // ---------------------------------------------------------------------------
-  // Right-Side Dedicated 2D Mechanism Diagrams (1 per Step, HiDPI Crisp)
+  // Step 4 Dedicated Canvas: _BlitScaleBias.xy Black Padding vs Inner Frame & clamp
   // ---------------------------------------------------------------------------
-  function prepDiagramCanvas() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const tw = Math.round(DIAG_W * dpr);
-    const th = Math.round(DIAG_H * dpr);
-    if (stepDiagram.width !== tw || stepDiagram.height !== th) {
-      stepDiagram.width = tw;
-      stepDiagram.height = th;
-    }
-    ctxDiag.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctxDiag.clearRect(0, 0, DIAG_W, DIAG_H);
-    ctxDiag.fillStyle = '#08171b';
-    ctxDiag.fillRect(0, 0, DIAG_W, DIAG_H);
-  }
-
-  function drawArrow(ctx, x1, y1, x2, y2, color, width, dashed) {
-    const ang = Math.atan2(y2 - y1, x2 - x1);
-    const len = Math.hypot(x2 - x1, y2 - y1);
-    if (len < 2) return;
-    ctx.save();
-    ctx.strokeStyle = color;
-    ctx.fillStyle = color;
-    ctx.lineWidth = width || 2;
-    if (dashed) ctx.setLineDash([5, 3]);
-    ctx.beginPath();
-    ctx.moveTo(x1, y1);
-    ctx.lineTo(x2, y2);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    const head = Math.min(9, Math.max(5, len * 0.35));
-    ctx.beginPath();
-    ctx.moveTo(x2, y2);
-    ctx.lineTo(x2 - head * Math.cos(ang - 0.42), y2 - head * Math.sin(ang - 0.42));
-    ctx.lineTo(x2 - head * Math.cos(ang + 0.42), y2 - head * Math.sin(ang + 0.42));
-    ctx.closePath();
-    ctx.fill();
-    ctx.restore();
-  }
-
   function drawPill(ctx, cx, cy, text, bg, fg, border) {
     ctx.save();
     ctx.font = 'bold 11px "Microsoft YaHei UI", "Cascadia Mono", sans-serif';
     const w = ctx.measureText(text).width + 14;
     const h = 20;
-    const x = Math.max(6, Math.min(DIAG_W - w - 6, cx - w / 2));
-    const y = Math.max(6, Math.min(DIAG_H - h - 6, cy - h / 2));
+    const x = Math.max(6, Math.min(S4_W - w - 6, cx - w / 2));
+    const y = Math.max(6, Math.min(S4_H - h - 6, cy - h / 2));
     ctx.fillStyle = bg;
     ctx.strokeStyle = border || 'transparent';
     ctx.lineWidth = 1;
@@ -762,378 +724,36 @@ for (int it = 1; it < count; it++) {
     ctx.restore();
   }
 
-  function drawDiagramStep1(trace) {
-    const g = ctxDiag;
-    const wc = trace.hitClip.w;
-    const dw = trace.D.w;
-    const errDist = trace.badDPos.distanceTo(trace.worldPos);
-
-    const cols = [
-      { x: 18, w: 138, title: '① 真实 worldPos', sub: '齐次第 4 格 = 1', color: '#ffe169', scale: 1.0, val: 'w = 1.000', xyz: `(${s2(trace.worldPos.x)}, ${s2(trace.worldPos.y)}, ${s2(trace.worldPos.z)})`, hollow: false },
-      { x: 191, w: 138, title: '② 乘 VP⁻¹ 得 D', sub: `4 格全缩 ${wc.toFixed(2)} 倍`, color: '#ff6b6b', scale: Math.max(0.16, Math.min(0.82, dw)), val: `D.w = ${dw.toFixed(3)}`, xyz: `(${s2(trace.D.x)}, ${s2(trace.D.y)}, ${s2(trace.D.z)})`, hollow: true },
-      { x: 364, w: 138, title: '③ D ÷ D.w 复原', sub: '尺子拉回 1.00', color: '#4ee6b8', scale: 1.0, val: 'w = 1.000', xyz: `(${s2(trace.worldPos.x)}, ${s2(trace.worldPos.y)}, ${s2(trace.worldPos.z)})`, hollow: false }
-    ];
-
-    cols.forEach((c, idx) => {
-      g.fillStyle = idx === 1 && state.showBadD ? 'rgba(255, 107, 107, 0.10)' : 'rgba(255, 255, 255, 0.04)';
-      g.strokeStyle = idx === 1 && state.showBadD ? 'rgba(255, 107, 107, 0.55)' : '#21444a';
-      g.lineWidth = idx === 1 && state.showBadD ? 1.6 : 1;
-      g.beginPath(); g.roundRect(c.x, 16, c.w, 198, 9); g.fill(); g.stroke();
-
-      g.fillStyle = c.color;
-      g.font = 'bold 12px "Microsoft YaHei UI", sans-serif';
-      g.textAlign = 'center';
-      g.fillText(c.title, c.x + c.w / 2, 36);
-
-      g.fillStyle = '#9bc0bc';
-      g.font = '11px "Microsoft YaHei UI", sans-serif';
-      g.fillText(c.sub, c.x + c.w / 2, 53);
-
-      // Visual 1m ruler bar + coordinate marker
-      const baseY = 164;
-      const fullH = 90;
-      const barH = fullH * c.scale;
-      const bx = c.x + c.w / 2 - 14;
-
-      // Full-height reference ghost outline
-      g.strokeStyle = 'rgba(255, 255, 255, 0.16)';
-      g.setLineDash([3, 3]);
-      g.strokeRect(bx, baseY - fullH, 28, fullH);
-      g.setLineDash([]);
-
-      // Actual ruler bar
-      g.fillStyle = idx === 1 ? 'rgba(255, 107, 107, 0.42)' : (idx === 0 ? 'rgba(255, 225, 105, 0.45)' : 'rgba(78, 230, 184, 0.45)');
-      g.strokeStyle = c.color;
-      g.lineWidth = 1.6;
-      g.fillRect(bx, baseY - barH, 28, barH);
-      g.strokeRect(bx, baseY - barH, 28, barH);
-
-      // Dot at top of bar
-      g.beginPath();
-      g.arc(c.x + c.w / 2, baseY - barH, 6, 0, Math.PI * 2);
-      if (c.hollow) {
-        g.fillStyle = '#08171b'; g.fill();
-        g.strokeStyle = c.color; g.lineWidth = 2.2; g.stroke();
-      } else {
-        g.fillStyle = c.color; g.fill();
-      }
-
-      // Labels below bar
-      g.fillStyle = '#ffffff';
-      g.font = 'bold 11.5px "Cascadia Mono", monospace';
-      g.fillText(c.val, c.x + c.w / 2, 183);
-
-      g.fillStyle = '#a7cbc7';
-      g.font = '10.5px "Cascadia Mono", monospace';
-      g.fillText(c.xyz, c.x + c.w / 2, 200);
-    });
-
-    // Flow arrows between columns
-    drawArrow(g, 158, 114, 188, 114, '#ffad42', 2.2, true);
-    g.fillStyle = '#ffad42';
-    g.font = 'bold 10.5px "Cascadia Mono", monospace';
-    g.textAlign = 'center';
-    g.fillText(`÷${wc.toFixed(2)}`, 173, 102);
-
-    drawArrow(g, 331, 114, 361, 114, '#4ee6b8', 2.4, false);
-    g.fillStyle = '#4ee6b8';
-    g.fillText(`÷${dw.toFixed(3)}`, 346, 102);
-
-    // Bottom footer summary inside diagram
-    g.fillStyle = 'rgba(255,255,255,0.05)';
-    g.fillRect(18, 226, DIAG_W - 36, 26);
-    g.font = 'bold 11.5px "Cascadia Mono", "Microsoft YaHei UI", monospace';
-    g.textAlign = 'center';
-    g.fillStyle = state.showBadD ? '#ff9c9c' : '#8fd8c5';
-    const foot = state.showBadD
-      ? `反例对比：忘除 D.w 时点 D 偏离真实表面 ${errDist.toFixed(2)} m（3D 图中红点已标出）`
-      : `公式直觉：D.w = 1 ÷ ${wc.toFixed(2)} = ${dw.toFixed(3)}，全除 D.w 恰好乘回 ${wc.toFixed(2)}`;
-    g.fillText(foot, DIAG_W / 2, 243);
-  }
-
-  function drawDiagramStep2(trace) {
-    const g = ctxDiag;
-    // Top-down XZ projection into Previous Camera (0, CAM_Z=5.2)
-    // X range: [-4.5, +4.5], Z range: [-5.6, 5.8] (top = far z=-5.6, bottom = cam z=5.2)
-    const mapX = x => 260 + x * 46;
-    const mapZ = z => 24 + ((z - (-5.5)) / (5.8 - (-5.5))) * 212;
-
-    const camX = mapX(0);
-    const camZ = mapZ(CAM_Z);
-    const nearZ = mapZ(CAM_Z - CAM_NEAR);
-    const halfW = Math.tan(THREE.MathUtils.degToRad(CAM_FOV * 0.5)) * CAM_NEAR * CAM_ASPECT;
-    const screenL = mapX(-halfW * 2.1); // scaled slightly horizontally for readable ruler
-    const screenR = mapX(halfW * 2.1);
-    const ndcToScreenX = ndc => 260 + ndc * (screenR - 260);
-
-    // Subtle frustum fill
-    g.fillStyle = 'rgba(255, 173, 66, 0.08)';
-    g.beginPath();
-    g.moveTo(camX, camZ);
-    g.lineTo(ndcToScreenX(-1) - 90, 20);
-    g.lineTo(ndcToScreenX(1) + 90, 20);
-    g.closePath();
-    g.fill();
-
-    // Frustum edges
-    g.strokeStyle = 'rgba(255, 173, 66, 0.35)';
-    g.setLineDash([4, 4]);
-    g.lineWidth = 1.2;
-    g.beginPath();
-    g.moveTo(camX, camZ); g.lineTo(ndcToScreenX(-1) - 90, 20);
-    g.moveTo(camX, camZ); g.lineTo(ndcToScreenX(1) + 90, 20);
-    g.stroke();
-    g.setLineDash([]);
-
-    // Reference comparison point (far if near selected, near if far selected)
-    const refKey = state.targetKey === 'far' ? 'near' : 'far';
-    const refPt = TARGET_PRESETS[refKey].point;
-    const refCS = new THREE.Vector4(refPt.x, refPt.y, refPt.z, 1.0).applyMatrix4(trace.prevVP);
-    const refNdcX = refCS.x / refCS.w;
-    const refSx = ndcToScreenX(Math.max(-1.2, Math.min(1.2, refNdcX)));
-    g.strokeStyle = 'rgba(155, 192, 188, 0.38)';
-    g.setLineDash([3, 3]);
-    g.beginPath(); g.moveTo(camX, camZ); g.lineTo(mapX(refPt.x), mapZ(refPt.z)); g.stroke();
-    g.setLineDash([]);
-    g.fillStyle = 'rgba(155, 192, 188, 0.65)';
-    g.beginPath(); g.arc(mapX(refPt.x), mapZ(refPt.z), 4.5, 0, Math.PI * 2); g.fill();
-    g.beginPath(); g.arc(refSx, nearZ, 3.5, 0, Math.PI * 2); g.fill();
-    g.font = '10.5px "Microsoft YaHei UI", sans-serif';
-    g.textAlign = 'left';
-    g.fillText(`对比:${TARGET_PRESETS[refKey].label} (w=${refCS.w.toFixed(1)}m)`, Math.min(DIAG_W - 145, mapX(refPt.x) + 8), mapZ(refPt.z) + 4);
-
-    // Near screen ruler bar [-1, +1]
-    g.strokeStyle = '#ffad42';
-    g.lineWidth = 3;
-    g.beginPath(); g.moveTo(screenL, nearZ); g.lineTo(screenR, nearZ); g.stroke();
-
-    // Ticks -1, 0, +1
-    g.font = '10.5px "Cascadia Mono", monospace';
-    g.fillStyle = '#c8dedb';
-    g.textAlign = 'center';
-    [[-1, '-1 (UV 0)'], [0, '0 (0.5)'], [1, '+1 (UV 1)']].forEach(([n, lbl]) => {
-      const tx = ndcToScreenX(n);
-      g.strokeStyle = '#ffad42';
-      g.lineWidth = 1.5;
-      g.beginPath(); g.moveTo(tx, nearZ - 5); g.lineTo(tx, nearZ + 5); g.stroke();
-      g.fillText(lbl, tx, nearZ + 18);
-    });
-
-    // Active worldPos & ray
-    const wx = mapX(trace.worldPos.x);
-    const wz = mapZ(trace.worldPos.z);
-    const pndcX = trace.prevCS.x / trace.prevCS.w;
-    const hitX = ndcToScreenX(Math.max(-1.45, Math.min(1.45, pndcX)));
-
-    g.strokeStyle = '#ffad42';
-    g.lineWidth = 2;
-    g.beginPath(); g.moveTo(camX, camZ); g.lineTo(wx, wz); g.stroke();
-
-    // Depth dimension bracket on left
-    const dimX = 46;
-    g.strokeStyle = '#6fb0a5';
-    g.lineWidth = 1.2;
-    g.beginPath();
-    g.moveTo(dimX, camZ); g.lineTo(dimX, wz);
-    g.moveTo(dimX - 5, camZ); g.lineTo(dimX + 5, camZ);
-    g.moveTo(dimX - 5, wz); g.lineTo(dimX + 5, wz);
-    g.stroke();
-    drawPill(g, dimX + 26, (camZ + wz) / 2, `prevCS.w = ${trace.prevCS.w.toFixed(2)}m`, 'rgba(13,34,38,0.92)', '#ffe169', '#3c6e69');
-
-    // Golden worldPos dot
-    g.fillStyle = '#ffe169';
-    g.beginPath(); g.arc(wx, wz, 6.5, 0, Math.PI * 2); g.fill();
-    g.strokeStyle = '#08171b'; g.lineWidth = 1.6; g.stroke();
-    drawPill(g, wx, wz - 17, `worldPos (${s2(trace.worldPos.x)}, ${s2(trace.worldPos.z)})`, 'rgba(7,22,25,0.9)', '#ffe169', 'rgba(255,225,105,0.45)');
-
-    // Correct prevViewportUV dot on near plane (pill placed cleanly to the left with leader line -> zero overlap)
-    g.fillStyle = '#ffad42';
-    g.beginPath(); g.arc(hitX, nearZ, 6, 0, Math.PI * 2); g.fill();
-    g.strokeStyle = '#08171b'; g.lineWidth = 1.6; g.stroke();
-    g.strokeStyle = 'rgba(255,173,66,0.55)';
-    g.lineWidth = 1.1;
-    g.beginPath(); g.moveTo(hitX, nearZ - 6); g.lineTo(106, nearZ - 34); g.stroke();
-    drawPill(g, 92, nearZ - 42, `除 w 后: UV.x=${trace.prevUV.x.toFixed(3)}`, 'rgba(7,22,25,0.94)', '#ffad42', 'rgba(255,173,66,0.6)');
-
-    // What-if: skip dividing by prevCS.w (pill placed cleanly to the right with leader line -> never hits camera label!)
-    if (state.skipPrevDivW) {
-      const rawX = trace.prevCS.x;
-      const clampedRawVis = Math.max(-1.6, Math.min(1.6, rawX));
-      const badX = ndcToScreenX(clampedRawVis);
-      drawArrow(g, hitX, nearZ, badX, nearZ, '#ff5252', 2.5, true);
-      g.fillStyle = '#ff5252';
-      g.beginPath(); g.arc(badX, nearZ, 6, 0, Math.PI * 2); g.fill();
-      g.strokeStyle = 'rgba(255,82,82,0.7)';
-      g.lineWidth = 1.2;
-      g.beginPath(); g.moveTo(badX, nearZ - 6); g.lineTo(418, nearZ - 34); g.stroke();
-      const outMsg = Math.abs(rawX) > 1 ? `未除 w: ${s2(rawX)} (飞出!)` : `未除 w: ${s2(rawX)} (错位!)`;
-      drawPill(g, 424, nearZ - 42, outMsg, '#7f1d1d', '#fff', '#ff6b6b');
+  function drawStep4Diagram(trace) {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const tw = Math.round(S4_W * dpr);
+    const th = Math.round(S4_H * dpr);
+    if (step4Canvas.width !== tw || step4Canvas.height !== th) {
+      step4Canvas.width = tw;
+      step4Canvas.height = th;
     }
-
-    // Prev camera icon
-    g.fillStyle = '#ffad42';
-    g.fillRect(camX - 10, camZ - 6, 20, 12);
-    g.fillStyle = '#d7ece9';
-    g.font = 'bold 11px "Microsoft YaHei UI", sans-serif';
-    g.textAlign = 'center';
-    g.fillText('上一帧相机 (0, 5.20)', camX, camZ + 20);
-  }
-
-  function drawDiagramStep3(trace) {
-    const g = ctxDiag;
-    // Left: zoomed vector & limit circle around viewportUV; Right: speed vs _MaxVelocity bar meter
-    const cx = 185, cy = 136;
-    const maxRef = Math.max(state.maxVelocity * 1.45, trace.rawSpeed * 1.18, 0.14);
-    const pxPerUv = 96 / maxRef;
-
-    // Background grid
-    g.strokeStyle = 'rgba(255, 255, 255, 0.07)';
-    g.lineWidth = 1;
-    for (let x = 25; x <= 345; x += 32) {
-      g.beginPath(); g.moveTo(x, 16); g.lineTo(x, 250); g.stroke();
-    }
-    for (let y = 16; y <= 250; y += 32) {
-      g.beginPath(); g.moveTo(25, y); g.lineTo(345, y); g.stroke();
-    }
-
-    // Crosshair at currUV
-    g.strokeStyle = 'rgba(78, 230, 184, 0.28)';
-    g.beginPath();
-    g.moveTo(25, cy); g.lineTo(345, cy);
-    g.moveTo(cx, 16); g.lineTo(cx, 250);
-    g.stroke();
-
-    // Limit circle (_MaxVelocity)
-    const rLimit = state.maxVelocity * pxPerUv;
-    g.fillStyle = state.velClampEnabled ? 'rgba(255, 107, 107, 0.08)' : 'rgba(255, 107, 107, 0.03)';
-    g.strokeStyle = state.velClampEnabled ? '#ff6b6b' : 'rgba(255, 107, 107, 0.35)';
-    g.lineWidth = 1.8;
-    g.setLineDash([6, 4]);
-    g.beginPath(); g.arc(cx, cy, rLimit, 0, Math.PI * 2); g.fill(); g.stroke();
-    g.setLineDash([]);
-
-    g.fillStyle = '#ff9c9c';
-    g.font = 'bold 11px "Cascadia Mono", monospace';
-    g.textAlign = 'center';
-    g.fillText(`限速圆 r = ${state.maxVelocity.toFixed(2)}`, cx, Math.max(26, cy - rLimit - 8));
-
-    // prevUV (hollow orange circle) -> currUV (cyan solid)
-    const prevPx = cx - trace.rawVel.x * pxPerUv;
-    const prevPy = cy + trace.rawVel.y * pxPerUv;
-    const pClx = Math.max(30, Math.min(340, prevPx));
-    const pCly = Math.max(24, Math.min(244, prevPy));
-    g.strokeStyle = 'rgba(255, 173, 66, 0.55)';
-    g.setLineDash([4, 3]);
-    g.lineWidth = 1.4;
-    g.beginPath(); g.moveTo(pClx, pCly); g.lineTo(cx, cy); g.stroke();
-    g.setLineDash([]);
+    const g = ctxS4;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.fillStyle = '#08171b';
-    g.strokeStyle = '#ffad42';
-    g.lineWidth = 2.2;
-    g.beginPath(); g.arc(pClx, pCly, 5.5, 0, Math.PI * 2); g.fill(); g.stroke();
-    g.fillStyle = '#ffad42';
-    g.font = 'bold 10.5px "Cascadia Mono", monospace';
-    g.fillText('prevUV', pClx, pCly + 16);
+    g.fillRect(0, 0, S4_W, S4_H);
 
-    // Raw velocity vector (starting from currUV)
-    const rawEx = Math.max(30, Math.min(340, cx + trace.rawVel.x * pxPerUv));
-    const rawEy = Math.max(24, Math.min(244, cy - trace.rawVel.y * pxPerUv));
-    const finalEx = Math.max(30, Math.min(340, cx + trace.vel.x * pxPerUv));
-    const finalEy = Math.max(24, Math.min(244, cy - trace.vel.y * pxPerUv));
-
-    if (trace.rawSpeed > 0.0005) {
-      if (trace.overSpeed) {
-        drawArrow(g, cx, cy, rawEx, rawEy, '#ff5c5c', state.velClampEnabled ? 2 : 3.2, state.velClampEnabled);
-        drawPill(g, rawEx, rawEy - 15, state.velClampEnabled ? `原始 rawVel (${trace.rawSpeed.toFixed(3)})` : `未限速失控 (${trace.rawSpeed.toFixed(3)})`, '#7f1d1d', '#fff', '#ff6b6b');
-      }
-      if (state.velClampEnabled || !trace.overSpeed) {
-        drawArrow(g, cx, cy, finalEx, finalEy, '#4ee6b8', 3.2, false);
-        drawPill(g, finalEx, finalEy + 18, trace.overSpeed ? `截回圆边 (${state.maxVelocity.toFixed(2)})` : `velocity (${trace.rawSpeed.toFixed(3)})`, '#0d3b32', '#4ee6b8', '#4ee6b8');
-      }
-    }
-
-    // Center currUV dot
-    g.fillStyle = '#4ee6b8';
-    g.beginPath(); g.arc(cx, cy, 5.5, 0, Math.PI * 2); g.fill();
-    g.strokeStyle = '#08171b'; g.lineWidth = 1.6; g.stroke();
-    g.fillStyle = '#4ee6b8';
-    g.textAlign = 'center';
-    g.fillText('currUV', cx, cy - 11);
-
-    // Right side vertical Speed Meter
-    const mx = 368, mw = 136;
-    g.fillStyle = 'rgba(255, 255, 255, 0.04)';
-    g.strokeStyle = '#21444a';
-    g.lineWidth = 1;
-    g.beginPath(); g.roundRect(mx, 18, mw, 228, 9); g.fill(); g.stroke();
-
-    g.fillStyle = '#eaf5ee';
-    g.font = 'bold 12px "Microsoft YaHei UI", sans-serif';
-    g.textAlign = 'center';
-    g.fillText('速度模长对比', mx + mw / 2, 36);
-    g.fillStyle = '#ff9c9c';
-    g.font = 'bold 10.5px "Cascadia Mono", monospace';
-    g.fillText(`--- 红虚线 = 上限 ${state.maxVelocity.toFixed(2)}`, mx + mw / 2, 53);
-
-    const barBaseY = 198, barMaxH = 118;
-    const meterTop = Math.max(0.28, trace.rawSpeed * 1.15, state.maxVelocity * 1.3);
-    const rawH = Math.min(barMaxH, (trace.rawSpeed / meterTop) * barMaxH);
-    const finH = Math.min(barMaxH, (trace.vel.length() / meterTop) * barMaxH);
-    const limY = barBaseY - (state.maxVelocity / meterTop) * barMaxH;
-
-    // Raw bar
-    g.fillStyle = trace.overSpeed ? 'rgba(255, 107, 107, 0.55)' : 'rgba(78, 230, 184, 0.35)';
-    g.fillRect(mx + 22, barBaseY - rawH, 34, rawH);
-    g.fillStyle = '#cfe7e3';
-    g.font = '10.5px "Cascadia Mono", monospace';
-    g.fillText(trace.rawSpeed.toFixed(3), mx + 39, barBaseY - rawH - 6);
-    g.fillText('原始', mx + 39, barBaseY + 15);
-
-    // Final bar
-    g.fillStyle = (!state.velClampEnabled && trace.overSpeed) ? '#dc2626' : '#4ee6b8';
-    g.fillRect(mx + 80, barBaseY - finH, 34, finH);
-    g.fillStyle = '#fff';
-    g.fillText(trace.vel.length().toFixed(3), mx + 97, barBaseY - finH - 6);
-    g.fillText('实际', mx + 97, barBaseY + 15);
-
-    // Threshold line (label moved cleanly to meter header above -> never collides with bar numbers!)
-    g.strokeStyle = '#ff6b6b';
-    g.setLineDash([4, 3]);
-    g.lineWidth = 1.6;
-    g.beginPath(); g.moveTo(mx + 12, limY); g.lineTo(mx + mw - 12, limY); g.stroke();
-    g.setLineDash([]);
-
-    g.textAlign = 'center';
-    g.font = 'bold 11px "Microsoft YaHei UI", sans-serif';
-    g.fillStyle = !state.velClampEnabled && trace.overSpeed ? '#ff8a8a' : (trace.overSpeed ? '#ffe169' : '#4ee6b8');
-    const verdict = !state.velClampEnabled && trace.overSpeed
-      ? '限速已关：超速未压回！'
-      : (trace.overSpeed ? `缩放 ×${(state.maxVelocity / trace.rawSpeed).toFixed(2)} 压回` : '未超速 · 原样通过');
-    g.fillText(verdict, mx + mw / 2, 234);
-  }
-
-  function drawDiagramStep4(trace) {
-    const g = ctxDiag;
     const scale = state.blitScale;
-
-    // Outer _BlitTexture [0,1]x[0,1] frame (exact 3:2 aspect)
-    const boxX = 24, boxY = 24, boxW = 315, boxH = 210;
+    const boxX = 24, boxY = 22, boxW = 315, boxH = 210;
     const toX = tu => boxX + tu * boxW;
     const toY = tv => boxY + (1 - tv) * boxH;
 
-    // 1. Hatched unused RTHandle black padding fill across [0,1]^2
+    // 1. Hatched unused black padding across [0,1]^2
     const pat = g.createPattern(hatchTile, 'repeat');
     g.fillStyle = pat || '#0b0f12';
     g.fillRect(boxX, boxY, boxW, boxH);
 
-    // Outer border (hardware LinearClamp limit)
     g.strokeStyle = '#5c7278';
     g.setLineDash([5, 4]);
     g.lineWidth = 1.4;
     g.strokeRect(boxX, boxY, boxW, boxH);
     g.setLineDash([]);
 
-    // 2. Valid viewport inner rectangle [0, scale] x [0, scale]
+    // 2. Valid inner viewport [0, scale] x [0, scale]
     const innerW = boxW * scale;
     const innerH = boxH * scale;
     const innerX = boxX;
@@ -1148,26 +768,22 @@ for (int it = 1; it < count; it++) {
     g.fillRect(innerX, innerY, innerW, innerH);
     g.restore();
 
-    // Inner cyan firewall border (clamp limit)
     g.strokeStyle = '#4ee6b8';
     g.lineWidth = 2.2;
     g.strokeRect(innerX, innerY, innerW, innerH);
 
-    // Labels for outer [0,1] and inner [0, scale]
     g.font = 'bold 10.5px "Cascadia Mono", "Microsoft YaHei UI", monospace';
     g.fillStyle = '#8fa9ab';
     g.textAlign = 'left';
     g.fillText('(0,0)', boxX, boxY + boxH + 15);
     g.textAlign = 'right';
-    g.fillText('(1,1) 显存外框', boxX + boxW, boxY - 7);
+    g.fillText('(1,1) 显存外框', boxX + boxW, boxY - 6);
 
-    // Hatched black-padding label when scale leaves visible margin
     if (scale <= 0.93) {
       const padMidY = boxY + (boxH - innerH) / 2;
       drawPill(g, boxX + boxW * 0.56, padMidY, '未使用黑边留白 (RGB=0,0,0)', 'rgba(15, 22, 26, 0.92)', '#ff9c9c', 'rgba(255, 107, 107, 0.45)');
     }
 
-    // Inner corner marker _BlitScaleBias.xy (placed cleanly inside inner box so dot never overlaps text)
     const cornerX = toX(scale);
     const cornerY = toY(scale);
     g.fillStyle = '#4ee6b8';
@@ -1177,27 +793,23 @@ for (int it = 1; it < count; it++) {
     g.textAlign = 'right';
     g.fillText(`_BlitScaleBias (${scale.toFixed(2)}, ${scale.toFixed(2)})`, cornerX - 8, cornerY + 15);
 
-    // 3. Draw for-loop trajectory & bounce-back arrows
+    // 3. Stepping trajectory & bounce-back arcs
     const samples = trace.samples;
     const clampVisX = tu => Math.max(boxX - 10, Math.min(boxX + boxW + 10, toX(tu)));
     const clampVisY = tv => Math.max(boxY - 10, Math.min(boxY + boxH + 10, toY(tv)));
 
-    // Dashed stepping polyline through raw points
     g.strokeStyle = 'rgba(255, 225, 105, 0.65)';
     g.setLineDash([4, 3]);
     g.lineWidth = 1.6;
     g.beginPath();
     samples.forEach((s, i) => {
-      const rx = clampVisX(s.rawTexU);
-      const ry = clampVisY(s.rawTexV);
+      const rx = clampVisX(s.rawTexU), ry = clampVisY(s.rawTexV);
       if (i === 0) g.moveTo(rx, ry); else g.lineTo(rx, ry);
     });
     g.stroke();
     g.setLineDash([]);
 
-    // Draw each iteration point
-    let hitCount = 0;
-    let blackCount = 0;
+    let hitCount = 0, blackCount = 0;
     samples.forEach((s, k) => {
       if (s.hitWall) hitCount++;
       if (s.inBlackPad) blackCount++;
@@ -1206,46 +818,38 @@ for (int it = 1; it < count; it++) {
       g.save();
       g.globalAlpha = focused ? 1.0 : 0.28;
 
-      const rx = clampVisX(s.rawTexU);
-      const ry = clampVisY(s.rawTexV);
-      const cx = clampVisX(s.clampedTexU);
-      const cy = clampVisY(s.clampedTexV);
-      const ux = clampVisX(s.usedTexU);
-      const uy = clampVisY(s.usedTexV);
+      const rx = clampVisX(s.rawTexU), ry = clampVisY(s.rawTexV);
+      const cx = clampVisX(s.clampedTexU), cy = clampVisY(s.clampedTexV);
+      const ux = clampVisX(s.usedTexU), uy = clampVisY(s.usedTexV);
 
       if (k === 0) {
-        // Start point: input.texcoord
         g.fillStyle = '#4ee6b8';
         g.beginPath(); g.arc(rx, ry, 6, 0, Math.PI * 2); g.fill();
         g.strokeStyle = '#071619'; g.lineWidth = 1.8; g.stroke();
       } else if (!s.hitWall) {
-        // Safe interior point
         g.fillStyle = '#ffe169';
         g.beginPath(); g.arc(rx, ry, 5, 0, Math.PI * 2); g.fill();
         g.strokeStyle = '#071619'; g.lineWidth = 1.4; g.stroke();
       } else if (state.clampEnabled) {
-        // Hit wall + clamp ON: hollow red raw dot -> curved gold bounce-back arc -> gold wall dot
         g.fillStyle = '#08171b';
         g.strokeStyle = '#ff6b6b';
         g.lineWidth = 2;
         g.beginPath(); g.arc(rx, ry, 4.8, 0, Math.PI * 2); g.fill(); g.stroke();
 
-        // Draw curved bounce-back arc above the line so multiple wall hits visibly arc back onto the cyan wall
         const dist = Math.hypot(cx - rx, cy - ry);
         const arcLift = Math.min(44, 14 + k * 7);
         const midX = (rx + cx) * 0.5;
         const midY = (ry + cy) * 0.5 - arcLift;
+        const ax = cx + (rx > cx ? 3 : -3), ay = cy - 3;
         g.strokeStyle = '#ffe169';
         g.lineWidth = 1.7;
         g.beginPath();
         g.moveTo(rx, ry - 4);
-        g.quadraticCurveTo(midX, midY, cx + (rx > cx ? 3 : -3), cy - 3);
+        g.quadraticCurveTo(midX, midY, ax, ay);
         g.stroke();
 
-        // Arrowhead arriving at wall point
         if (dist > 4) {
-          const ang = Math.atan2((cy - 3) - midY, (cx + (rx > cx ? 3 : -3)) - midX);
-          const ax = cx + (rx > cx ? 3 : -3), ay = cy - 3;
+          const ang = Math.atan2(ay - midY, ax - midX);
           g.fillStyle = '#ffe169';
           g.beginPath();
           g.moveTo(ax, ay);
@@ -1259,7 +863,6 @@ for (int it = 1; it < count; it++) {
         g.beginPath(); g.arc(cx, cy, 5.2, 0, Math.PI * 2); g.fill();
         g.strokeStyle = '#071619'; g.lineWidth = 1.5; g.stroke();
       } else {
-        // Hit wall + clamp OFF: solid red dot with X inside black padding!
         g.fillStyle = '#dc2626';
         g.beginPath(); g.arc(ux, uy, 6, 0, Math.PI * 2); g.fill();
         g.strokeStyle = '#fff'; g.lineWidth = 1.5;
@@ -1269,7 +872,6 @@ for (int it = 1; it < count; it++) {
         g.stroke();
       }
 
-      // Focus ring + index tag
       if (state.focusIter === k) {
         const tx = s.hitWall && state.clampEnabled ? cx : ux;
         const ty = s.hitWall && state.clampEnabled ? cy : uy;
@@ -1281,7 +883,6 @@ for (int it = 1; it < count; it++) {
           : `it=${k}: (${s.usedTexU.toFixed(2)},${s.usedTexV.toFixed(2)})`;
         drawPill(g, tx, ty - 18, tag, '#071619', s.inBlackPad ? '#ff8a8a' : '#ffe169', '#4ee6b8');
       } else if (k === 0 || k === samples.length - 1) {
-        // Show compact index number for first and last point to prevent crowding
         g.fillStyle = '#ffffff';
         g.font = 'bold 10px "Cascadia Mono", monospace';
         g.textAlign = 'center';
@@ -1290,7 +891,7 @@ for (int it = 1; it < count; it++) {
       g.restore();
     });
 
-    // 4. Right sidebar inside canvas: Legend & Firewall Status Card
+    // 4. Right sidebar inside canvas
     const sx = 352, sw = 154;
     g.fillStyle = 'rgba(255, 255, 255, 0.04)';
     g.strokeStyle = '#21444a';
@@ -1330,7 +931,6 @@ for (int it = 1; it < count; it++) {
       g.fillText(item.text, lx + 12, ly + 4);
     });
 
-    // Status verdict box at bottom of sidebar
     const vy = boxY + 146;
     const isDanger = blackCount > 0;
     const isBounced = hitCount > 0 && state.clampEnabled;
@@ -1342,43 +942,50 @@ for (int it = 1; it < count; it++) {
     g.textAlign = 'center';
     g.font = 'bold 11.5px "Microsoft YaHei UI", sans-serif';
     g.fillStyle = isDanger ? '#ff9c9c' : (isBounced ? '#ffe169' : '#4ee6b8');
-    const line1 = isDanger
-      ? `${blackCount} / ${samples.length} 点采到黑边!`
-      : (isBounced ? `${hitCount} / ${samples.length} 点撞墙弹回` : `0 / ${samples.length} 点越界`);
-    g.fillText(line1, sx + sw / 2, vy + 21);
-
+    g.fillText(
+      isDanger ? `${blackCount} / ${samples.length} 点采到黑边!`
+        : (isBounced ? `${hitCount} / ${samples.length} 点撞墙弹回` : `0 / ${samples.length} 点越界`),
+      sx + sw / 2, vy + 21
+    );
     g.font = '10.5px "Microsoft YaHei UI", sans-serif';
     g.fillStyle = '#dbeee8';
-    const line2 = isDanger
-      ? '黑边 (0,0,0) 拉黑均色'
-      : (isBounced ? `全被 clamp 拦在 ${scale.toFixed(2)}` : '点下方「贴边撞黑边」');
-    g.fillText(line2, sx + sw / 2, vy + 40);
-  }
-
-  function drawStepDiagram(trace) {
-    prepDiagramCanvas();
-    if (state.step === 0) drawDiagramStep1(trace);
-    else if (state.step === 1) drawDiagramStep2(trace);
-    else if (state.step === 2) drawDiagramStep3(trace);
-    else drawDiagramStep4(trace);
+    g.fillText(
+      isDanger ? '黑边 (0,0,0) 拉黑均色'
+        : (isBounced ? `全被 clamp 拦在 ${scale.toFixed(2)}` : '点下方「贴边撞黑边」'),
+      sx + sw / 2, vy + 40
+    );
   }
 
   // ---------------------------------------------------------------------------
-  // Formatting & Compact Zero-Orphan Lesson Cards
+  // Offline CSS Math & Formula <-> Value Card Helpers
   // ---------------------------------------------------------------------------
   function s2(v) { return (v >= 0 ? '+' : '') + v.toFixed(2); }
   function s3(v) { return (v >= 0 ? '+' : '') + v.toFixed(3); }
+  function frac(num, den) {
+    return `<span class="frac"><span class="num">${num}</span><span class="den">${den}</span></span>`;
+  }
+  function arrowOp(label) {
+    return `<span class="arrow-op"><small>${label}</small><span>───→</span></span>`;
+  }
+  function nw(s) { return `<span class="nowrap">${s}</span>`; }
 
-  function cardStep(num, title, whyHtml, eqHtml, variant) {
-    return `<div class="dstep ${variant || ''}">
-      <div class="dstep-title"><span class="dstep-num">${num}</span><span>${title}</span></div>
-      ${whyHtml ? `<div class="dstep-why">${whyHtml}</div>` : ''}
-      ${eqHtml ? `<div class="dstep-eq">${eqHtml}</div>` : ''}
+  function fvCard(num, title, formulaHtml, valueHtml, noteHtml, variant) {
+    return `<div class="fv-card ${variant || ''}">
+      <div class="fv-head"><span class="fv-num">${num}</span><span>${title}</span></div>
+      <div class="fv-row formula-row">
+        <span class="fv-tag sym">公式</span>
+        <div class="math-expr">${formulaHtml}</div>
+      </div>
+      ${valueHtml ? `<div class="fv-row value-row">
+        <span class="fv-tag val">代入</span>
+        <div class="val-expr">${valueHtml}</div>
+      </div>` : ''}
+      ${noteHtml ? `<div class="fv-note">${noteHtml}</div>` : ''}
     </div>`;
   }
 
   function renderMat4Table(mat4, hlRowIdx) {
-    const e = mat4.elements; // column-major
+    const e = mat4.elements;
     let rows = '';
     for (let r = 0; r < 4; r++) {
       const cls = r === hlRowIdx ? ' class="hl-row"' : '';
@@ -1388,16 +995,17 @@ for (int it = 1; it < count; it++) {
     return `<table class="mat4"><thead><tr><th>行</th><th>列 1</th><th>列 2</th><th>列 3</th><th>列 4</th></tr></thead><tbody>${rows}</tbody></table>`;
   }
 
-  function renderWhatifControls(trace) {
+  function renderControlsAndDiagrams(trace) {
     if (state.step === 0) {
-      whatifBar.innerHTML = `<div class="whatif-row">
+      step4Panel.hidden = true;
+      actionStrip.hidden = false;
+      actionStrip.innerHTML = `
         <button type="button" class="whatif-btn danger ${state.showBadD ? 'active' : ''}" id="actToggleBadD">
-          ${state.showBadD ? '反例已开：显示未除 D.w 的错位点 D' : '一键反例：显示忘除 D.w 的错位点 D'}
+          ${state.showBadD ? '左侧 3D 已标出：忘除 D.w 的错位点 D（点此隐藏）' : '在左侧 3D 标出：忘除 D.w 的错位点 D'}
         </button>
         <button type="button" class="whatif-btn subtle" id="actCompareFar">
           ${state.targetKey === 'far' ? '切回近处方块 (3m)' : '切到远处墙面 (10.2m) 对比'}
-        </button>
-      </div>`;
+        </button>`;
       document.getElementById('actToggleBadD').addEventListener('click', () => {
         state.showBadD = !state.showBadD;
         recomputeAndDraw();
@@ -1410,29 +1018,37 @@ for (int it = 1; it < count; it++) {
         recomputeAndDraw();
       });
     } else if (state.step === 1) {
-      whatifBar.innerHTML = `<div class="whatif-row">
-        <button type="button" class="whatif-btn danger ${state.skipPrevDivW ? 'active' : ''}" id="actSkipPrevW">
-          ${state.skipPrevDivW ? '反例已开：不除 prevCS.w（坐标错位）' : '一键反例：不除 prevCS.w 会怎样？'}
+      step4Panel.hidden = true;
+      actionStrip.hidden = false;
+      actionStrip.innerHTML = `
+        <button type="button" class="whatif-btn ${state.camView === 'top' ? 'active' : ''}" id="actStep2Top">
+          ${state.camView === 'top' ? '已切俯视（切回斜45°）' : '左侧 3D 切到俯视：对比近远偏角'}
         </button>
-        <button type="button" class="whatif-btn subtle" id="actStep2Top">3D 切到俯视对比近远</button>
-      </div>`;
-      document.getElementById('actSkipPrevW').addEventListener('click', () => {
-        state.skipPrevDivW = !state.skipPrevDivW;
-        recomputeAndDraw();
-      });
+        <button type="button" class="whatif-btn subtle" id="actStep2Switch">
+          ${state.targetKey === 'far' ? '切回近处方块 (w小→甩得远)' : '切到远处墙面 (w大→几乎不动)'}
+        </button>`;
       document.getElementById('actStep2Top').addEventListener('click', () => {
         setCameraViewPreset(state.camView === 'top' ? 'iso' : 'top');
+        recomputeAndDraw();
+      });
+      document.getElementById('actStep2Switch').addEventListener('click', () => {
+        const nextKey = state.targetKey === 'far' ? 'near' : 'far';
+        state.targetKey = nextKey;
+        state.hitWS.copy(TARGET_PRESETS[nextKey].point);
+        syncSlidersFromState();
+        recomputeAndDraw();
       });
     } else if (state.step === 2) {
+      step4Panel.hidden = true;
+      actionStrip.hidden = false;
       const isFastPreset = Math.abs(state.camDx - 2.1) < 0.06 && Math.abs(state.maxVelocity - 0.06) < 0.01;
-      whatifBar.innerHTML = `<div class="whatif-row">
+      actionStrip.innerHTML = `
         <button type="button" class="whatif-btn ${isFastPreset ? 'active' : ''}" id="actOverspeed">
           ${isFastPreset ? '恢复默认参数' : '一键甩头超速 (ΔX=+2.1m, 上限=0.06)'}
         </button>
         <button type="button" class="whatif-btn danger ${!state.velClampEnabled ? 'active' : ''}" id="actToggleVelClamp">
-          ${state.velClampEnabled ? '一键反例：关掉 _MaxVelocity 限速' : '反例已开：已关限速（点此恢复）'}
-        </button>
-      </div>`;
+          ${state.velClampEnabled ? '一键反例：关掉限速看撕裂' : '反例已开：已关限速（点此恢复）'}
+        </button>`;
       document.getElementById('actOverspeed').addEventListener('click', () => {
         state.playing = false;
         btnPlay.textContent = '▶ 摆动相机';
@@ -1451,14 +1067,23 @@ for (int it = 1; it < count; it++) {
         recomputeAndDraw();
       });
     } else {
-      const anyHit = trace.samples.some(s => s.hitWall);
+      actionStrip.hidden = true;
+      step4Panel.hidden = false;
+
+      const hitCnt = trace.samples.filter(s => s.hitWall).length;
+      const blackCnt = trace.samples.filter(s => s.inBlackPad).length;
+      if (blackCnt > 0) { step4Status.textContent = `反例：${blackCnt} 点采到黑边!`; step4Status.classList.add('warn'); }
+      else if (hitCnt > 0) { step4Status.textContent = `安全：${hitCnt} 点撞墙弹回 ${state.blitScale.toFixed(2)}`; step4Status.classList.remove('warn'); }
+      else { step4Status.textContent = `内框安全 (${state.blitScale.toFixed(2)}²)`; step4Status.classList.remove('warn'); }
+
+      const anyHit = hitCnt > 0;
       const isGhostMode = state.sampleCount === 3 && state.blurSize >= 1.1;
       let iterBtns = `<button type="button" class="iter-pill ${state.focusIter === -1 ? 'active' : ''}" data-iter="-1">全部</button>`;
       for (let i = 0; i < state.sampleCount; i++) {
         iterBtns += `<button type="button" class="iter-pill ${state.focusIter === i ? 'active' : ''}" data-iter="${i}">it=${i}</button>`;
       }
 
-      whatifBar.innerHTML = `
+      step4Controls.innerHTML = `
         <div class="whatif-row">
           <button type="button" class="whatif-btn ${anyHit ? 'active' : ''}" id="actHitWall">
             ${anyHit ? '恢复居中默认' : '一键演练：贴边撞黑边'}
@@ -1496,7 +1121,6 @@ for (int it = 1; it < count; it++) {
       });
       document.getElementById('actToggleClamp').addEventListener('click', () => {
         state.clampEnabled = !state.clampEnabled;
-        // If user turns clamp OFF while not near wall, nudge into wall scenario so effect is immediately unmistakable!
         if (!state.clampEnabled && !trace.samples.some(s => s.hitWall)) {
           state.targetKey = 'near'; state.hitWS.copy(TARGET_PRESETS.near.point);
           state.camDx = -1.35; state.blurSize = 1.25; state.sampleCount = 5; state.maxVelocity = 0.14;
@@ -1506,27 +1130,24 @@ for (int it = 1; it < count; it++) {
         recomputeAndDraw();
       });
       document.getElementById('actGhostCmp').addEventListener('click', () => {
-        if (isGhostMode) {
-          state.sampleCount = 7; state.blurSize = 1.25;
-        } else {
-          state.targetKey = 'near'; state.hitWS.copy(TARGET_PRESETS.near.point);
-          state.sampleCount = 3; state.blurSize = 1.25;
-        }
+        if (isGhostMode) { state.sampleCount = 7; state.blurSize = 1.25; }
+        else { state.targetKey = 'near'; state.hitWS.copy(TARGET_PRESETS.near.point); state.sampleCount = 3; state.blurSize = 1.25; }
         state.focusIter = -1;
         syncSlidersFromState();
         recomputeAndDraw();
       });
-      const slScale = document.getElementById('slBlitScale');
-      slScale.addEventListener('input', () => {
-        state.blitScale = parseFloat(slScale.value);
+      document.getElementById('slBlitScale').addEventListener('input', e => {
+        state.blitScale = parseFloat(e.target.value);
         recomputeAndDraw();
       });
-      whatifBar.querySelectorAll('.iter-pill').forEach(btn => {
+      step4Controls.querySelectorAll('.iter-pill').forEach(btn => {
         btn.addEventListener('click', () => {
           state.focusIter = parseInt(btn.dataset.iter, 10);
           recomputeAndDraw();
         });
       });
+
+      drawStep4Diagram(trace);
     }
   }
 
@@ -1535,44 +1156,22 @@ for (int it = 1; it < count; it++) {
     stepBadge.textContent = info.badge;
     stepTitle.textContent = info.title;
     stepLead.textContent = info.lead;
-    diagramTitle.textContent = info.diagramTitle;
+    if (info.premise) {
+      coordPremise.hidden = false;
+      coordPremise.innerHTML = info.premise;
+    } else {
+      coordPremise.hidden = true;
+    }
     focusCodeTitle.textContent = info.codeTitle;
     focusCodeBody.textContent = info.code;
-    stepTry.innerHTML = info.tryHtml;
 
-    const fy = 1.0 / Math.tan(THREE.MathUtils.degToRad(CAM_FOV * 0.5));
-    const fx = fy / CAM_ASPECT;
+    // Clean, single-line current-state bar (zero visual clutter!)
+    const wcStr = trace.hitClip.w.toFixed(2);
     paramsBar.innerHTML =
-      `<span><b>已知前提：</b></span>` +
-      `<span>当前相机 (${s2(state.camDx)}, ${CAM_Y.toFixed(2)}, ${CAM_Z.toFixed(2)})</span>` +
-      `<span>上一帧相机 (0.00, ${CAM_Y.toFixed(2)}, ${CAM_Z.toFixed(2)})</span>` +
-      `<span>观察点 worldPos (${s2(trace.worldPos.x)}, ${s2(trace.worldPos.y)}, ${s2(trace.worldPos.z)})</span>` +
-      `<span>FOV=${CAM_FOV}° · 宽高比=${CAM_ASPECT.toFixed(2)} (fx=${fx.toFixed(3)}, fy=${fy.toFixed(3)})</span>` +
-      `<span>near=${CAM_NEAR} / far=${CAM_FAR}</span>` +
-      `<span>N=${state.sampleCount} · _BlurSize=${state.blurSize.toFixed(2)} · _MaxVel=${state.maxVelocity.toFixed(2)} · _BlitScaleBias=(${state.blitScale.toFixed(2)}, ${state.blitScale.toFixed(2)})</span>`;
-
-    // Diagram status pill
-    let statusText = '正常';
-    let statusWarn = false;
-    if (state.step === 0) {
-      statusText = state.showBadD ? `D.w=${trace.D.w.toFixed(3)} · 反例对比中` : `D.w=${trace.D.w.toFixed(3)}`;
-      statusWarn = state.showBadD;
-    } else if (state.step === 1) {
-      statusText = state.skipPrevDivW ? '反例：未除 prevCS.w!' : `prevCS.w=${trace.prevCS.w.toFixed(2)}m`;
-      statusWarn = state.skipPrevDivW;
-    } else if (state.step === 2) {
-      if (!state.velClampEnabled && trace.overSpeed) { statusText = '反例：已关限速失控!'; statusWarn = true; }
-      else if (trace.overSpeed) { statusText = `已截断至 ${state.maxVelocity.toFixed(2)}`; statusWarn = true; }
-      else { statusText = `安全 ${trace.rawSpeed.toFixed(3)} ≤ ${state.maxVelocity.toFixed(2)}`; }
-    } else {
-      const hitCnt = trace.samples.filter(s => s.hitWall).length;
-      const blackCnt = trace.samples.filter(s => s.inBlackPad).length;
-      if (blackCnt > 0) { statusText = `反例：${blackCnt} 点采到黑边!`; statusWarn = true; }
-      else if (hitCnt > 0) { statusText = `安全：${hitCnt} 点撞墙弹回 ${state.blitScale.toFixed(2)}`; }
-      else { statusText = `内框安全 (${state.blitScale.toFixed(2)}²)`; }
-    }
-    diagramStatus.textContent = statusText;
-    diagramStatus.classList.toggle('warn', statusWarn);
+      `<span><b>当前观察点：</b>W = (${s2(trace.worldPos.x)}, ${s2(trace.worldPos.y)}, ${s2(trace.worldPos.z)}, 1)</span>` +
+      `<span><b>距镜头深度：</b>w_c = ${wcStr} m</span>` +
+      `<span><b>相机横移：</b>ΔX = ${s2(state.camDx)} m</span>` +
+      `<span><b>参数：</b>N=${state.sampleCount} · _BlurSize=${state.blurSize.toFixed(2)} · _MaxVel=${state.maxVelocity.toFixed(2)} · _BlitScaleBias=${state.blitScale.toFixed(2)}</span>`;
 
     stepCounter.textContent = `${state.step + 1} / 4`;
     btnPrev.disabled = state.step === 0;
@@ -1586,120 +1185,118 @@ for (int it = 1; it < count; it++) {
     const tName = TARGET_PRESETS[state.targetKey]?.label || '自定义表面点';
     traceTargetTag.textContent = `${tName} · 距镜头 ${trace.distZ.toFixed(2)}m`;
 
-    renderWhatifControls(trace);
-    drawStepDiagram(trace);
+    renderControlsAndDiagrams(trace);
 
-    // Compact, Zero-Orphan Derivation Cards (1 short sentence + real numbers!)
-    const wc = trace.hitClip.w;
+    // Build spacious, crystal-clear Formula <-> Live-Value cards!
     let html = '';
 
     if (state.step === 0) {
       const dwStr = trace.D.w.toFixed(3);
-      const wcStr = wc.toFixed(2);
-      const row3 = trace.invRow3;
-      const dotCheck = row3[0] * trace.H.x + row3[1] * trace.H.y + row3[2] * trace.H.z + row3[3] * 1.0;
-      const pA = (CAM_FAR + CAM_NEAR) / (CAM_FAR - CAM_NEAR);
-      const pB = (2.0 * CAM_FAR * CAM_NEAR) / (CAM_FAR - CAM_NEAR);
-      const relCurrX = trace.worldPos.x - state.camDx;
-      const relCurrY = trace.worldPos.y - CAM_Y;
+      const wx = s2(trace.worldPos.x), wy = s2(trace.worldPos.y), wz = s2(trace.worldPos.z);
 
-      html += cardStep(
+      html += fvCard(
         1,
-        '由顶部已知参数算屏幕点 H = C ÷ w_c',
-        `相对当前相机：<code>Δx=${s2(relCurrX)}</code>，<code>Δy=${s2(relCurrY)}</code>，深度 <code>w_c=${CAM_Z.toFixed(2)}−(${s2(trace.worldPos.z)})=${wcStr}m</code>；深度常数 <code>c1=(far+near)/(far−near)=${pA.toFixed(3)}</code>，<code>c2=2·far·near/(far−near)=${pB.toFixed(3)}</code>。`,
-        `C = (${s2(relCurrX)}×${fx.toFixed(3)}, ${s2(relCurrY)}×${fy.toFixed(3)}, ${pA.toFixed(3)}×${wcStr}−${pB.toFixed(3)}, ${wcStr}) = (${s2(trace.hitClip.x)}, ${s2(trace.hitClip.y)}, ${s2(trace.hitClip.z)}, <span class="em-warn">${wcStr}</span>)<br>` +
-        `H = C ÷ ${wcStr} = (<span class="em">${s3(trace.H.x)}</span>, <span class="em">${s3(trace.H.y)}</span>, <span class="em">${s3(trace.H.z)}</span>, 1.00)  ⇒ viewportUV = (${trace.uv.x.toFixed(3)}, ${trace.uv.y.toFixed(3)})`
+        '正向渲染：世界点 W 经过两步才变成屏幕点 H',
+        `${nw('<i>C</i> = <i>M</i><sub>VP</sub>·<i>W</i> = (<i>x<sub>c</sub></i>, <i>y<sub>c</sub></i>, <i>z<sub>c</sub></i>, <i>w<sub>c</sub></i>)')} ${arrowOp('÷ w_c')} ${nw(`<i>H</i> = ${frac('1', '<i>w<sub>c</sub></i>')}<i>C</i> = (${frac('<i>x<sub>c</sub></i>', '<i>w<sub>c</sub></i>')}, ${frac('<i>y<sub>c</sub></i>', '<i>w<sub>c</sub></i>')}, ${frac('<i>z<sub>c</sub></i>', '<i>w<sub>c</sub></i>')}, 1)`)}`,
+        `${nw(`<i>C</i> = (${s2(trace.hitClip.x)}, ${s2(trace.hitClip.y)}, ${s2(trace.hitClip.z)}, <span class="em-warn">${wcStr}</span>)`)} ${arrowOp('÷ ' + wcStr)} ${nw(`<i>H</i> = (<span class="em">${s3(trace.H.x)}</span>, <span class="em">${s3(trace.H.y)}</span>, <span class="em">${s3(trace.H.z)}</span>, 1)`)}`,
+        `反推时我们手里只有屏幕点 <code>H</code>（对应 <code>viewportUV = (${trace.uv.x.toFixed(3)}, ${trace.uv.y.toFixed(3)})</code>），并不知道当初除以的深度 <code>w_c</code> 是多少。`
       );
 
-      const matFold = `<details class="mat-fold" open>
-        <summary>VP⁻¹ 4×4 矩阵（默认展开；第 4 行由 −1÷c2=${row3[2].toFixed(3)} 与 c1÷c2=+${row3[3].toFixed(3)} 决定）</summary>
-        ${renderMat4Table(trace.currVPInv, 3)}
-      </details>`;
+      html += fvCard(
+        2,
+        '乘逆矩阵 M_VP⁻¹：数乘结合律把 1/w_c 透给了第 4 格',
+        `${nw('<i>D</i> = <i>M</i><sub>VP</sub><sup>−1</sup>·<i>H</i>')} = ${nw(`<i>M</i><sub>VP</sub><sup>−1</sup>(${frac('1', '<i>w<sub>c</sub></i>')}<i>C</i>)`)} = ${nw(`${frac('1', '<i>w<sub>c</sub></i>')}<i>W</i>`)} = ${nw(`(${frac('<i>W<sub>x</sub></i>', '<i>w<sub>c</sub></i>')}, ${frac('<i>W<sub>y</sub></i>', '<i>w<sub>c</sub></i>')}, ${frac('<i>W<sub>z</sub></i>', '<i>w<sub>c</sub></i>')}, ${frac('1', '<i>w<sub>c</sub></i>')})`)}`,
+        `${nw(`<i>D</i> = ${frac('1', `<span class="em-warn">${wcStr}</span>`)}(${wx}, ${wy}, ${wz}, 1)`)} = ${nw(`(${s2(trace.D.x)}, ${s2(trace.D.y)}, ${s2(trace.D.z)}, <span class="em-warn">${dwStr}</span>)`)}`,
+        `妙处就在第 4 格：原本固定为 <code>1</code> 的齐次分量变成了 <strong><code>D.w = 1 ÷ ${wcStr} = ${dwStr}</code></strong>，自动暴露了未知的缩放因子！`,
+        'warn'
+      );
 
-      html += `<div class="dstep warn">
-        <div class="dstep-title"><span class="dstep-num">2</span><span>乘 VP⁻¹：提公因数后 4 格全除以 ${wcStr}，第 4 格吐出 D.w</span></div>
-        <div class="dstep-eq">
-          D = VP⁻¹×(C ÷ ${wcStr}) = (${s2(trace.worldPos.x)}, ${s2(trace.worldPos.y)}, ${s2(trace.worldPos.z)}, <span class="em">1</span>) ÷ <span class="em-warn">${wcStr}</span><br>
-          第 4 行点乘 H：D.w = (${row3[2].toFixed(3)})×(${s3(trace.H.z)}) + (${row3[3].toFixed(3)})×1 = <span class="em-warn">${dotCheck.toFixed(3)}</span> (= 1 ÷ ${wcStr})
-        </div>
-        ${matFold}
-      </div>`;
+      html += fvCard(
+        3,
+        '整体除以自己的第 4 格 D.w：缩放因子精准抵消，复原 W',
+        `${nw(`<i>W</i> = ${frac('<i>D</i>', '<i>D.w</i>')}`)} = ${nw(`(${frac('<i>D<sub>x</sub></i>', '<i>D.w</i>')}, ${frac('<i>D<sub>y</sub></i>', '<i>D.w</i>')}, ${frac('<i>D<sub>z</sub></i>', '<i>D.w</i>')}, 1)`)} = ${nw('(<i>W<sub>x</sub></i>, <i>W<sub>y</sub></i>, <i>W<sub>z</sub></i>, 1)')}`,
+        `${nw(`<i>W</i> = ${frac(`(${s2(trace.D.x)}, ${s2(trace.D.y)}, ${s2(trace.D.z)}, ${dwStr})`, `<span class="em-warn">${dwStr}</span>`)}`)} = ${nw(`(<span class="em">${wx}</span>, <span class="em">${wy}</span>, <span class="em">${wz}</span>, 1)`)}`,
+        `若忘除 <code>D.w</code>，点会停在缩扁的红点 <code>(${s2(trace.D.x)}, ${s2(trace.D.y)}, ${s2(trace.D.z)})</code>（看左侧 3D 视口红点 vs 金色钉子）。`,
+        'hl'
+      );
 
-      const tbl = `<table class="comp-tbl">
-        <thead>
-          <tr><th>分量</th><th>原 worldPos</th><th>D = 原 ÷ ${wcStr}</th><th>D ÷ D.w (${dwStr})</th></tr>
-        </thead>
-        <tbody>
-          <tr><td>x</td><td>${s2(trace.worldPos.x)}</td><td>${s2(trace.D.x)}</td><td class="res-col">${s2(trace.worldPos.x)}</td></tr>
-          <tr><td>y</td><td>${s2(trace.worldPos.y)}</td><td>${s2(trace.D.y)}</td><td class="res-col">${s2(trace.worldPos.y)}</td></tr>
-          <tr><td>z</td><td>${s2(trace.worldPos.z)}</td><td>${s2(trace.D.z)}</td><td class="res-col">${s2(trace.worldPos.z)}</td></tr>
-          <tr class="w-row"><td>w (尺子)</td><td>1.00</td><td>${dwStr}</td><td>1.00</td></tr>
-        </tbody>
-      </table>`;
-
-      html += `<div class="dstep highlight">
-        <div class="dstep-title"><span class="dstep-num">3</span><span>4 格同除 D.w (${dwStr})：精准复原 worldPos</span></div>
-        ${tbl}
-      </div>`;
+      matDetails.hidden = false;
+      const fy = 1.0 / Math.tan(THREE.MathUtils.degToRad(CAM_FOV * 0.5));
+      const fx = fy / CAM_ASPECT;
+      matSummary.textContent = `按需查看：当前帧完整 4×4 逆矩阵 M_VP⁻¹（FOV=${CAM_FOV}°, fx=${fx.toFixed(3)}, fy=${fy.toFixed(3)}, near=${CAM_NEAR}, far=${CAM_FAR}）`;
+      matBody.innerHTML = renderMat4Table(trace.currVPInv, 3);
     } else if (state.step === 1) {
       const pndcX = trace.prevCS.x / trace.prevCS.w;
       const pndcY = trace.prevCS.y / trace.prevCS.w;
-      const relX = trace.worldPos.x;
-      const relY = trace.worldPos.y - CAM_Y;
-      const relDist = CAM_Z - trace.worldPos.z;
-      const prevMatFold = `<details class="mat-fold" open>
-        <summary>PreviousVP 4×4 矩阵（默认展开，点击可折叠）</summary>
-        ${renderMat4Table(trace.prevVP, -1)}
-      </details>`;
+      const pwStr = trace.prevCS.w.toFixed(2);
+      const wx = s2(trace.worldPos.x), wy = s2(trace.worldPos.y), wz = s2(trace.worldPos.z);
 
-      html += `<div class="dstep">
-        <div class="dstep-title"><span class="dstep-num">1</span><span>乘 PreviousVP：相对上一帧相机 (0, ${CAM_Y.toFixed(2)}, ${CAM_Z.toFixed(2)}) 算裁剪坐标</span></div>
-        <div class="dstep-why">相对偏移 <code>Δx=${s2(relX)}</code>，<code>Δy=${s2(relY)}</code>，距镜头 <code>z=${relDist.toFixed(2)}m</code>，乘顶部 <code>fx=${fx.toFixed(3)}, fy=${fy.toFixed(3)}</code>。</div>
-        <div class="dstep-eq">
-          prevCS = (${s2(relX)}×${fx.toFixed(3)}, ${s2(relY)}×${fy.toFixed(3)}, ..., ${relDist.toFixed(2)}) = (<span class="em">${s2(trace.prevCS.x)}</span>, <span class="em">${s2(trace.prevCS.y)}</span>, ..., <span class="em-warn">${trace.prevCS.w.toFixed(2)}</span>)
-        </div>
-        ${prevMatFold}
-      </div>`;
-      html += cardStep(
-        2,
-        '透视除法 ÷ prevCS.w → [-1, 1]（近大远小发生处）',
-        state.skipPrevDivW ? '<strong>当前已开反例：</strong>跳过此步直接拿 <code>prevCS.xy</code> 会导致落点飞出或严重偏位！' : '越近分母 <code>prevCS.w</code> 越小，横向偏移被放得越大。',
-        `prevNDC = (${s2(trace.prevCS.x)}, ${s2(trace.prevCS.y)}) ÷ <span class="em-warn">${trace.prevCS.w.toFixed(2)}</span> = (${s3(pndcX)}, ${s3(pndcY)})`,
-        state.skipPrevDivW ? 'danger' : 'warn'
-      );
-      html += cardStep(
-        3,
-        '尺子换算 × 0.5 + 0.5 → [0, 1] 视口 UV',
-        '',
-        `prevViewportUV = (${s3(pndcX)}, ${s3(pndcY)}) × 0.5 + 0.5 = <span class="em">(${trace.prevUV.x.toFixed(3)}, ${trace.prevUV.y.toFixed(3)})</span>`,
-        'highlight'
-      );
-    } else if (state.step === 2) {
-      html += cardStep(
+      html += fvCard(
         1,
-        '两帧 [0, 1] UV 直接相减得 rawVel',
-        `沿用 Step 1 的 <code>viewportUV</code> 与 Step 2 的 <code>prevViewportUV</code>（均已换算到 [0,1]，不再除以 2）。`,
-        `rawVel = (${trace.uv.x.toFixed(3)}, ${trace.uv.y.toFixed(3)}) − (${trace.prevUV.x.toFixed(3)}, ${trace.prevUV.y.toFixed(3)}) = <span class="em">(${s3(trace.rawVel.x)}, ${s3(trace.rawVel.y)})</span>`
+        '乘上一帧矩阵 M_VP,prev：把静止的世界点 W 送进上一帧裁剪空间',
+        `<i>P</i><sub>prev</sub> = <i>M</i><sub>VP,prev</sub> · <i>W</i> = (<i>x<sub>p</sub></i>, <i>y<sub>p</sub></i>, <i>z<sub>p</sub></i>, <i>w<sub>p</sub></i>)`,
+        `<i>W</i> = (${wx}, ${wy}, ${wz}, 1) ${arrowOp('× M_VP,prev')} <i>P</i><sub>prev</sub> = (${s2(trace.prevCS.x)}, ${s2(trace.prevCS.y)}, ${s2(trace.prevCS.z)}, <span class="em-warn">${pwStr}</span>)`,
+        `其中第 4 格 <code>P_prev.w = ${pwStr} m</code> 正是该点距上一帧相机的深度。`
       );
-      html += cardStep(
+
+      html += fvCard(
         2,
-        '求长度 speed 与限速阈值 _MaxVelocity 比较',
+        '透视除法 ÷ P_prev.w：近大远小在这里生效，得到上一帧 NDC',
+        `<i>H</i><sub>prev</sub> = ${frac('<i>P</i><sub>prev</sub>.<i>xy</i>', '<i>P</i><sub>prev</sub>.<i>w</i>')} ∈ [−1, 1]²`,
+        `<i>H</i><sub>prev</sub> = ${frac(`(${s2(trace.prevCS.x)}, ${s2(trace.prevCS.y)})`, `<span class="em-warn">${pwStr}</span>`)} = (<span class="em">${s3(pndcX)}</span>, <span class="em">${s3(pndcY)}</span>)`,
+        `物体越近，分母 <code>w_p</code> 越小，横向偏移被放得越大；切到远处墙面（<code>w_p ≈ 10.2m</code>），落点几乎不偏。`,
+        'warn'
+      );
+
+      html += fvCard(
+        3,
+        '尺子换算：把 [-1, 1] 映射到 [0, 1] 视口 UV',
+        `prevUV = <i>H</i><sub>prev</sub> × 0.5 + 0.5`,
+        `prevUV = (${s3(pndcX)}, ${s3(pndcY)}) × 0.5 + 0.5 = (<span class="em">${trace.prevUV.x.toFixed(3)}</span>, <span class="em">${trace.prevUV.y.toFixed(3)}</span>)`,
+        `换算到和 <code>viewportUV</code> 相同的 <code>[0, 1]</code> 尺子，下一步就能直接相减。`,
+        'hl'
+      );
+
+      matDetails.hidden = false;
+      matSummary.textContent = `按需查看：上一帧完整 4×4 矩阵 M_VP,prev`;
+      matBody.innerHTML = renderMat4Table(trace.prevVP, -1);
+    } else if (state.step === 2) {
+      matDetails.hidden = true;
+
+      html += fvCard(
+        1,
+        '两帧 [0, 1] 视口 UV 直接相减：得原始屏幕速度',
+        `<i>v</i><sub>raw</sub> = viewportUV − prevUV`,
+        `<i>v</i><sub>raw</sub> = (${trace.uv.x.toFixed(3)}, ${trace.uv.y.toFixed(3)}) − (${trace.prevUV.x.toFixed(3)}, ${trace.prevUV.y.toFixed(3)}) = (<span class="em">${s3(trace.rawVel.x)}</span>, <span class="em">${s3(trace.rawVel.y)}</span>)`,
+        `因为两帧均已在 <code>[0, 1]</code> 尺子上，直接相减即屏幕偏移比例（不再需要旧书里从 <code>[-1, 1]</code> 换算的 <code>÷ 2.0</code>）。`
+      );
+
+      html += fvCard(
+        2,
+        '计算速度模长 speed，与上限 _MaxVelocity 比较',
+        `speed = √(<i>v<sub>x</sub></i>² + <i>v<sub>y</sub></i>²)`,
+        `speed = √((${s3(trace.rawVel.x)})² + (${s3(trace.rawVel.y)})²) = <span class="${trace.overSpeed ? 'em-warn' : 'em'}">${trace.rawSpeed.toFixed(4)}</span> &nbsp; ${trace.overSpeed ? '&gt; ' + state.maxVelocity.toFixed(2) + '（超速）' : '≤ ' + state.maxVelocity.toFixed(2) + '（安全）'}`,
         '',
-        `speed = √(${trace.rawVel.x.toFixed(3)}² + ${trace.rawVel.y.toFixed(3)}²) = <span class="${trace.overSpeed ? 'em-warn' : 'em'}">${trace.rawSpeed.toFixed(4)}</span>  ${trace.overSpeed ? '&gt; ' + state.maxVelocity.toFixed(2) + '（超速）' : '≤ ' + state.maxVelocity.toFixed(2) + '（安全）'}`,
         trace.overSpeed ? 'warn' : ''
       );
-      const step3Variant = !state.velClampEnabled && trace.overSpeed ? 'danger' : 'highlight';
-      const step3Why = !state.velClampEnabled && trace.overSpeed
-        ? '<strong>当前已关限速：</strong>超速向量原样传入采样，画面易跨屏撕裂。'
-        : (trace.overSpeed ? `等比乘 <code>${state.maxVelocity.toFixed(2)} ÷ ${trace.rawSpeed.toFixed(4)} = ${(state.maxVelocity / trace.rawSpeed).toFixed(3)}</code>，方向不变、压回圆边。` : '未超速，原样保留进入 Step 4。');
-      html += cardStep(
+
+      const isUnclampedDanger = !state.velClampEnabled && trace.overSpeed;
+      html += fvCard(
         3,
-        !state.velClampEnabled && trace.overSpeed ? '未限速输出（反例模式）' : (trace.overSpeed ? '等比压回限速圆边' : '原样输出 velocity'),
-        step3Why,
-        `velocity = <span class="${!state.velClampEnabled && trace.overSpeed ? 'em-bad' : 'em'}">(${s3(trace.vel.x)}, ${s3(trace.vel.y)})</span>`,
-        step3Variant
+        isUnclampedDanger ? '已关限速（反例）：超速向量原样输出' : (trace.overSpeed ? '超速按比例缩回限速圆边（方向不变）' : '未超速：原样输出 velocity'),
+        `<i>v</i> = <i>v</i><sub>raw</sub> × ${frac('MaxVel', 'speed')} &nbsp; (当 speed &gt; MaxVel)`,
+        isUnclampedDanger
+          ? `<i>v</i> = (<span class="em-bad">${s3(trace.vel.x)}</span>, <span class="em-bad">${s3(trace.vel.y)}</span>)（未截断！）`
+          : (trace.overSpeed
+            ? `<i>v</i> = (${s3(trace.rawVel.x)}, ${s3(trace.rawVel.y)}) × ${frac(state.maxVelocity.toFixed(2), trace.rawSpeed.toFixed(4))} = (<span class="em">${s3(trace.vel.x)}</span>, <span class="em">${s3(trace.vel.y)}</span>)`
+            : `<i>v</i> = (<span class="em">${s3(trace.vel.x)}</span>, <span class="em">${s3(trace.vel.y)}</span>)`),
+        isUnclampedDanger
+          ? `<strong>观察右下实时模糊：</strong>关掉限速后，高速横移会把采样点甩出过远，画面出现撕裂感。`
+          : `看左下角屏幕放大镜：超速红虚线箭头被精准压回红色虚线圆边，角度纹丝不动。`,
+        isUnclampedDanger ? 'danger' : 'hl'
       );
     } else {
+      matDetails.hidden = true;
       const N = state.sampleCount;
       const sc = state.blitScale;
       const rExpr = trace.samples.map(s => s.rgb[0]).join('+');
@@ -1707,24 +1304,22 @@ for (int it = 1; it < count; it++) {
       const bExpr = trace.samples.map(s => s.rgb[2]).join('+');
       const blackCnt = trace.samples.filter(s => s.inBlackPad).length;
 
-      html += cardStep(
+      html += fvCard(
         1,
-        '折算进 _BlitScaleBias 内框，并按 (N − 1) 等分步距',
-        `起点与速度同乘顶部 <code>_BlitScaleBias=${sc.toFixed(2)}</code>；总跨度锁定 <code>2×texVel×_BlurSize</code>，加 <code>N</code> 只插密不拉长。`,
-        `input.texcoord = (${trace.uv.x.toFixed(3)}, ${trace.uv.y.toFixed(3)}) × ${sc.toFixed(2)} = <span class="em">(${trace.texStart.x.toFixed(3)}, ${trace.texStart.y.toFixed(3)})</span><br>` +
-        `texVel = (${s3(trace.vel.x)}, ${s3(trace.vel.y)}) × ${sc.toFixed(2)} = (${s3(trace.texVel.x)}, ${s3(trace.texVel.y)})<br>` +
-        `stepUV = 2 × (${s3(trace.texVel.x)}, ${s3(trace.texVel.y)}) × ${state.blurSize.toFixed(2)} ÷ (${N} − 1) = <span class="em">(${s3(trace.stepUV.x)}, ${s3(trace.stepUV.y)})</span>`
+        '折算进有效内框，并按 (N − 1) 等分单步步距',
+        `<i>v</i><sub>tex</sub> = <i>v</i> · <i>S</i><sub>bias</sub> , &nbsp; Δuv = ${frac('2 · <i>v</i><sub>tex</sub> · BlurSize', '<i>N</i> − 1')}`,
+        `起点 uv<sub>0</sub> = (${trace.uv.x.toFixed(3)}, ${trace.uv.y.toFixed(3)}) × ${sc.toFixed(2)} = (${trace.texStart.x.toFixed(3)}, ${trace.texStart.y.toFixed(3)})<br>` +
+        `<i>v</i><sub>tex</sub> = (${s3(trace.vel.x)}, ${s3(trace.vel.y)}) × ${sc.toFixed(2)} = (${s3(trace.texVel.x)}, ${s3(trace.texVel.y)})<br>` +
+        `Δuv = ${frac(`2 × (${s3(trace.texVel.x)}, ${s3(trace.texVel.y)}) × ${state.blurSize.toFixed(2)}`, `${N} − 1`)} = (<span class="em">${s3(trace.stepUV.x)}</span>, <span class="em">${s3(trace.stepUV.y)}</span>)`,
+        `总跨度锁定为 <code>2·v_tex·BlurSize</code>：调高 <code>N</code> 只会把步距 <code>Δuv</code> 变小、点排更密，不会把尾巴拉长。`
       );
 
-      // Step-by-step for-loop & clamp table with live color swatches (zero orphan RGBs!)
       const rows = trace.samples.map((s, k) => {
         const cls = [
           s.inBlackPad ? 'bad-row' : (s.hitWall ? 'hit-row' : ''),
           state.focusIter === k ? 'focus-row' : ''
         ].filter(Boolean).join(' ');
-        const stateTxt = k === 0
-          ? '起点'
-          : (s.inBlackPad ? '采黑边!' : (s.hitWall ? '撞墙弹回' : '内框'));
+        const stateTxt = k === 0 ? '起点' : (s.inBlackPad ? '采黑边!' : (s.hitWall ? '撞墙弹回' : '内框'));
         const usedStr = state.clampEnabled
           ? `(${s.clampedTexU.toFixed(3)}, ${s.clampedTexV.toFixed(3)})`
           : `(${s.usedTexU.toFixed(3)}, ${s.usedTexV.toFixed(3)})`;
@@ -1738,25 +1333,36 @@ for (int it = 1; it < count; it++) {
         </tr>`;
       }).join('');
 
-      html += `<div class="dstep ${blackCnt > 0 ? 'danger' : ''}">
-        <div class="dstep-title"><span class="dstep-num">2</span><span>for (it = 0..${N - 1}) 逐次迈步与 clamp(0, ${sc.toFixed(2)}) 实测</span></div>
-        <table class="comp-tbl">
-          <thead>
-            <tr><th>it</th><th>未钳制 sampleUV</th><th>实际采样 UV</th><th>状态</th><th>采得 RGB</th></tr>
-          </thead>
-          <tbody>${rows}</tbody>
-        </table>
+      html += `<div class="fv-card ${blackCnt > 0 ? 'danger' : ''}">
+        <div class="fv-head"><span class="fv-num">2</span><span>for (it = 0..${N - 1}) 逐次迈步与 clamp 防火墙</span></div>
+        <div class="fv-row formula-row">
+          <span class="fv-tag sym">公式</span>
+          <div class="math-expr">uv<sub><i>k</i></sub> = uv<sub>0</sub> + <i>k</i> · Δuv , &nbsp; uv<sub><i>k</i></sub><sup>safe</sup> = clamp(uv<sub><i>k</i></sub>, (0, 0), <i>S</i><sub>bias</sub>)</div>
+        </div>
+        <div class="tbl-wrap">
+          <table class="comp-tbl">
+            <thead>
+              <tr><th>it</th><th>未钳制 uv<sub>k</sub></th><th>实际采样 UV</th><th>状态</th><th>采得 RGB</th></tr>
+            </thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>
       </div>`;
 
-      html += `<div class="dstep ${blackCnt > 0 ? 'danger' : 'highlight'}">
-        <div class="dstep-title"><span class="dstep-num">3</span><span>${N} 个颜色相加除以 ${N} → 最终像素</span></div>
-        <div class="dstep-eq">
-          R=(${rExpr})÷${N}=<span class="${blackCnt > 0 ? 'em-bad' : 'em'}">${trace.avgRGB[0]}</span>，G=(${gExpr})÷${N}=<span class="${blackCnt > 0 ? 'em-bad' : 'em'}">${trace.avgRGB[1]}</span>，B=(${bExpr})÷${N}=<span class="${blackCnt > 0 ? 'em-bad' : 'em'}">${trace.avgRGB[2]}</span>
+      html += `<div class="fv-card ${blackCnt > 0 ? 'danger' : 'hl'}">
+        <div class="fv-head"><span class="fv-num">3</span><span>${N} 个采样颜色求平均 → 输出最终像素</span></div>
+        <div class="fv-row formula-row">
+          <span class="fv-tag sym">公式</span>
+          <div class="math-expr"><i>C</i><sub>out</sub> = ${frac('1', '<i>N</i>')} ∑ Tex(uv<sub><i>k</i></sub><sup>safe</sup>)</div>
+        </div>
+        <div class="fv-row value-row">
+          <span class="fv-tag val">代入</span>
+          <div class="val-expr">R = ${frac(rExpr, N)} = <span class="${blackCnt > 0 ? 'em-bad' : 'em'}">${trace.avgRGB[0]}</span> , &nbsp; G = ${frac(gExpr, N)} = <span class="${blackCnt > 0 ? 'em-bad' : 'em'}">${trace.avgRGB[1]}</span> , &nbsp; B = ${frac(bExpr, N)} = <span class="${blackCnt > 0 ? 'em-bad' : 'em'}">${trace.avgRGB[2]}</span></div>
         </div>
         <div class="avg-bar">
           <div class="avg-box" style="background:rgb(${trace.avgRGB[0]},${trace.avgRGB[1]},${trace.avgRGB[2]})"></div>
-          <span>输出 RGB (${trace.avgRGB[0]}, ${trace.avgRGB[1]}, ${trace.avgRGB[2]})</span>
-          ${blackCnt > 0 ? `<span style="color:#dc2626;">← 含 ${blackCnt} 次黑边 (0,0,0)，像素被明显染暗！</span>` : ''}
+          <span>最终输出 RGB (${trace.avgRGB[0]}, ${trace.avgRGB[1]}, ${trace.avgRGB[2]})</span>
+          ${blackCnt > 0 ? `<span style="color:#dc2626;">← 含 ${blackCnt} 次黑边 (0,0,0)，明显被染暗！</span>` : ''}
         </div>
       </div>`;
     }
@@ -1801,7 +1407,7 @@ for (int it = 1; it < count; it++) {
 
     renderVirtualTargetsAndBlur(currVPInv, prevVP);
 
-    // Step 1 forward & inverse verification
+    // Step 1
     const hitClip = new THREE.Vector4(state.hitWS.x, state.hitWS.y, state.hitWS.z, 1.0).applyMatrix4(currVP);
     const ndcX = hitClip.x / hitClip.w;
     const ndcY = hitClip.y / hitClip.w;
@@ -1813,11 +1419,11 @@ for (int it = 1; it < count; it++) {
     const badDPos = new THREE.Vector3(D.x, D.y, D.z);
     const worldPos = new THREE.Vector3(D.x / D.w, D.y / D.w, D.z / D.w);
 
-    // Step 2 reprojection
+    // Step 2
     const prevCS = new THREE.Vector4(worldPos.x, worldPos.y, worldPos.z, 1.0).applyMatrix4(prevVP);
     const prevUV = new THREE.Vector2((prevCS.x / prevCS.w) * 0.5 + 0.5, (prevCS.y / prevCS.w) * 0.5 + 0.5);
 
-    // Step 3 velocity & speed clamp
+    // Step 3
     const rawVel = new THREE.Vector2(uv.x - prevUV.x, uv.y - prevUV.y);
     const rawSpeed = rawVel.length();
     const overSpeed = rawSpeed > state.maxVelocity;
@@ -1825,7 +1431,7 @@ for (int it = 1; it < count; it++) {
     const vel = rawVel.clone();
     if (clamped) vel.multiplyScalar(state.maxVelocity / rawSpeed);
 
-    // Step 4 _BlitScaleBias.xy + for-loop + clamp
+    // Step 4
     const N = state.sampleCount;
     const sc = state.blitScale;
     if (state.focusIter >= N) state.focusIter = -1;
@@ -1846,23 +1452,18 @@ for (int it = 1; it < count; it++) {
 
       let usedTexU, usedTexV, inBlackPad, rgb;
       if (state.clampEnabled) {
-        usedTexU = clampedTexU;
-        usedTexV = clampedTexV;
+        usedTexU = clampedTexU; usedTexV = clampedTexV;
         inBlackPad = false;
         rgb = sampleVirtualRGB(usedTexU / sc, usedTexV / sc);
       } else {
-        // Hardware sampler_LinearClamp only clamps to [0, 1]
         usedTexU = Math.max(0, Math.min(1, rawTexU));
         usedTexV = Math.max(0, Math.min(1, rawTexV));
         inBlackPad = usedTexU > sc || usedTexV > sc;
         rgb = inBlackPad ? [0, 0, 0] : sampleVirtualRGB(usedTexU / sc, usedTexV / sc);
       }
-
       sr += rgb[0]; sg += rgb[1]; sb += rgb[2];
       samples.push({
-        rawTexU, rawTexV,
-        clampedTexU, clampedTexV,
-        usedTexU, usedTexV,
+        rawTexU, rawTexV, clampedTexU, clampedTexV, usedTexU, usedTexV,
         vpU: Math.max(0, Math.min(1, usedTexU / sc)),
         vpV: Math.max(0, Math.min(1, usedTexV / sc)),
         hitWall, inBlackPad, rgb
@@ -1911,11 +1512,8 @@ for (int it = 1; it < count; it++) {
       }
     });
 
-    const invE = currVPInv.elements;
-    const invRow3 = [invE[3], invE[7], invE[11], invE[15]];
-
     latestTrace = {
-      hitClip, H, uv, D, invRow3, currVPInv, prevVP, badDPos, worldPos,
+      hitClip, H, uv, D, currVPInv, prevVP, badDPos, worldPos,
       prevCS, prevUV, rawVel, rawSpeed, overSpeed, clamped, vel,
       texStart, texVel, totalSpan, stepUV, samples, avgRGB,
       distZ: Math.abs(currVirtCam.position.z - worldPos.z),
