@@ -716,20 +716,24 @@ return half4(sum / count, 1.0);`,
       const dotCheck = row3[0] * trace.H.x + row3[1] * trace.H.y + row3[2] * trace.H.z + row3[3] * 1.0;
       const pA = (CAM_FAR + CAM_NEAR) / (CAM_FAR - CAM_NEAR);
       const pB = (2.0 * CAM_FAR * CAM_NEAR) / (CAM_FAR - CAM_NEAR);
+      const relCurrX = trace.worldPos.x - state.camDx;
+      const relCurrY = trace.worldPos.y - CAM_Y;
 
       html += cardStep(
         1,
-        '先看手里已知的屏幕输入：viewportUV 和深度怎么拼成 H，正向的 w_c 又是多少？',
-        `由上方已知参数：当前相机在 <code>z = ${CAM_Z.toFixed(2)}</code>，观察点在 <code>worldPos = (${s2(trace.worldPos.x)}, ${s2(trace.worldPos.y)}, ${s2(trace.worldPos.z)})</code>（齐次第 4 格固定是 <strong><code>1</code></strong>），所以离镜头距离 <strong><code>w_c = ${CAM_Z.toFixed(2)} − (${s2(trace.worldPos.z)}) = ${wcStr}m</code></strong>。<br>` +
-        `正向渲染先算出裁剪坐标 <code>C = VP × worldPos = (${s2(trace.hitClip.x)}, ${s2(trace.hitClip.y)}, ${s2(trace.hitClip.z)}, w_c=${wcStr})</code>，再做透视除法整体除以 <code>${wcStr}</code>，才变成你手里由 <code>viewportUV (${trace.uv.x.toFixed(3)}, ${trace.uv.y.toFixed(3)}) × 2 − 1</code> 与深度拼出来的屏幕点 <strong><code>H</code></strong>。`,
-        `H = C ÷ <span class="em-warn">${wcStr}</span> = (<span class="em">${s2(trace.H.x)}</span>, <span class="em">${s2(trace.H.y)}</span>, <span class="em">${s2(trace.H.z)}</span>, 1.00)   ← 由 viewportUV×2−1 与深度直接拼出`
+        '把当前像素的 C 和 H 从顶部已知参数一步步按出来（零黑盒）',
+        `由顶部已知参数：当前相机在 <code>(${s2(state.camDx)}, ${CAM_Y.toFixed(2)}, ${CAM_Z.toFixed(2)})</code>，观察点在 <code>worldPos = (${s2(trace.worldPos.x)}, ${s2(trace.worldPos.y)}, ${s2(trace.worldPos.z)})</code>（齐次第 4 格固定 <strong><code>1</code></strong>）。<br>` +
+        `先算相对当前相机的坐标：<code>Δx = ${s2(trace.worldPos.x)} − (${s2(state.camDx)}) = ${s2(relCurrX)}</code>，<code>Δy = ${s2(trace.worldPos.y)} − ${CAM_Y.toFixed(2)} = ${s2(relCurrY)}</code>，距镜头 <strong><code>w_c = ${CAM_Z.toFixed(2)} − (${s2(trace.worldPos.z)}) = ${wcStr}m</code></strong>。<br>` +
+        `由顶部 <code>near=${CAM_NEAR}, far=${CAM_FAR}</code> 算出深度常数：<code>c1 = (far+near)/(far−near) = ${pA.toFixed(3)}</code>，<code>c2 = 2·far·near/(far−near) = ${pB.toFixed(3)}</code>。再乘顶部 <code>fx=${fx.toFixed(3)}, fy=${fy.toFixed(3)}</code> 得裁剪坐标 <code>C</code>，整体除以 <code>${wcStr}</code> 得你手里的屏幕点 <strong><code>H</code></strong>：`,
+        `C.x = (${s2(relCurrX)})×${fx.toFixed(3)} = ${s2(trace.hitClip.x)}，C.y = (${s2(relCurrY)})×${fy.toFixed(3)} = ${s2(trace.hitClip.y)}，C.z = ${pA.toFixed(3)}×${wcStr} − ${pB.toFixed(3)} = ${s2(trace.hitClip.z)}，C.w = <span class="em-warn">${wcStr}</span><br>` +
+        `H = C ÷ ${wcStr} = (<span class="em">${s2(trace.H.x)}</span>, <span class="em">${s2(trace.H.y)}</span>, <span class="em">${s2(trace.H.z)}</span>, 1.00)  ← 对应 viewportUV (${trace.uv.x.toFixed(3)}, ${trace.uv.y.toFixed(3)})×2−1`
       );
 
-      const matFold = `<details class="mat-fold">
-        <summary>展开查看完整 4×4 逆矩阵 VP⁻¹（已高亮第 4 行，说明 [${row3[2].toFixed(2)}, ${row3[3].toFixed(2)}] 怎么由 near/far 算出来）</summary>
+      const matFold = `<details class="mat-fold" open>
+        <summary>完整 4×4 逆矩阵 VP⁻¹（已默认展开并高亮第 4 行，点击可折叠）</summary>
         <div style="margin-top:6px;color:var(--muted);line-height:1.6;">
-          由上方已知 <code>near = ${CAM_NEAR}</code>、<code>far = ${CAM_FAR}</code>：正向深度映射常数 <code>c1 = (far+near)/(far−near) = ${pA.toFixed(3)}</code>，<code>c2 = 2·far·near/(far−near) = ${pB.toFixed(3)}</code>（即 <code>H.z = ${pA.toFixed(3)} − ${pB.toFixed(3)} ÷ z</code>）。<br>
-          倒解 <code>1/z</code> 即得第 4 行后两格：<code>−1 ÷ ${pB.toFixed(3)} = ${row3[2].toFixed(3)}</code>，<code>${pA.toFixed(3)} ÷ ${pB.toFixed(3)} = +${row3[3].toFixed(3)}</code>；前两格为 <code>0</code> 因深度与屏幕 X/Y 无关。
+          上面已由 <code>near=${CAM_NEAR}, far=${CAM_FAR}</code> 算出 <code>c1 = ${pA.toFixed(3)}</code>、<code>c2 = ${pB.toFixed(3)}</code>（即 <code>H.z = ${pA.toFixed(3)} − ${pB.toFixed(3)} ÷ z</code>）。<br>
+          倒解 <code>1/z</code> 直接得到第 4 行后两格：<strong><code>−1 ÷ ${pB.toFixed(3)} = ${row3[2].toFixed(3)}</code></strong>，<strong><code>${pA.toFixed(3)} ÷ ${pB.toFixed(3)} = +${row3[3].toFixed(3)}</code></strong>；前两格为 <code>0</code> 因深度与屏幕左右/上下无关。
         </div>
         ${renderMat4Table(trace.currVPInv, 3)}
       </details>`;
@@ -739,7 +743,7 @@ return half4(sum / count, 1.0);`,
         <div class="dstep-why">就像 <code>5 × (10 ÷ 2) = (5 × 10) ÷ 2</code>，矩阵乘法可提公因数：喂完整 <code>C</code> 给 <code>VP⁻¹</code> 会还原出第 4 格为 <strong><code>1</code></strong> 的 <code>worldPos</code>；实际喂进去的是缩小了 <code>${wcStr}</code> 倍的 <code>H = C ÷ ${wcStr}</code>，所以输出 <code>D</code> 的 <strong>4 格全部除以 ${wcStr}</strong>，第 4 格自然从 <code>1</code> 变成 <strong><code>1 ÷ ${wcStr} = ${dwStr}</code></strong>。</div>
         <div class="dstep-eq">
           D = VP⁻¹ × (C ÷ ${wcStr}) = (VP⁻¹ × C) ÷ ${wcStr} = (${s2(trace.worldPos.x)}, ${s2(trace.worldPos.y)}, ${s2(trace.worldPos.z)}, <span class="em">1</span>) ÷ <span class="em-warn">${wcStr}</span><br>
-          <span style="color:var(--muted);font-weight:400;">用下方 VP⁻¹ 第 4 行点乘上面第 ① 步的 H 实算验算：</span><br>
+          <span style="color:var(--muted);font-weight:400;">用下方 VP⁻¹ 高亮第 4 行点乘上面第 ① 步算出的 H 实算验算：</span><br>
           D.w = [${row3[0].toFixed(2)}, ${row3[1].toFixed(2)}, ${row3[2].toFixed(2)}, ${row3[3].toFixed(2)}] · (${s2(trace.H.x)}, ${s2(trace.H.y)}, ${s2(trace.H.z)}, 1) = (${row3[2].toFixed(2)})×(${s2(trace.H.z)}) + (${row3[3].toFixed(2)})×1 = <span class="em-warn">${dotCheck.toFixed(3)}</span>
         </div>
         ${matFold}
@@ -768,8 +772,8 @@ return half4(sum / count, 1.0);`,
       const relX = trace.worldPos.x - 0.0;
       const relY = trace.worldPos.y - CAM_Y;
       const relDist = CAM_Z - trace.worldPos.z;
-      const prevMatFold = `<details class="mat-fold">
-        <summary>展开查看完整 4×4 矩阵 PreviousVP</summary>
+      const prevMatFold = `<details class="mat-fold" open>
+        <summary>完整 4×4 矩阵 PreviousVP（已默认展开，点击可折叠）</summary>
         ${renderMat4Table(trace.prevVP, -1)}
       </details>`;
 

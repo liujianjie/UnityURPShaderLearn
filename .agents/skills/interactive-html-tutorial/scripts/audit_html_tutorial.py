@@ -50,27 +50,20 @@ def main() -> int:
             page.screenshot(path=str(out_png), full_page=True)
             print(f"SCREENSHOT_SAVED: {out_png}")
 
-        # Walk through step tabs if present, else dump main body text
+        # Walk through step tabs WITHOUT clicking closed <details>, so we audit EXACTLY what the reader sees by default!
         step_btns = page.locator(args.step_selector)
         step_count = step_btns.count()
         if step_count > 0:
             for idx in range(step_count):
                 step_btns.nth(idx).click()
                 page.wait_for_timeout(150)
-                # Expand nested <details> in the right card/main area so hidden matrices are audited
-                details = page.locator("details:not([open]) summary")
-                for j in range(details.count()):
-                    try:
-                        details.nth(j).click(timeout=500)
-                    except Exception:
-                        pass
                 text = ""
                 for sel in (".card", "#derivSteps", "main"):
                     loc = page.locator(sel)
                     if loc.count() > 0:
                         text = loc.first.inner_text().strip()
                         break
-                print(f"\n=== STEP {idx + 1} / {step_count} ===")
+                print(f"\n=== STEP {idx + 1} / {step_count} (DEFAULT VISIBLE) ===")
                 print(text)
         else:
             print("\n=== PAGE TEXT ===")
