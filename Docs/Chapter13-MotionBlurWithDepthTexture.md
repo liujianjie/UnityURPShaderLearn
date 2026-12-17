@@ -102,7 +102,7 @@ flowchart LR
 
 先明确各套坐标范围：
 - **屏幕纹理坐标 `uv`**：$(u, v) \in [0, 1]^2$。
-- **NDC（标准化设备坐标）**：在 OpenGL 约定下 $(x_{\text{ndc}}, y_{\text{ndc}}, z_{\text{ndc}}) \in [-1, 1]^3$；给它补上第四分量 `1` 得到齐次表示 $H = (2u - 1,\ 2v - 1,\ 2d - 1,\ 1)$。（DirectX / URP 的 Reversed-Z 差异见第三层。）
+- **NDC（标准化设备坐标）**：在 OpenGL 约定下 $(x_{\text{ndc}}, y_{\text{ndc}}, z_{\text{ndc}}) \in [-1, 1]^3$；给它补上第四分量 `1` 得到齐次表示 $H = (2u - 1,\ 2v - 1,\ 2d - 1,\ 1)$（NDC、齐次坐标及为何补 `w = 1` 的直观拆解见 [计算机图形学基础](Graphics-Fundamentals.md#ndc-and-homogeneous-coordinates)；DirectX / URP 的 Reversed-Z 差异见第三层）。
 - **世界坐标 $W$**：$(W_x, W_y, W_z, 1)$，由当前帧视图投影矩阵 $M_{\text{VP}} = P \cdot V$ 变到裁剪空间。
 
 回顾正向渲染流水线，一个世界点 $W$ 怎样变成屏幕上的 NDC 点 $H$：

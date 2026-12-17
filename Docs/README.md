@@ -8,7 +8,7 @@ Codex 在本仓库回答学习问题时，会依据 [自动整理规则](../AGEN
 
 ## 通用专题
 
-- [计算机图形学基础](Graphics-Fundamentals.md)：坐标系、视图矩阵、插值与法线。
+- [计算机图形学基础](Graphics-Fundamentals.md)：坐标系、视图矩阵、NDC 与齐次坐标、插值与法线。
 - [Unity 与 Shader 实践](Unity-Shader-Practice.md)：精度、相机变量、HLSL 函数、ShaderLab 写法。
 
 ## 章节索引
