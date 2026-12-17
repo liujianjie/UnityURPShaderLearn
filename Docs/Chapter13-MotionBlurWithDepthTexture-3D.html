@@ -435,6 +435,50 @@
     }
     table.comp-tbl td.res-col { color: #0e6650; font-weight: 700; }
 
+    /* Known scene parameters strip (eliminates orphan numbers!) */
+    .params-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 14px;
+      padding: 8px 14px;
+      margin-bottom: 14px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      background: #f0ede0;
+      font: 12px/1.6 var(--mono);
+      color: var(--ink);
+    }
+    .params-bar span { white-space: nowrap; }
+    .params-bar b { color: var(--accent); font-family: var(--sans); font-weight: 700; }
+
+    /* Expandable 4x4 matrix inspector inside derivation cards */
+    details.mat-fold {
+      margin-top: 6px;
+      border: 1px solid #d5dacb;
+      border-radius: 7px;
+      background: rgba(255, 255, 255, .75);
+      padding: 6px 10px;
+      font-size: 12px;
+    }
+    details.mat-fold summary {
+      cursor: pointer;
+      color: var(--accent);
+      font-weight: 700;
+    }
+    table.mat4 {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 6px;
+      font: 11.5px/1.5 var(--mono);
+    }
+    table.mat4 td, table.mat4 th {
+      border: 1px solid #d5dacb;
+      padding: 4px 6px;
+      text-align: right;
+    }
+    table.mat4 th { background: #eceae0; text-align: center; font-family: var(--sans); color: var(--muted); }
+    table.mat4 tr.hl-row td { background: #fff3d1; font-weight: 700; color: #8a4b06; }
+
     /* Interactive "What if we forget / D.w ?" button bar */
     .compare-bar {
       display: flex;
@@ -581,6 +625,8 @@
       <button type="button" data-step="2"><b>03</b> 两帧 UV 相减 &amp; 限速</button>
       <button type="button" data-step="3"><b>04</b> 沿速度线采 N 点平均</button>
     </div>
+
+    <div class="params-bar" id="paramsBar"></div>
 
     <div class="workspace">
       <!-- 左侧：3D 双相机视锥 + 参数控制 + 2D 放大镜与实时模糊 -->

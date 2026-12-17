@@ -131,6 +131,7 @@ return half4(sum / count, 1.0);`,
   const swatchRow = document.getElementById('swatchRow');
   const stepCounter = document.getElementById('stepCounter');
   const previewTag = document.getElementById('previewTag');
+  const paramsBar = document.getElementById('paramsBar');
 
   // ---------------------------------------------------------------------------
   // Procedural textures
@@ -659,6 +660,17 @@ return half4(sum / count, 1.0);`,
     </div>`;
   }
 
+  function renderMat4Table(mat4, hlRowIdx) {
+    const e = mat4.elements; // column-major
+    let rows = '';
+    for (let r = 0; r < 4; r++) {
+      const cls = r === hlRowIdx ? ' class="hl-row"' : '';
+      rows += `<tr${cls}><th>第 ${r + 1} 行</th>` +
+        `<td>${e[r].toFixed(3)}</td><td>${e[4 + r].toFixed(3)}</td><td>${e[8 + r].toFixed(3)}</td><td>${e[12 + r].toFixed(3)}</td></tr>`;
+    }
+    return `<table class="mat4"><thead><tr><th>行</th><th>列 1</th><th>列 2</th><th>列 3</th><th>列 4</th></tr></thead><tbody>${rows}</tbody></table>`;
+  }
+
   function updateLessonCard(trace) {
     const info = STEPS[state.step];
     stepBadge.textContent = info.badge;
@@ -668,6 +680,15 @@ return half4(sum / count, 1.0);`,
     focusCodeBody.textContent = info.code;
     derivHeading.textContent = info.derivHeading;
     stepTry.innerHTML = info.tryHtml;
+
+    const fy = 1.0 / Math.tan(THREE.MathUtils.degToRad(CAM_FOV * 0.5));
+    const fx = fy / CAM_ASPECT;
+    paramsBar.innerHTML =
+      `<span><b>已知场景参数：</b></span>` +
+      `<span>当前相机 (${s2(state.camDx)}, ${CAM_Y.toFixed(2)}, ${CAM_Z.toFixed(2)})</span>` +
+      `<span>上一帧相机 (0.00, ${CAM_Y.toFixed(2)}, ${CAM_Z.toFixed(2)})</span>` +
+      `<span>FOV=${CAM_FOV}° · 宽高比=${CAM_ASPECT.toFixed(2)} (投影缩放 fx=${fx.toFixed(3)}, fy=${fy.toFixed(3)})</span>` +
+      `<span>近/远面 near=${CAM_NEAR} / far=${CAM_FAR}</span>`;
 
     stepCounter.textContent = `${state.step + 1} / 4`;
     btnPrev.disabled = state.step === 0;
@@ -693,23 +714,36 @@ return half4(sum / count, 1.0);`,
       const wcStr = wc.toFixed(2);
       const row3 = trace.invRow3;
       const dotCheck = row3[0] * trace.H.x + row3[1] * trace.H.y + row3[2] * trace.H.z + row3[3] * 1.0;
+      const pA = (CAM_FAR + CAM_NEAR) / (CAM_FAR - CAM_NEAR);
+      const pB = (2.0 * CAM_FAR * CAM_NEAR) / (CAM_FAR - CAM_NEAR);
 
       html += cardStep(
         1,
-        '先记住两个前提：① 真实世界点第 4 格永远是 1；② 逆矩阵满足“提公因数”',
-        `任何 3D 世界点写成齐次坐标，第 4 格都固定是 <strong><code>1</code></strong>（就像随身带了一把“标准 1 米尺子”）：<code>worldPos = (${s2(trace.worldPos.x)}, ${s2(trace.worldPos.y)}, ${s2(trace.worldPos.z)}, 1)</code>。<br>` +
-        `正向渲染时 <code>VP × worldPos = C</code>，其中第 4 格 <code>w_c = ${wcStr}</code>；GPU 做透视除法把 <code>C</code> 整体除以 <code>${wcStr}</code>，才得到你手里的屏幕点 <code>H = C ÷ ${wcStr}</code>。`,
-        `正向：VP × (${s2(trace.worldPos.x)}, ${s2(trace.worldPos.y)}, ${s2(trace.worldPos.z)}, <span class="em">1</span>) = C  →  透视除法得 H = C ÷ <span class="em-warn">${wcStr}</span>`
+        '先看手里已知的屏幕输入：viewportUV 和深度怎么拼成 H，正向的 w_c 又是多少？',
+        `由上方已知参数：当前相机在 <code>z = ${CAM_Z.toFixed(2)}</code>，观察点在 <code>worldPos = (${s2(trace.worldPos.x)}, ${s2(trace.worldPos.y)}, ${s2(trace.worldPos.z)})</code>（齐次第 4 格固定是 <strong><code>1</code></strong>），所以离镜头距离 <strong><code>w_c = ${CAM_Z.toFixed(2)} − (${s2(trace.worldPos.z)}) = ${wcStr}m</code></strong>。<br>` +
+        `正向渲染先算出裁剪坐标 <code>C = VP × worldPos = (${s2(trace.hitClip.x)}, ${s2(trace.hitClip.y)}, ${s2(trace.hitClip.z)}, w_c=${wcStr})</code>，再做透视除法整体除以 <code>${wcStr}</code>，才变成你手里由 <code>viewportUV (${trace.uv.x.toFixed(3)}, ${trace.uv.y.toFixed(3)}) × 2 − 1</code> 与深度拼出来的屏幕点 <strong><code>H</code></strong>。`,
+        `H = C ÷ <span class="em-warn">${wcStr}</span> = (<span class="em">${s2(trace.H.x)}</span>, <span class="em">${s2(trace.H.y)}</span>, <span class="em">${s2(trace.H.z)}</span>, 1.00)   ← 由 viewportUV×2−1 与深度直接拼出`
       );
-      html += cardStep(
-        2,
-        '关键一步：把 ÷ ' + wcStr + ' 提到矩阵外面，第 4 格的 1 跟着一起被除！',
-        `就像 <code>5 × (10 ÷ 2) = (5 × 10) ÷ 2</code> 一样，矩阵乘法可以把公共的除法提到外面！因为如果喂给 <code>VP⁻¹</code> 的是完整的 <code>C</code>，它会原路还回 <code>worldPos</code>（第 4 格是 <strong><code>1</code></strong>）；但我们喂给它的是 <code>C ÷ ${wcStr}</code>，所以输出 <code>D</code> 的<strong>全部 4 格都会一视同仁除以 ${wcStr}</strong>——原本是 <code>1</code> 的第 4 格，自然就变成了 <strong><code>1 ÷ ${wcStr} = ${dwStr}</code></strong>！`,
-        `D = VP⁻¹ × (C ÷ ${wcStr}) = (VP⁻¹ × C) ÷ ${wcStr} = (${s2(trace.worldPos.x)}, ${s2(trace.worldPos.y)}, ${s2(trace.worldPos.z)}, <span class="em">1</span>) ÷ <span class="em-warn">${wcStr}</span><br>` +
-        `<span style="color:var(--muted);font-weight:400;">展开看矩阵第 4 行 × 向量 H（前两格为 0 因深度与屏幕 X/Y 无关，后两格把 H.z 倒解成 1/z）：</span><br>` +
-        `<span style="color:var(--muted);font-weight:400;">VP⁻¹第4行</span> [${row3[0].toFixed(2)}, ${row3[1].toFixed(2)}, ${row3[2].toFixed(2)}, ${row3[3].toFixed(2)}] · <span style="color:var(--muted);font-weight:400;">H</span> (${s2(trace.H.x)}, ${s2(trace.H.y)}, ${s2(trace.H.z)}, 1) = (${row3[2].toFixed(2)})×(${s2(trace.H.z)}) + (${row3[3].toFixed(2)})×1 = <span class="em-warn">${dotCheck.toFixed(3)}</span>`,
-        'warn'
-      );
+
+      const matFold = `<details class="mat-fold">
+        <summary>展开查看完整 4×4 逆矩阵 VP⁻¹（已高亮第 4 行，说明 [${row3[2].toFixed(2)}, ${row3[3].toFixed(2)}] 怎么由 near/far 算出来）</summary>
+        <div style="margin-top:6px;color:var(--muted);line-height:1.6;">
+          由上方已知 <code>near = ${CAM_NEAR}</code>、<code>far = ${CAM_FAR}</code>：正向深度映射常数 <code>c1 = (far+near)/(far−near) = ${pA.toFixed(3)}</code>，<code>c2 = 2·far·near/(far−near) = ${pB.toFixed(3)}</code>（即 <code>H.z = ${pA.toFixed(3)} − ${pB.toFixed(3)} ÷ z</code>）。<br>
+          倒解 <code>1/z</code> 即得第 4 行后两格：<code>−1 ÷ ${pB.toFixed(3)} = ${row3[2].toFixed(3)}</code>，<code>${pA.toFixed(3)} ÷ ${pB.toFixed(3)} = +${row3[3].toFixed(3)}</code>；前两格为 <code>0</code> 因深度与屏幕 X/Y 无关。
+        </div>
+        ${renderMat4Table(trace.currVPInv, 3)}
+      </details>`;
+
+      html += `<div class="dstep warn">
+        <div class="dstep-title"><span class="dstep-num">2</span><span>关键一步：把 ÷ ${wcStr} 提到矩阵外面，第 4 格的 1 跟着一起被除！</span></div>
+        <div class="dstep-why">就像 <code>5 × (10 ÷ 2) = (5 × 10) ÷ 2</code>，矩阵乘法可提公因数：喂完整 <code>C</code> 给 <code>VP⁻¹</code> 会还原出第 4 格为 <strong><code>1</code></strong> 的 <code>worldPos</code>；实际喂进去的是缩小了 <code>${wcStr}</code> 倍的 <code>H = C ÷ ${wcStr}</code>，所以输出 <code>D</code> 的 <strong>4 格全部除以 ${wcStr}</strong>，第 4 格自然从 <code>1</code> 变成 <strong><code>1 ÷ ${wcStr} = ${dwStr}</code></strong>。</div>
+        <div class="dstep-eq">
+          D = VP⁻¹ × (C ÷ ${wcStr}) = (VP⁻¹ × C) ÷ ${wcStr} = (${s2(trace.worldPos.x)}, ${s2(trace.worldPos.y)}, ${s2(trace.worldPos.z)}, <span class="em">1</span>) ÷ <span class="em-warn">${wcStr}</span><br>
+          <span style="color:var(--muted);font-weight:400;">用下方 VP⁻¹ 第 4 行点乘上面第 ① 步的 H 实算验算：</span><br>
+          D.w = [${row3[0].toFixed(2)}, ${row3[1].toFixed(2)}, ${row3[2].toFixed(2)}, ${row3[3].toFixed(2)}] · (${s2(trace.H.x)}, ${s2(trace.H.y)}, ${s2(trace.H.z)}, 1) = (${row3[2].toFixed(2)})×(${s2(trace.H.z)}) + (${row3[3].toFixed(2)})×1 = <span class="em-warn">${dotCheck.toFixed(3)}</span>
+        </div>
+        ${matFold}
+      </div>`;
 
       const tbl = `<table class="comp-tbl">
         <thead>
@@ -731,12 +765,22 @@ return half4(sum / count, 1.0);`,
     } else if (state.step === 1) {
       const pndcX = trace.prevCS.x / trace.prevCS.w;
       const pndcY = trace.prevCS.y / trace.prevCS.w;
-      html += cardStep(
-        1,
-        '乘上一帧矩阵 PreviousVP：把钉子送进上一帧裁剪空间',
-        `假定场景物体没动，把刚复原出来的 <code>worldPos</code> 补上 <code>w=1</code>，乘以上一帧相机的 <code>PreviousVP</code>，得到上一帧裁剪坐标 <code>prevCS</code>（此时还未除以距离，第 4 格 <code>w = ${trace.prevCS.w.toFixed(2)}</code> 就是它在上一帧离镜头的距离）。`,
-        `prevCS = PrevVP × (${s2(trace.worldPos.x)}, ${s2(trace.worldPos.y)}, ${s2(trace.worldPos.z)}, 1) = (${s2(trace.prevCS.x)}, ${s2(trace.prevCS.y)}, ..., <span class="em-warn">w=${trace.prevCS.w.toFixed(2)}</span>)`
-      );
+      const relX = trace.worldPos.x - 0.0;
+      const relY = trace.worldPos.y - CAM_Y;
+      const relDist = CAM_Z - trace.worldPos.z;
+      const prevMatFold = `<details class="mat-fold">
+        <summary>展开查看完整 4×4 矩阵 PreviousVP</summary>
+        ${renderMat4Table(trace.prevVP, -1)}
+      </details>`;
+
+      html += `<div class="dstep">
+        <div class="dstep-title"><span class="dstep-num">1</span><span>乘上一帧矩阵 PreviousVP：把钉子送进上一帧裁剪空间</span></div>
+        <div class="dstep-why">由上方已知：上一帧相机在 <code>(0.00, ${CAM_Y.toFixed(2)}, ${CAM_Z.toFixed(2)})</code>，所以钉子 <code>worldPos</code> 相对上一帧相机的偏移为 <code>Δx = ${s2(relX)}</code>、<code>Δy = ${s2(relY)}</code>、距镜头 <strong><code>z = ${relDist.toFixed(2)}m</code></strong>。乘以上方已知的投影缩放 <code>fx = ${fx.toFixed(3)}</code>、<code>fy = ${fy.toFixed(3)}</code>，直接得到 <code>prevCS</code>：</div>
+        <div class="dstep-eq">
+          prevCS.x = (${s2(relX)}) × ${fx.toFixed(3)} = <span class="em">${s2(trace.prevCS.x)}</span>，prevCS.y = (${s2(relY)}) × ${fy.toFixed(3)} = <span class="em">${s2(trace.prevCS.y)}</span>，<span class="em-warn">prevCS.w = ${trace.prevCS.w.toFixed(2)}</span>
+        </div>
+        ${prevMatFold}
+      </div>`;
       html += cardStep(
         2,
         '除以 prevCS.w（透视除法）：近大远小在这里生效！',
@@ -776,6 +820,9 @@ return half4(sum / count, 1.0);`,
       );
     } else {
       const N = state.sampleCount;
+      const rExpr = trace.samples.map(s => s.rgb[0]).join('+');
+      const gExpr = trace.samples.map(s => s.rgb[1]).join('+');
+      const bExpr = trace.samples.map(s => s.rgb[2]).join('+');
       html += cardStep(
         1,
         '先定“总拖尾长度”：固定为 2 × velocity × _BlurSize',
@@ -791,8 +838,8 @@ return half4(sum / count, 1.0);`,
       html += cardStep(
         3,
         `循环抓 ${N} 个颜色相加再除以 ${N}：输出最终模糊像素`,
-        `从当前像素出发，每循环一次把 <code>sampleUV</code> 挪一小步抓当前清晰图颜色（不需上一帧画面），最后等权求平均保证亮度守恒。`,
-        `最终像素 = (点0 + ... + 点${N - 1}) ÷ ${N} = <span class="em">RGB(${trace.avgRGB[0]}, ${trace.avgRGB[1]}, ${trace.avgRGB[2]})</span>`,
+        `从当前像素出发，每循环一次把 <code>sampleUV</code> 挪一小步抓当前清晰图颜色（不需上一帧画面），下方每个色块都标出了具体 RGB，可直接逐通道相加除以 <code>${N}</code> 复算：`,
+        `R=(${rExpr})÷${N}=<span class="em">${trace.avgRGB[0]}</span>，G=(${gExpr})÷${N}=<span class="em">${trace.avgRGB[1]}</span>，B=(${bExpr})÷${N}=<span class="em">${trace.avgRGB[2]}</span>`,
         'highlight'
       );
     }
@@ -802,10 +849,10 @@ return half4(sum / count, 1.0);`,
     if (state.step === 3) {
       swatchRow.hidden = false;
       swatchRow.innerHTML = trace.samples.map((s, idx) =>
-        `<div class="swatch"><div class="swatch-box" style="background:rgb(${s.rgb[0]},${s.rgb[1]},${s.rgb[2]})"></div><span>点${idx}</span></div>`
+        `<div class="swatch"><div class="swatch-box" style="background:rgb(${s.rgb[0]},${s.rgb[1]},${s.rgb[2]})"></div><span>点${idx}</span><span style="font-size:10.5px;">${s.rgb[0]},${s.rgb[1]},${s.rgb[2]}</span></div>`
       ).join('') +
       `<span class="mono" style="font-weight:700;color:var(--accent);padding:0 4px;">=</span>` +
-      `<div class="swatch avg"><div class="swatch-box" style="background:rgb(${trace.avgRGB[0]},${trace.avgRGB[1]},${trace.avgRGB[2]})"></div><span>平均</span></div>`;
+      `<div class="swatch avg"><div class="swatch-box" style="background:rgb(${trace.avgRGB[0]},${trace.avgRGB[1]},${trace.avgRGB[2]})"></div><span>平均</span><span style="font-size:10.5px;">${trace.avgRGB[0]},${trace.avgRGB[1]},${trace.avgRGB[2]}</span></div>`;
     } else {
       swatchRow.hidden = true;
     }
@@ -927,7 +974,7 @@ return half4(sum / count, 1.0);`,
     const invRow3 = [invE[3], invE[7], invE[11], invE[15]];
 
     latestTrace = {
-      hitClip, H, uv, D, invRow3, badDPos, worldPos,
+      hitClip, H, uv, D, invRow3, currVPInv, prevVP, badDPos, worldPos,
       prevCS, prevUV, rawVel, rawSpeed, clamped, vel,
       totalSpan, stepUV, samples, avgRGB,
       distZ: Math.abs(currVirtCam.position.z - worldPos.z),
