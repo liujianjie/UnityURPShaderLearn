@@ -37,7 +37,7 @@
       background: var(--paper);
       font-family: var(--sans);
       font-size: 14.5px;
-      line-height: 1.72;
+      line-height: 1.65;
     }
     a { color: var(--accent); text-underline-offset: .22em; }
     button, input { font: inherit; }
@@ -63,15 +63,15 @@
     .top-links { display: flex; gap: 18px; flex-wrap: wrap; }
 
     /* Hero */
-    .hero { padding: 20px 0 14px; }
+    .hero { padding: 18px 0 12px; }
     .eyebrow { color: var(--accent); font: 700 12px var(--mono); letter-spacing: .08em; }
     h1 {
-      margin: 4px 0 6px;
+      margin: 4px 0 5px;
       font-family: var(--serif);
-      font-size: clamp(22px, 2.6vw, 30px);
+      font-size: clamp(22px, 2.5vw, 29px);
       line-height: 1.25;
     }
-    .hero-sub { color: var(--muted); max-width: 80ch; font-size: 14px; }
+    .hero-sub { color: var(--muted); max-width: 92ch; font-size: 14px; }
 
     /* 4-step tabs */
     .steps {
@@ -81,13 +81,13 @@
       border-radius: 10px;
       overflow: hidden;
       background: #ece8da;
-      margin-bottom: 20px;
+      margin-bottom: 14px;
     }
     .steps button {
       display: flex;
       align-items: center;
       gap: 8px;
-      padding: 12px 16px;
+      padding: 11px 15px;
       border: 0;
       border-bottom: 3px solid transparent;
       background: transparent;
@@ -105,10 +105,26 @@
     }
     .steps b { font: 700 12px var(--mono); color: var(--accent); flex-shrink: 0; }
 
+    /* Known scene parameters strip (eliminates orphan numbers!) */
+    .params-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px 14px;
+      padding: 8px 14px;
+      margin-bottom: 16px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      background: #f0ede0;
+      font: 12px/1.6 var(--mono);
+      color: var(--ink);
+    }
+    .params-bar span { white-space: nowrap; }
+    .params-bar b { color: var(--accent); font-family: var(--sans); font-weight: 700; }
+
     /* Main balanced two-column workspace */
     .workspace {
       display: grid;
-      grid-template-columns: minmax(0, 1.06fr) minmax(0, 1fr);
+      grid-template-columns: minmax(0, 1.04fr) minmax(0, 1fr);
       gap: 24px;
       align-items: start;
       padding-bottom: 40px;
@@ -276,87 +292,205 @@
       background: #0b181b;
     }
 
-    /* Right Spacious Lesson Card */
+    /* Right Picture-First Lesson Card */
     .card {
       background: var(--card);
       border: 1px solid var(--line);
       border-radius: 12px;
-      padding: 24px 26px;
+      padding: 20px 22px;
       display: flex;
       flex-direction: column;
-      gap: 20px;
+      gap: 16px;
     }
-    .step-badge {
-      display: inline-block;
-      font: 700 12px var(--mono);
-      color: var(--accent);
-      background: var(--accent-soft);
-      padding: 3px 10px;
-      border-radius: 99px;
-      margin-bottom: 8px;
-    }
-    .card h2 {
-      font-family: var(--serif);
-      font-size: 22px;
-      line-height: 1.32;
-      margin-bottom: 8px;
-    }
-    .card-lead { color: var(--ink); font-size: 14.5px; }
-
-    /* Focused 1~3 lines of current step HLSL */
-    .focus-code {
-      background: #101d22;
-      color: #e9f7f3;
-      border-radius: 9px;
-      border-left: 4px solid var(--curr);
-      padding: 12px 14px;
-      font: 12.5px/1.65 var(--mono);
-      overflow-x: auto;
-    }
-    .focus-code-cap {
-      font-size: 11.5px;
-      color: #7cc4b4;
-      margin-bottom: 6px;
-      display: flex;
-      justify-content: space-between;
-      gap: 8px;
-    }
-    .focus-code pre { white-space: pre-wrap; overflow-wrap: anywhere; }
-
-    /* Step-by-step Derivation Flow (the heart of readability!) */
-    .deriv-box {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-    .deriv-head {
+    .card-top { display: flex; flex-direction: column; gap: 6px; }
+    .card-top-meta {
       display: flex;
       flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
       gap: 8px;
     }
-    .deriv-head h3 {
-      font-family: var(--serif);
-      font-size: 16.5px;
-      color: var(--ink);
+    .step-badge {
+      display: inline-block;
+      font: 700 11.5px var(--mono);
+      color: var(--accent);
+      background: var(--accent-soft);
+      padding: 3px 10px;
+      border-radius: 99px;
     }
     .target-pill {
-      font: 600 12px var(--mono);
+      font: 600 11.5px var(--mono);
       color: var(--accent);
       background: var(--accent-soft);
       padding: 3px 9px;
       border-radius: 99px;
     }
+    .card h2 {
+      font-family: var(--serif);
+      font-size: 20.5px;
+      line-height: 1.3;
+    }
+    /* One-sentence Click takeaway */
+    .click-line {
+      color: var(--ink);
+      font-size: 14px;
+      font-weight: 600;
+      padding-left: 10px;
+      border-left: 3px solid var(--accent);
+    }
 
+    /* Step Mechanism Picture Panel (The Picture + The What-if) */
+    .diagram-panel {
+      background: var(--sea);
+      border-radius: 11px;
+      overflow: hidden;
+      border: 1px solid var(--sea-line);
+    }
+    .diagram-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px 10px;
+      padding: 8px 12px;
+      background: rgba(7, 22, 25, .72);
+      border-bottom: 1px solid var(--sea-line);
+      font-size: 12px;
+      color: #cfe7e3;
+    }
+    .diagram-head b { color: #fff; font-size: 12.5px; }
+    .diagram-status {
+      font: 700 11.5px var(--mono);
+      color: var(--curr);
+      padding: 2px 8px;
+      border-radius: 99px;
+      background: rgba(78, 230, 184, .12);
+      border: 1px solid rgba(78, 230, 184, .3);
+    }
+    .diagram-status.warn {
+      color: #ff9c9c;
+      background: rgba(255, 107, 107, .16);
+      border-color: rgba(255, 107, 107, .45);
+    }
+    #stepDiagram {
+      width: 100%;
+      aspect-ratio: 520 / 265;
+      display: block;
+      background: #08171b;
+    }
+    .whatif-bar {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 10px 12px;
+      background: #f3efe2;
+      border-top: 1px solid var(--line);
+    }
+    .whatif-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .whatif-btn {
+      border: 1px solid #1f5f4e;
+      background: #fff;
+      color: var(--accent);
+      padding: 5px 11px;
+      border-radius: 7px;
+      font-size: 12.5px;
+      font-weight: 700;
+      transition: background .15s, color .15s, border-color .15s;
+    }
+    .whatif-btn:hover { background: var(--accent-soft); }
+    .whatif-btn.active {
+      background: var(--accent);
+      color: #fff;
+    }
+    .whatif-btn.danger {
+      border-color: #dc2626;
+      color: #b91c1c;
+    }
+    .whatif-btn.danger:hover { background: #fef2f2; }
+    .whatif-btn.danger.active {
+      background: #dc2626;
+      color: #fff;
+    }
+    .whatif-btn.subtle {
+      border-color: var(--line);
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .whatif-btn.subtle:hover { border-color: var(--accent); color: var(--ink); }
+
+    .inline-slider {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1 1 220px;
+      font-size: 12px;
+      color: var(--ink);
+      background: rgba(255, 255, 255, .78);
+      border: 1px solid #d6dacb;
+      border-radius: 7px;
+      padding: 4px 10px;
+    }
+    .inline-slider input[type="range"] { flex: 1; accent-color: var(--accent); margin: 0; min-width: 72px; }
+    .inline-slider output { font-weight: 700; color: var(--accent); }
+
+    .iter-pills {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .iter-pill {
+      border: 1px solid #c9cfc0;
+      background: #fff;
+      color: var(--ink);
+      padding: 2px 8px;
+      border-radius: 6px;
+      font: 600 11.5px var(--mono);
+    }
+    .iter-pill.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    /* Focused 2~5 lines of current step HLSL */
+    .focus-code {
+      background: #101d22;
+      color: #e9f7f3;
+      border-radius: 9px;
+      border-left: 4px solid var(--curr);
+      padding: 10px 13px;
+      font: 12px/1.6 var(--mono);
+      overflow-x: auto;
+    }
+    .focus-code-cap {
+      font-size: 11px;
+      color: #7cc4b4;
+      margin-bottom: 4px;
+    }
+    .focus-code pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+    /* Compact Live Derivation Flow */
+    .deriv-box {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
     .dstep {
       background: #f8f5ec;
       border: 1px solid #d9ddcf;
-      border-radius: 10px;
-      padding: 13px 15px;
+      border-radius: 9px;
+      padding: 10px 13px;
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      gap: 5px;
     }
     .dstep.highlight {
       background: #eef7f3;
@@ -366,66 +500,71 @@
       background: #fff6e8;
       border-color: #ebc987;
     }
+    .dstep.danger {
+      background: #fef2f2;
+      border-color: #f4b6b6;
+    }
     .dstep-title {
       font-weight: 700;
-      font-size: 14px;
+      font-size: 13.5px;
       color: var(--ink);
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 7px;
     }
     .dstep-num {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      width: 21px;
-      height: 21px;
+      width: 20px;
+      height: 20px;
       border-radius: 50%;
       background: var(--accent);
       color: #fff;
-      font: 700 12px var(--mono);
+      font: 700 11.5px var(--mono);
       flex-shrink: 0;
     }
     .dstep.warn .dstep-num { background: #b45309; }
+    .dstep.danger .dstep-num { background: #dc2626; }
     .dstep-why {
       color: var(--muted);
-      font-size: 13.5px;
-      line-height: 1.65;
+      font-size: 13px;
+      line-height: 1.55;
     }
     .dstep-why strong { color: var(--ink); }
     .dstep-eq {
-      margin-top: 2px;
-      padding: 8px 11px;
+      padding: 7px 10px;
       border-radius: 7px;
-      background: rgba(255, 255, 255, .86);
+      background: rgba(255, 255, 255, .88);
       border: 1px solid rgba(24, 52, 45, .1);
-      font: 600 12.5px/1.65 var(--mono);
+      font: 600 12px/1.6 var(--mono);
       color: var(--ink);
       overflow-wrap: anywhere;
     }
     .dstep-eq .em { color: #0e6650; font-weight: 700; }
     .dstep-eq .em-warn { color: #b45309; font-weight: 700; }
+    .dstep-eq .em-bad { color: #dc2626; font-weight: 700; }
 
-    /* 4-component alignment table inside Step 1 */
+    /* Compact alignment / iteration tables */
     table.comp-tbl {
       width: 100%;
       border-collapse: collapse;
-      margin-top: 6px;
-      font: 12px/1.55 var(--mono);
-      background: rgba(255, 255, 255, .92);
+      margin-top: 3px;
+      font: 11.5px/1.45 var(--mono);
+      background: rgba(255, 255, 255, .94);
       border-radius: 7px;
       overflow: hidden;
     }
     table.comp-tbl th, table.comp-tbl td {
       border: 1px solid #d5dacb;
-      padding: 6px 8px;
+      padding: 5px 6px;
       text-align: center;
       font-variant-numeric: tabular-nums;
     }
     table.comp-tbl th {
       background: #eceae0;
       font-family: var(--sans);
-      font-size: 12px;
+      font-size: 11.5px;
       color: var(--ink);
     }
     table.comp-tbl tr.w-row td {
@@ -433,32 +572,48 @@
       font-weight: 700;
       color: #8a4b06;
     }
+    table.comp-tbl tr.hit-row td { background: #fff7df; }
+    table.comp-tbl tr.bad-row td { background: #fee2e2; color: #991b1b; font-weight: 700; }
+    table.comp-tbl tr.focus-row td { outline: 2px solid var(--accent); outline-offset: -2px; }
     table.comp-tbl td.res-col { color: #0e6650; font-weight: 700; }
 
-    /* Known scene parameters strip (eliminates orphan numbers!) */
-    .params-bar {
+    .mini-sw {
+      display: inline-block;
+      width: 14px;
+      height: 14px;
+      border-radius: 3px;
+      border: 1px solid rgba(0, 0, 0, .3);
+      vertical-align: middle;
+      margin-right: 4px;
+    }
+    .avg-bar {
       display: flex;
       flex-wrap: wrap;
-      gap: 6px 14px;
-      padding: 8px 14px;
-      margin-bottom: 14px;
-      border: 1px solid var(--line);
-      border-radius: 9px;
-      background: #f0ede0;
-      font: 12px/1.6 var(--mono);
-      color: var(--ink);
+      align-items: center;
+      gap: 10px;
+      margin-top: 4px;
+      padding: 6px 10px;
+      border-radius: 7px;
+      background: rgba(255, 255, 255, .86);
+      border: 1px solid rgba(24, 52, 45, .12);
+      font: 600 12px var(--mono);
     }
-    .params-bar span { white-space: nowrap; }
-    .params-bar b { color: var(--accent); font-family: var(--sans); font-weight: 700; }
+    .avg-box {
+      width: 34px;
+      height: 22px;
+      border-radius: 5px;
+      border: 2px solid var(--accent);
+      flex-shrink: 0;
+    }
 
-    /* Expandable 4x4 matrix inspector inside derivation cards */
+    /* Expandable 4x4 matrix inspector (default open so zero orphan numbers!) */
     details.mat-fold {
-      margin-top: 6px;
+      margin-top: 4px;
       border: 1px solid #d5dacb;
       border-radius: 7px;
-      background: rgba(255, 255, 255, .75);
-      padding: 6px 10px;
-      font-size: 12px;
+      background: rgba(255, 255, 255, .78);
+      padding: 5px 9px;
+      font-size: 11.5px;
     }
     details.mat-fold summary {
       cursor: pointer;
@@ -468,80 +623,24 @@
     table.mat4 {
       width: 100%;
       border-collapse: collapse;
-      margin-top: 6px;
-      font: 11.5px/1.5 var(--mono);
+      margin-top: 5px;
+      font: 11.5px/1.45 var(--mono);
     }
     table.mat4 td, table.mat4 th {
       border: 1px solid #d5dacb;
-      padding: 4px 6px;
+      padding: 3px 5px;
       text-align: right;
     }
     table.mat4 th { background: #eceae0; text-align: center; font-family: var(--sans); color: var(--muted); }
     table.mat4 tr.hl-row td { background: #fff3d1; font-weight: 700; color: #8a4b06; }
 
-    /* Interactive "What if we forget / D.w ?" button bar */
-    .compare-bar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      padding: 12px 14px;
-      border-radius: 9px;
-      background: #fef2f2;
-      border: 1px solid #f5b8b8;
-      font-size: 13px;
-      color: #7f1d1d;
-    }
-    .toggle-btn {
-      border: 1px solid #dc2626;
-      background: #fff;
-      color: #b91c1c;
-      padding: 6px 12px;
-      border-radius: 7px;
-      font-size: 12.5px;
-      font-weight: 700;
-      transition: background .15s, color .15s;
-    }
-    .toggle-btn.on {
-      background: #dc2626;
-      color: #fff;
-    }
-
-    /* Sample swatches (Step 4) */
-    .swatches {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      padding-top: 6px;
-      align-items: center;
-    }
-    .swatch {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 4px;
-      font: 11.5px var(--mono);
-      color: var(--muted);
-    }
-    .swatch-box {
-      width: 32px;
-      height: 26px;
-      border-radius: 5px;
-      border: 1px solid rgba(0, 0, 0, .28);
-    }
-    .swatch.avg .swatch-box {
-      width: 48px;
-      border: 2px solid var(--accent);
-    }
-
     .try-box {
-      padding: 12px 15px;
+      padding: 10px 13px;
       border-radius: 9px;
       background: var(--warn-bg);
       border: 1px solid var(--warn-line);
       color: var(--warn-ink);
-      font-size: 13.5px;
+      font-size: 13px;
     }
     .try-box b { color: #92400e; }
 
@@ -550,21 +649,21 @@
       border: 1px solid var(--line);
       border-radius: 9px;
       background: #f8f6ee;
-      padding: 10px 14px;
+      padding: 9px 13px;
     }
     details.full-code summary {
       cursor: pointer;
       font-weight: 700;
-      font-size: 13px;
+      font-size: 12.5px;
       color: var(--accent);
     }
     details.full-code pre {
-      margin-top: 10px;
-      padding: 12px;
+      margin-top: 9px;
+      padding: 11px;
       border-radius: 7px;
       background: #101d22;
       color: #dbeee8;
-      font: 12px/1.6 var(--mono);
+      font: 11.5px/1.55 var(--mono);
       overflow-x: auto;
     }
 
@@ -572,16 +671,16 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding-top: 12px;
+      padding-top: 10px;
       border-top: 1px solid var(--line);
     }
     .nav-btn {
       border: 1px solid var(--line);
       background: var(--paper);
       color: var(--ink);
-      padding: 8px 16px;
+      padding: 7px 15px;
       border-radius: 8px;
-      font-size: 13.5px;
+      font-size: 13px;
       font-weight: 600;
     }
     .nav-btn:hover:not(:disabled) { border-color: var(--accent); }
@@ -594,10 +693,13 @@
       .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
     @media (max-width: 620px) {
-      .frame { width: calc(100% - 24px); }
-      .card { padding: 18px 16px; }
+      .frame { width: calc(100% - 20px); }
+      .card { padding: 15px 13px; }
       .ctrl-card, .mini-views { grid-template-columns: 1fr; }
-      .stage-wrap { height: 300px; }
+      .stage-wrap { height: 290px; }
+      .params-bar span { white-space: normal; }
+      table.comp-tbl { font-size: 10.5px; }
+      table.comp-tbl th, table.comp-tbl td { padding: 4px 3px; }
     }
   </style>
 </head>
@@ -615,15 +717,15 @@
   <main class="frame">
     <section class="hero">
       <div class="eyebrow">CHAPTER 13.2 · THREE.JS 3D FRAG() LAB</div>
-      <h1>把 <code>Frag()</code> 拆进 3D 空间：每一步算式从哪来、为什么这么算？</h1>
-      <p class="hero-sub">左侧用真实 Three.js 4×4 矩阵渲染“当前相机 vs 上一帧相机”的双视锥，右侧按 4 步拆清每一步的来龙去脉与实时复算过程（完整源码收在底部折叠区，不挤占阅读空间）。</p>
+      <h1>把 <code>Frag()</code> 拆进 3D 空间：图解每一步怎么算、少一行会坏在哪</h1>
+      <p class="hero-sub">左侧用真实 Three.js 4×4 矩阵渲染双相机视锥，右侧每步配专属机制图、一键反例开关与零黑盒实时复算。</p>
     </section>
 
     <div class="steps" role="tablist" aria-label="Frag 执行步骤">
-      <button type="button" data-step="0" aria-current="step"><b>01</b> 为什么除 D.w 才能得 worldPos</button>
+      <button type="button" data-step="0" aria-current="step"><b>01</b> 除 D.w 还原 worldPos</button>
       <button type="button" data-step="1"><b>02</b> 重投回上一帧相机</button>
-      <button type="button" data-step="2"><b>03</b> 两帧 UV 相减 &amp; 限速</button>
-      <button type="button" data-step="3"><b>04</b> 沿速度线采 N 点平均</button>
+      <button type="button" data-step="2"><b>03</b> UV 相减 &amp; 限速圆</button>
+      <button type="button" data-step="3"><b>04</b> _BlitScaleBias &amp; clamp 采样</button>
     </div>
 
     <div class="params-bar" id="paramsBar"></div>
@@ -651,7 +753,7 @@
             <div class="stage-wrap">
               <canvas id="stage3d"></canvas>
               <div class="labels-overlay" id="labelsOverlay"></div>
-              <div class="stage-tip">拖拽旋转 · 滚轮缩放 · 点击 3D 物体任意表面切换观察像素</div>
+              <div class="stage-tip">拖拽旋转 · 滚轮缩放 · 点击 3D 物体表面切换观察像素</div>
             </div>
 
             <div class="inst-legend">
@@ -712,37 +814,35 @@
         </div>
       </div>
 
-      <!-- 右侧：舒朗的逐步骤因果讲解 + 实时填空算式 -->
+      <!-- 右侧：图主导（Click + Picture + What-if + 零孤儿实算） -->
       <aside class="card-col">
         <div class="card">
-          <div>
-            <span class="step-badge" id="stepBadge">STEP 1 / 4</span>
+          <div class="card-top">
+            <div class="card-top-meta">
+              <span class="step-badge" id="stepBadge">STEP 1 / 4</span>
+              <span class="target-pill" id="traceTargetTag">近处方块 · 距镜头 2.85m</span>
+            </div>
             <h2 id="stepTitle"></h2>
-            <p class="card-lead" id="stepLead"></p>
+            <p class="click-line" id="stepLead"></p>
+          </div>
+
+          <!-- 每步专属 2D 机制图 + 一键反例/对比控件 -->
+          <div class="diagram-panel">
+            <div class="diagram-head">
+              <b id="diagramTitle">机制图</b>
+              <span class="diagram-status" id="diagramStatus">正常</span>
+            </div>
+            <canvas id="stepDiagram"></canvas>
+            <div class="whatif-bar" id="whatifBar"></div>
           </div>
 
           <div class="focus-code">
-            <div class="focus-code-cap">
-              <span id="focusCodeTitle">本步核心代码</span>
-            </div>
+            <div class="focus-code-cap" id="focusCodeTitle">本步核心代码</div>
             <pre id="focusCodeBody"></pre>
           </div>
 
-          <!-- 仅 Step 1 显示：一键对比“忘记除以 D.w 会落在哪” -->
-          <div class="compare-bar" id="dwCompareBar">
-            <span><strong>直观反例：</strong>在 3D 场景里同时标出“没除以 <code>D.w</code> 的错位点 <code>D</code>”，对比它和真实钉子差多远。</span>
-            <button type="button" class="toggle-btn on" id="btnShowBadD">已显示错位点 D（点此隐藏）</button>
-          </div>
-
-          <!-- 分步因果推导卡片（带实时代入数字） -->
-          <div class="deriv-box">
-            <div class="deriv-head">
-              <h3 id="derivHeading">为什么这么算？（实时数字复算）</h3>
-              <span class="target-pill" id="traceTargetTag">近处方块 · 距镜头 2.85m</span>
-            </div>
-            <div id="derivSteps" class="deriv-box"></div>
-            <div class="swatches" id="swatchRow" hidden></div>
-          </div>
+          <!-- 精简零孤儿实时复算卡 -->
+          <div id="derivSteps" class="deriv-box"></div>
 
           <div class="try-box" id="stepTry"></div>
 
@@ -754,25 +854,27 @@ float depth = SampleSceneDepth(viewportUV);
     depth = lerp(UNITY_NEAR_CLIP_VALUE, 1.0, depth);
 #endif
 
-// 1. 从 (viewportUV, depth) 反推 3D 世界坐标（内部：D = InvVP * H; worldPos = D.xyz / D.w;）
+// 1. 反推 3D 世界坐标（内部：D = InvVP * H; worldPos = D.xyz / D.w;）
 float3 worldPos = ComputeWorldSpacePosition(viewportUV, depth, _Chapter13CurrentVPInverse);
 
-// 2. 假定世界点静止，重投回上一帧相机（内部：prevCS = PrevVP * worldPos; prevUV = (prevCS.xy / prevCS.w) * 0.5 + 0.5;）
+// 2. 重投回上一帧相机（内部：prevCS = PrevVP * worldPos; prevUV = (prevCS.xy / prevCS.w) * 0.5 + 0.5;）
 float2 prevViewportUV = ComputeNormalizedDeviceCoordinates(worldPos, _Chapter13PreviousVP);
 
-// 3. 当前 UV - 上一帧 UV = 屏幕速度，并做上限钳制
+// 3. 两帧 UV 相减得速度并限速
 float2 velocity = viewportUV - prevViewportUV;
 float speed = length(velocity);
 if (speed &gt; _Chapter13MaxVelocity) velocity *= _Chapter13MaxVelocity / speed;
 
-// 4. 在当前清晰图上沿速度方向均匀采样 N 次求平均
+// 4. 折算到 _BlitTexture 有效内框，沿速度线均匀采样 N 次并用 clamp 防黑边
 int count = max(_Chapter13SampleCount, 2);
-float2 stepUV = (2.0 * velocity * _BlitScaleBias.xy * _Chapter13BlurSize) / (count - 1);
+float2 texVelocity = velocity * _BlitScaleBias.xy;
+float2 stepUV = (2.0 * texVelocity * _Chapter13BlurSize) / (count - 1);
 float2 sampleUV = input.texcoord;
 half3 sum = SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, sampleUV).rgb;
 for (int it = 1; it &lt; count; it++) {
     sampleUV += stepUV;
-    sum += SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, clamp(sampleUV, float2(0,0), _BlitScaleBias.xy)).rgb;
+    float2 clampedUV = clamp(sampleUV, float2(0.0, 0.0), _BlitScaleBias.xy);
+    sum += SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, clampedUV).rgb;
 }
 return half4(sum / count, 1.0);</pre>
           </details>
@@ -788,6 +890,6 @@ return half4(sum / count, 1.0);</pre>
   </main>
 
   <script src="assets/three-shadowlab.js"></script>
-  <script src="assets/chapter13-depth-motionblur-3d.js?v=3"></script>
+  <script src="assets/chapter13-depth-motionblur-3d.js?v=4"></script>
 </body>
 </html>
