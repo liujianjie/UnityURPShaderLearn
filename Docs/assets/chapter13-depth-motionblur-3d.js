@@ -13,49 +13,62 @@
   const CAM_NEAR = 1.15;
   const CAM_FAR = 14.5;
 
-  // Real Frag() source lines grouped by step (0..3)
-  const FRAG_LINES = [
-    { ln: 25, step: 0, text: 'float2 viewportUV = input.positionCS.xy / _ScaledScreenParams.xy;' },
-    { ln: 27, step: 0, text: 'float depth = SampleSceneDepth(viewportUV);' },
-    { ln: 36, step: 0, text: 'float3 worldPos = ComputeWorldSpacePosition(viewportUV, depth, _Chapter13CurrentVPInverse);' },
-    { ln: 37, step: 1, text: 'float2 prevViewportUV = ComputeNormalizedDeviceCoordinates(worldPos, _Chapter13PreviousVP);' },
-    { ln: 40, step: 2, text: 'float2 velocity = viewportUV - prevViewportUV;' },
-    { ln: 43, step: 2, text: 'float speed = length(velocity);' },
-    { ln: 44, step: 2, text: 'if (speed > _Chapter13MaxVelocity) velocity *= _Chapter13MaxVelocity / speed;' },
-    { ln: 53, step: 3, text: 'int count = max(_Chapter13SampleCount, 2);' },
-    { ln: 55, step: 3, text: 'float2 stepUV = (2.0 * texVelocity * _Chapter13BlurSize) / (count - 1);' },
-    { ln: 59, step: 3, text: 'for (int it = 1; it < count; it++) { sampleUV += stepUV; sum += Sample(_BlitTexture, sampleUV); }' },
-    { ln: 66, step: 3, text: 'return half4(sum / count, 1.0);' }
-  ];
-
   const STEPS = [
     {
-      badge: 'STEP 1 / 4 · 反推 3D 位置',
-      title: '凭当前像素坐标和深度，把 2D 屏幕点“射”回 3D 世界',
-      lead: '后处理拿到的只是一张扁平屏幕图。Frag() 先读取这个像素的视口坐标 viewportUV 和深度 depth，再用当前相机的逆矩阵 CurrentVPInverse 乘回去并除以 D.w，就能找回这个像素实际钉在 3D 场景里的世界坐标 worldPos（金色圆钉）。',
-      tryHtml: '<b>动手试一试：</b>在上方切换「近处方块 / 中景方块 / 远处墙面」（或直接点击 3D 里的任意方块表面），看青色射线如何顺着深度扎在不同距离的物体上，并观察下方 <code>D.w</code> 为什么不等于 1、除以 <code>D.w</code> 后才恢复真实世界坐标。',
-      codeTag: '第 1 段：读深度 & 重建 worldPos'
+      badge: 'STEP 1 / 4 · 反推 3D 位置与 D.w 的身世',
+      title: '为什么乘完逆矩阵还要除以 D.w，才能还原 worldPos？',
+      lead: '核心原因一句话：正向画到屏幕时，GPU 为了“近大远小”曾把整个坐标除以了距镜头深度 w_c；你手里拿到的屏幕点 H 已经被缩小了 w_c 倍。直接乘逆矩阵只会得到“缩小了 w_c 倍的假世界坐标 D”，必须再除以 D.w（正好等于 1 / w_c）才能把缩放还回去。',
+      codeTitle: '本步核心代码（ComputeWorldSpacePosition 内部就是乘逆矩阵 + 除 D.w）',
+      code:
+`float depth = SampleSceneDepth(viewportUV);
+float3 worldPos = ComputeWorldSpacePosition(viewportUV, depth, _Chapter13CurrentVPInverse);
+// ↑ 展开后等价于：
+// float4 D = mul(_Chapter13CurrentVPInverse, H);
+// float3 worldPos = D.xyz / D.w;`,
+      derivHeading: '三步推演：D.w 到底从哪冒出来的？（跟着当前数字复算）',
+      tryHtml: '<b>动手验证：</b>切换上方的「近处方块 (3m)」和「远处墙面 (10.2m)」——观察左侧 3D 场景里的<strong>红色错位点 D</strong>：物体越远，当初被除以的 <code>w_c</code> 越大，没除 <code>D.w</code> 的点就越往原点缩扁，只有除以 <code>D.w</code> 才精准跳回金色钉子 <code>worldPos</code>！'
     },
     {
       badge: 'STEP 2 / 4 · 相机倒带重投影',
-      title: '假定 3D 钉子没动，让上一帧相机重新看它一眼',
-      lead: '现在世界坐标 worldPos 已经钉死在 3D 空间里。Frag() 把它乘以上一帧相机矩阵 PreviousVP 再做透视除法，等价于从橙色“上一帧相机”向同一个金色钉子连一条射线——看射线扎在上一帧画布的哪个位置 prevViewportUV。',
-      tryHtml: '<b>动手试一试：</b>切到「俯视几何」视角，来回拖动「相机一帧横移 ΔX」再对比「近处方块」和「远处墙面」：同样移动相机，近处钉子让两台相机的视线张角很大，远处墙面的两条视线几乎贴在一起！',
-      codeTag: '第 2 段：重投影得 prevViewportUV'
+      title: '同一个 3D 钉子，为什么投回上一帧也要除以 prevCS.w？',
+      lead: '假定这个 3D 钉子本身没动，把它乘以上一帧相机的矩阵 PreviousVP，就相当于从橙色“上一帧相机”重新拍它。乘完矩阵后坐标还在裁剪空间，必须像普通渲染一样再做一次“透视除法（÷ prevCS.w）”产生近大远小，再把 [-1, 1] 换算成 [0, 1] 贴图坐标。',
+      codeTitle: '本步核心代码（ComputeNormalizedDeviceCoordinates 内部展开）',
+      code:
+`float2 prevViewportUV = ComputeNormalizedDeviceCoordinates(worldPos, _Chapter13PreviousVP);
+// ↑ 展开后等价于：
+// float4 prevCS = mul(_Chapter13PreviousVP, float4(worldPos, 1.0));
+// float2 prevNDC = prevCS.xy / prevCS.w;        // 透视除法 -> [-1, 1]
+// float2 prevViewportUV = prevNDC * 0.5 + 0.5;  // 尺子换算 -> [0, 1]`,
+      derivHeading: '三步推演：3D 钉子怎样落到上一帧屏幕上？',
+      tryHtml: '<b>动手验证：</b>点上方「俯视」视角，拖动「相机横移 ΔX」再对比「近处方块」和「远处墙面」：同样移动相机，近处 <code>prevCS.w</code> 小（除以一个小数，偏角被放大），所以上一帧落点甩出老远；远处 <code>prevCS.w</code> 大，落点几乎不动！'
     },
     {
-      badge: 'STEP 3 / 4 · 算速度与限速截断',
-      title: '把两帧落点叠到同一张屏幕上相减，得到像素速度箭头',
-      lead: '把当前青点 viewportUV 减去上一帧橙点 prevViewportUV，就得到这个像素在 [0,1] 屏幕里这一帧滑过的方向和距离 velocity。如果镜头甩得太快，箭头冲出红色虚线圆（_MaxVelocity），就按比例截回圆边防止满屏撕裂。',
-      tryHtml: '<b>动手试一试：</b>把「相机横移 ΔX」拉到 <code>+2.0m</code>，再慢慢调小「限速阈值 _MaxVelocity」到 <code>0.05</code>，看左下角放大镜里红色虚线圆如何把过长箭头截断！',
-      codeTag: '第 3 段：UV 相减 & 限速钳制'
+      badge: 'STEP 3 / 4 · 两帧 UV 相减 & 限速',
+      title: '两帧落点直接相减就是速度，为什么还要多一道限速？',
+      lead: '因为 viewportUV 和 prevViewportUV 都已经换算到了 [0, 1] 贴图空间（不像旧书还在 [-1, 1] 还要再除以 2），直接相减就是像素一帧内滑过的 UV 偏移量。但一旦相机瞬移或甩头太猛，速度过大就会跨过半个屏幕，必须用 _MaxVelocity 把它按比例截短。',
+      codeTitle: '本步核心代码（算速度 + 模长钳制）',
+      code:
+`float2 velocity = viewportUV - prevViewportUV;
+float speed = length(velocity);
+if (speed > _Chapter13MaxVelocity)
+    velocity *= _Chapter13MaxVelocity / speed;`,
+      derivHeading: '三步推演：速度向量与限速截断怎么算？',
+      tryHtml: '<b>动手验证：</b>把「相机横移 ΔX」拉到 <code>+2.0m</code>，再把「限速阈值 _MaxVelocity」往左拖到 <code>0.05</code>——盯着左下角屏幕放大镜，红色虚线圆一缩小，原本冲出去的长箭头立刻被按比例截回圆边！'
     },
     {
       badge: 'STEP 4 / 4 · 沿速度线抓 N 点求平均',
-      title: '不用旧画面，直接在当前图上沿箭头连续踩 N 个点求平均',
-      lead: '最后一段循环把总跨度 2 × velocity × _BlurSize 等分成 N-1 步，从当前像素出发连续抓取 N 个颜色求平均。总长由 _BlurSize 决定，采样密度由 N 决定——所以调高 N 只会抹平重影，不会把尾巴越拉越长。',
-      tryHtml: '<b>动手试一试：</b>先选「近处方块」、把 <code>_BlurSize</code> 拉到 <code>1.30</code>，看 <code>N=3</code> 时 3 个采样点跨过方块边缘露出离散重影；再把 <code>N</code> 拖到 <code>7</code>，看总箭头长度不变但采样点变密、右下整屏模糊瞬间丝滑！',
-      codeTag: '第 4 段：for 循环多点平均'
+      title: '为什么总跨度除以 (N - 1)，加采样数不会把尾巴拉长？',
+      lead: '旧书固定只采 3 次（0、+1 步、+2 步），总跨度是 2 × velocity × _BlurSize。这里把同一段总跨度按 (N - 1) 等分：N = 3 时与原书完全一致；把 N 调高到 7 时，起点终点丝毫不变，只是中间多插了几个采样点，从而把离散重影融成丝滑拖尾。',
+      codeTitle: '本步核心代码（等距多点采样求平均）',
+      code:
+`float2 stepUV = (2.0 * texVelocity * _Chapter13BlurSize) / (count - 1);
+for (int it = 1; it < count; it++) {
+    sampleUV += stepUV;
+    sum += SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, clampedUV).rgb;
+}
+return half4(sum / count, 1.0);`,
+      derivHeading: '三步推演：N 个采样点分别落在哪、抓了什么颜色？',
+      tryHtml: '<b>动手验证：</b>选「近处方块」、把 <code>_BlurSize</code> 拉到 <code>1.30</code>，看 <code>N = 3</code> 时下面 3 个色块跳着抓、右下整屏出现重影；再把 <code>N</code> 拖到 <code>7</code>，看总跨度数字纹丝不动，采样点变密、重影瞬间消失！'
     }
   ];
 
@@ -63,17 +76,17 @@
   const state = {
     step: 0,
     targetKey: 'near',
-    hitWS: new THREE.Vector3(0.28, 1.32, 2.35), // front face of near cube
+    hitWS: new THREE.Vector3(0.28, 1.32, 2.35),
     camDx: 1.2,
     blurSize: 0.5,
     sampleCount: 3,
     maxVelocity: 0.12,
+    showBadD: true,
     playing: false,
     playPhase: 0.72,
     camView: 'iso'
   };
 
-  // Preset 3D surface points (on the front faces of our 3 objects)
   const TARGET_PRESETS = {
     near: { label: '近处方块', point: new THREE.Vector3(0.28, 1.32, 2.35) },
     mid:  { label: '中景方块', point: new THREE.Vector3(-1.35, 1.32, -0.05) },
@@ -103,55 +116,37 @@
   const btnPlay = document.getElementById('btnPlay');
   const btnPrev = document.getElementById('btnPrev');
   const btnNext = document.getElementById('btnNext');
+  const btnShowBadD = document.getElementById('btnShowBadD');
+  const dwCompareBar = document.getElementById('dwCompareBar');
 
   const stepBadge = document.getElementById('stepBadge');
   const stepTitle = document.getElementById('stepTitle');
   const stepLead = document.getElementById('stepLead');
-  const stepTry = document.getElementById('stepTry');
-  const codeStageTag = document.getElementById('codeStageTag');
-  const codeLinesEl = document.getElementById('codeLines');
-  const traceHeading = document.getElementById('traceHeading');
+  const focusCodeTitle = document.getElementById('focusCodeTitle');
+  const focusCodeBody = document.getElementById('focusCodeBody');
+  const derivHeading = document.getElementById('derivHeading');
+  const derivSteps = document.getElementById('derivSteps');
   const traceTargetTag = document.getElementById('traceTargetTag');
-  const traceList = document.getElementById('traceList');
+  const stepTry = document.getElementById('stepTry');
   const swatchRow = document.getElementById('swatchRow');
   const stepCounter = document.getElementById('stepCounter');
   const previewTag = document.getElementById('previewTag');
 
-  // Build Frag code lines once
-  const codeLineEls = FRAG_LINES.map(item => {
-    const div = document.createElement('div');
-    div.className = 'cline';
-    div.dataset.step = String(item.step);
-    const s1 = document.createElement('span');
-    s1.textContent = String(item.ln);
-    const c = document.createElement('code');
-    c.textContent = item.text;
-    div.appendChild(s1);
-    div.appendChild(c);
-    codeLinesEl.appendChild(div);
-    return div;
-  });
-
   // ---------------------------------------------------------------------------
-  // Procedural crisp textures for the 3D scene objects (gives strong blur contrast!)
+  // Procedural textures
   // ---------------------------------------------------------------------------
-  function makeStripeTexture(bg, stripe, repeatX, repeatY) {
+  function makeStripeTexture(bg, stripe) {
     const c = document.createElement('canvas');
     c.width = 128; c.height = 128;
     const g = c.getContext('2d');
     g.fillStyle = bg;
     g.fillRect(0, 0, 128, 128);
     g.fillStyle = stripe;
-    for (let i = 0; i < 4; i++) {
-      g.fillRect(i * 32 + 6, 0, 14, 128);
-    }
+    for (let i = 0; i < 4; i++) g.fillRect(i * 32 + 6, 0, 14, 128);
     g.fillStyle = 'rgba(0,0,0,0.16)';
     g.fillRect(0, 0, 128, 10);
     g.fillRect(0, 118, 128, 10);
-    const tex = new THREE.CanvasTexture(c);
-    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(repeatX || 1, repeatY || 1);
-    return tex;
+    return new THREE.CanvasTexture(c);
   }
 
   function makeCheckerWallTexture() {
@@ -166,17 +161,15 @@
         if ((x + y) % 2 === 0) g.fillRect(x * 32, y * 32, 32, 32);
       }
     }
-    // High-contrast vertical reference pillars on far wall so sharpness vs blur is unmistakable
     g.fillStyle = '#6da3b5';
     g.fillRect(46, 18, 8, 92);
     g.fillRect(124, 18, 8, 92);
     g.fillRect(202, 18, 8, 92);
-    const tex = new THREE.CanvasTexture(c);
-    return tex;
+    return new THREE.CanvasTexture(c);
   }
 
   // ---------------------------------------------------------------------------
-  // Three.js Setup: Main Observer Scene + Offscreen Virtual Camera Scene
+  // Three.js Setup
   // ---------------------------------------------------------------------------
   const renderer = new THREE.WebGLRenderer({ canvas: stageCanvas, antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -185,9 +178,8 @@
   const virtualScene = new THREE.Scene();
   virtualScene.background = new THREE.Color(0x0c1921);
 
-  // Lights for both scenes
   function addLights(sc) {
-    sc.add(new THREE.AmbientLight(0xdceff2, 0.72));
+    sc.add(new THREE.AmbientLight(0xdceff2, 0.74));
     const dir = new THREE.DirectionalLight(0xfff5e4, 0.95);
     dir.position.set(4, 9, 6);
     sc.add(dir);
@@ -198,28 +190,13 @@
   addLights(mainScene);
   addLights(virtualScene);
 
-  // Shared 3D geometry specs (identical in mainScene and virtualScene)
-  const nearMat = new THREE.MeshStandardMaterial({
-    map: makeStripeTexture('#e8643c', '#fff2df', 1, 1),
-    roughness: 0.42
-  });
-  const midMat = new THREE.MeshStandardMaterial({
-    map: makeStripeTexture('#2487b8', '#d7f3ff', 1, 1),
-    roughness: 0.45
-  });
-  const wallMat = new THREE.MeshStandardMaterial({
-    map: makeCheckerWallTexture(),
-    roughness: 0.7
-  });
-  const floorMat = new THREE.MeshStandardMaterial({
-    color: 0x152b31,
-    roughness: 0.85
-  });
+  const nearMat = new THREE.MeshStandardMaterial({ map: makeStripeTexture('#e8643c', '#fff2df'), roughness: 0.42 });
+  const midMat = new THREE.MeshStandardMaterial({ map: makeStripeTexture('#2487b8', '#d7f3ff'), roughness: 0.45 });
+  const wallMat = new THREE.MeshStandardMaterial({ map: makeCheckerWallTexture(), roughness: 0.7 });
+  const floorMat = new THREE.MeshStandardMaterial({ color: 0x152b31, roughness: 0.85 });
 
   const pickables = [];
-
   function populateWorld(sc, recordPickables) {
-    // Ground
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(18, 16), floorMat);
     floor.rotation.x = -Math.PI / 2;
     floor.position.set(0, 0, -0.5);
@@ -231,42 +208,29 @@
       sc.add(grid);
     }
 
-    // 1. Near Cube (z center = 1.9, front face at z = 2.35, dist ~ 2.85m from cam at z=5.2)
     const nearMesh = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.9, 0.9), nearMat);
     nearMesh.position.set(0.35, 0.95, 1.9);
     nearMesh.userData.pickKey = 'near';
     sc.add(nearMesh);
 
-    // 2. Mid Cube (z center = -0.6, front face at z = -0.05, dist ~ 5.25m)
     const midMesh = new THREE.Mesh(new THREE.BoxGeometry(1.15, 2.15, 1.1), midMat);
     midMesh.position.set(-1.35, 1.075, -0.6);
     midMesh.userData.pickKey = 'mid';
     sc.add(midMesh);
 
-    // 3. Far Wall (front face at z = -4.95, dist ~ 10.15m)
     const farWall = new THREE.Mesh(new THREE.BoxGeometry(11.5, 4.4, 0.3), wallMat);
     farWall.position.set(0, 2.2, -5.1);
     farWall.userData.pickKey = 'far';
     sc.add(farWall);
 
-    if (recordPickables) {
-      pickables.push(nearMesh, midMesh, farWall);
-    }
+    if (recordPickables) pickables.push(nearMesh, midMesh, farWall);
   }
   populateWorld(mainScene, true);
   populateWorld(virtualScene, false);
 
-  // Offscreen render targets for exact color + 16-bit depth of virtualScene from currCam
-  const rtColor = new THREE.WebGLRenderTarget(RT_W, RT_H, {
-    minFilter: THREE.LinearFilter,
-    magFilter: THREE.LinearFilter
-  });
-  const rtDepth = new THREE.WebGLRenderTarget(RT_W, RT_H, {
-    minFilter: THREE.NearestFilter,
-    magFilter: THREE.NearestFilter
-  });
+  const rtColor = new THREE.WebGLRenderTarget(RT_W, RT_H, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+  const rtDepth = new THREE.WebGLRenderTarget(RT_W, RT_H, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
 
-  // Custom 16-bit NDC-Z packing material for virtualScene depth pass
   const depthPackMat = new THREE.ShaderMaterial({
     vertexShader: `
       varying float vClipZ;
@@ -282,7 +246,6 @@
       varying float vClipZ;
       varying float vClipW;
       void main() {
-        // ndcZ in [-1, 1] -> [0, 1] packed into 16-bit RG
         float d = clamp((vClipZ / vClipW) * 0.5 + 0.5, 0.0, 1.0);
         float hi = floor(d * 255.0) / 255.0;
         float lo = fract(d * 255.0);
@@ -294,36 +257,27 @@
   const colorPixels = new Uint8Array(RT_W * RT_H * 4);
   const depthPixels = new Uint8Array(RT_W * RT_H * 4);
 
-  // Canvas used as live texture on the 3D Current Camera Near Plane
   const nearPlaneCanvas = document.createElement('canvas');
   nearPlaneCanvas.width = RT_W;
   nearPlaneCanvas.height = RT_H;
   const nearPlaneCtx = nearPlaneCanvas.getContext('2d');
   const nearPlaneTex = new THREE.CanvasTexture(nearPlaneCanvas);
 
-  // Virtual Current & Previous Cameras
   const currVirtCam = new THREE.PerspectiveCamera(CAM_FOV, CAM_ASPECT, CAM_NEAR, CAM_FAR);
   const prevVirtCam = new THREE.PerspectiveCamera(CAM_FOV, CAM_ASPECT, CAM_NEAR, CAM_FAR);
 
-  // ---------------------------------------------------------------------------
-  // 3D Visualization Helpers: Camera Frustums, Rays, World Nail, Sample Dots
-  // ---------------------------------------------------------------------------
   function createCameraRig(colorHex, withScreenTex) {
     const group = new THREE.Group();
-
-    // Camera body icon
     const body = new THREE.Mesh(
       new THREE.BoxGeometry(0.32, 0.22, 0.42),
       new THREE.MeshStandardMaterial({ color: colorHex, emissive: colorHex, emissiveIntensity: 0.25, roughness: 0.35 })
     );
     group.add(body);
 
-    // Near plane size at z = -CAM_NEAR
     const halfH = Math.tan(THREE.MathUtils.degToRad(CAM_FOV * 0.5)) * CAM_NEAR;
     const halfW = halfH * CAM_ASPECT;
     const zN = -CAM_NEAR;
 
-    // Frustum wireframe (eye -> 4 near corners + near rectangle)
     const pts = [
       0, 0, 0, -halfW, -halfH, zN,
       0, 0, 0,  halfW, -halfH, zN,
@@ -336,10 +290,8 @@
     ];
     const wireGeo = new THREE.BufferGeometry();
     wireGeo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
-    const wire = new THREE.LineSegments(wireGeo, new THREE.LineBasicMaterial({ color: colorHex, transparent: true, opacity: 0.9 }));
-    group.add(wire);
+    group.add(new THREE.LineSegments(wireGeo, new THREE.LineBasicMaterial({ color: colorHex, transparent: true, opacity: 0.9 })));
 
-    // Screen plane at z = -CAM_NEAR
     const screenGeo = new THREE.PlaneGeometry(halfW * 2, halfH * 2);
     const screenMat = withScreenTex
       ? new THREE.MeshBasicMaterial({ map: nearPlaneTex, transparent: true, opacity: 0.88, side: THREE.DoubleSide })
@@ -356,11 +308,13 @@
   const currRig = createCameraRig(0x4ee6b8, true);
   const prevRig = createCameraRig(0xffad42, false);
 
-  // Rays (updated per frame via position buffer)
-  function makeLine(colorHex) {
+  function makeLine(colorHex, dashed) {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 0, 0, -1], 3));
-    const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: colorHex, linewidth: 2 }));
+    const mat = dashed
+      ? new THREE.LineDashedMaterial({ color: colorHex, dashSize: 0.18, gapSize: 0.12 })
+      : new THREE.LineBasicMaterial({ color: colorHex });
+    const line = new THREE.Line(geo, mat);
     mainScene.add(line);
     return line;
   }
@@ -369,14 +323,15 @@
     attr.setXYZ(0, a.x, a.y, a.z);
     attr.setXYZ(1, b.x, b.y, b.z);
     attr.needsUpdate = true;
+    if (line.material.isLineDashedMaterial) line.computeLineDistances();
   }
 
-  const currRayLine = makeLine(0x4ee6b8);
-  const prevRayLine = makeLine(0xffad42);
-  const camMoveLine = makeLine(0xffffff);
-  const velOnPlaneLine = makeLine(0xff6b6b);
+  const currRayLine = makeLine(0x4ee6b8, false);
+  const prevRayLine = makeLine(0xffad42, false);
+  const camMoveLine = makeLine(0xffffff, false);
+  const velOnPlaneLine = makeLine(0xff6b6b, false);
+  const badDLinkLine = makeLine(0xff6b6b, true); // Connects un-divided D to real worldPos
 
-  // Marker spheres
   function makeMarker(radius, colorHex) {
     const m = new THREE.Mesh(
       new THREE.SphereGeometry(radius, 18, 14),
@@ -386,12 +341,12 @@
     return m;
   }
 
-  const nailMarker = makeMarker(0.11, 0xffe169);      // worldPos 3D nail
-  const currUvMarker = makeMarker(0.048, 0x4ee6b8);   // viewportUV on curr near plane
-  const prevUvMarker = makeMarker(0.048, 0xffad42);   // prevViewportUV on prev near plane
-  const prevOnCurrMarker = makeMarker(0.042, 0xffad42); // prevViewportUV projected onto curr near plane for Step 3
+  const nailMarker = makeMarker(0.11, 0xffe169);
+  const badDMarker = makeMarker(0.10, 0xff5a5a); // Un-divided D = InvVP * H (wrong scale!)
+  const currUvMarker = makeMarker(0.048, 0x4ee6b8);
+  const prevUvMarker = makeMarker(0.048, 0xffad42);
+  const prevOnCurrMarker = makeMarker(0.042, 0xffad42);
 
-  // Pool of up to 9 sample dot markers on curr near plane (Step 4)
   const sampleMarkers = [];
   for (let i = 0; i < 9; i++) {
     const m = makeMarker(0.036, i === 0 ? 0x4ee6b8 : 0xff6b6b);
@@ -410,17 +365,18 @@
   }
   const tagCurrCam = createTag('当前相机', '#4ee6b8');
   const tagPrevCam = createTag('上一帧相机', '#ffad42');
-  const tagWorldPos = createTag('worldPos (3D钉子)', '#ffe169');
+  const tagWorldPos = createTag('worldPos (除 D.w 后)', '#ffe169');
+  const tagBadD = createTag('未除 D.w 的错位点 D', '#ff7575');
   const tagCurrUV = createTag('viewportUV', '#4ee6b8');
   const tagPrevUV = createTag('prevViewportUV', '#ffad42');
 
-  // Observer camera + lightweight orbit controls
+  // Observer camera + orbit
   const obsCam = new THREE.PerspectiveCamera(42, 1.5, 0.1, 80);
   const orbit = {
     yaw: 0.64,
     pitch: 0.36,
-    dist: 10.2,
-    target: new THREE.Vector3(0.15, 1.25, 1.5),
+    dist: 10.4,
+    target: new THREE.Vector3(0.15, 1.2, 1.45),
     dragging: false,
     moved: false,
     lastX: 0,
@@ -440,8 +396,8 @@
   function setCameraViewPreset(view) {
     state.camView = view;
     if (view === 'iso') {
-      orbit.yaw = 0.64; orbit.pitch = 0.36; orbit.dist = 10.2;
-      orbit.target.set(0.15, 1.25, 1.5);
+      orbit.yaw = 0.64; orbit.pitch = 0.36; orbit.dist = 10.4;
+      orbit.target.set(0.15, 1.2, 1.45);
     } else if (view === 'top') {
       orbit.yaw = 0.0; orbit.pitch = 1.46; orbit.dist = 14.4;
       orbit.target.set(0.0, 1.0, 0.4);
@@ -453,7 +409,6 @@
     updateObsCamera();
   }
 
-  // Pointer drag orbit + click raycast to pick 3D surface point
   const raycaster = new THREE.Raycaster();
   stageCanvas.addEventListener('pointerdown', e => {
     orbit.dragging = true;
@@ -477,7 +432,6 @@
     if (!orbit.dragging) return;
     orbit.dragging = false;
     if (!orbit.moved) {
-      // Pick 3D surface point
       const rect = stageCanvas.getBoundingClientRect();
       const ndcX = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       const ndcY = -((e.clientY - rect.top) / rect.height) * 2 + 1;
@@ -486,7 +440,6 @@
       if (hits.length > 0) {
         const pt = hits[0].point;
         const key = hits[0].object.userData.pickKey || 'near';
-        // Only accept points visible inside currVirtCam viewport
         const testNdc = pt.clone().project(currVirtCam);
         if (Math.abs(testNdc.x) <= 0.96 && Math.abs(testNdc.y) <= 0.96) {
           state.hitWS.copy(pt);
@@ -504,12 +457,11 @@
   }, { passive: false });
 
   // ---------------------------------------------------------------------------
-  // Core Frag() Matrix Math + Offscreen Full-Frame Depth Blur
+  // Frag() Math + Rendering
   // ---------------------------------------------------------------------------
   function uvToNearPlaneWorld(rig, u, v) {
     const { halfW, halfH, zN } = rig.userData;
-    const local = new THREE.Vector3((u * 2 - 1) * halfW, (v * 2 - 1) * halfH, zN);
-    return local.applyMatrix4(rig.matrixWorld);
+    return new THREE.Vector3((u * 2 - 1) * halfW, (v * 2 - 1) * halfH, zN).applyMatrix4(rig.matrixWorld);
   }
 
   function sampleVirtualRGB(u, v) {
@@ -520,12 +472,10 @@
   }
 
   function renderVirtualTargetsAndBlur(currVPInv, prevVP) {
-    // 1. Render current frame color into rtColor
     renderer.setRenderTarget(rtColor);
     renderer.render(virtualScene, currVirtCam);
     renderer.readRenderTargetPixels(rtColor, 0, 0, RT_W, RT_H, colorPixels);
 
-    // 2. Render current frame 16-bit depth into rtDepth
     virtualScene.overrideMaterial = depthPackMat;
     renderer.setRenderTarget(rtDepth);
     renderer.render(virtualScene, currVirtCam);
@@ -533,7 +483,6 @@
     virtualScene.overrideMaterial = null;
     renderer.setRenderTarget(null);
 
-    // 3. Copy colorPixels (WebGL bottom-up) onto nearPlaneCanvas (Canvas top-down)
     const npImg = nearPlaneCtx.createImageData(RT_W, RT_H);
     const dst = npImg.data;
     for (let y = 0; y < RT_H; y++) {
@@ -550,7 +499,6 @@
     nearPlaneCtx.putImageData(npImg, 0, 0);
     nearPlaneTex.needsUpdate = true;
 
-    // 4. Run real per-pixel Frag() algorithm to render cLiveBlur!
     const outW = blurCanvas.width;
     const outH = blurCanvas.height;
     const tmpC = document.createElement('canvas');
@@ -566,7 +514,7 @@
     const maxV = state.maxVelocity;
 
     for (let y = 0; y < RT_H; y++) {
-      const v = (y + 0.5) / RT_H; // bottom-up [0, 1]
+      const v = (y + 0.5) / RT_H;
       const ndcY = v * 2 - 1;
       const canvasRow = (RT_H - 1 - y) * RT_W;
 
@@ -575,11 +523,9 @@
         const ndcX = u * 2 - 1;
         const pIdx = (y * RT_W + x) * 4;
 
-        // Decode 16-bit ndcZ in [-1, 1]
         const d01 = (depthPixels[pIdx] + depthPixels[pIdx + 1] / 255.0) / 255.0;
         const ndcZ = d01 * 2 - 1;
 
-        // D = currVPInv * (ndcX, ndcY, ndcZ, 1)
         const dx = invE[0] * ndcX + invE[4] * ndcY + invE[8] * ndcZ + invE[12];
         const dy = invE[1] * ndcX + invE[5] * ndcY + invE[9] * ndcZ + invE[13];
         const dz = invE[2] * ndcX + invE[6] * ndcY + invE[10] * ndcZ + invE[14];
@@ -587,7 +533,6 @@
         const invW = 1.0 / dw;
         const wx = dx * invW, wy = dy * invW, wz = dz * invW;
 
-        // prevCS = prevVP * (wx, wy, wz, 1)
         const px = prevE[0] * wx + prevE[4] * wy + prevE[8] * wz + prevE[12];
         const py = prevE[1] * wx + prevE[5] * wy + prevE[9] * wz + prevE[13];
         const pw = prevE[3] * wx + prevE[7] * wy + prevE[11] * wz + prevE[15];
@@ -634,8 +579,6 @@
     const w = uvCanvas.width, h = uvCanvas.height;
     ctxUv.clearRect(0, 0, w, h);
     ctxUv.drawImage(nearPlaneCanvas, 0, 0, w, h);
-
-    // Subtle dark veil so markers pop clearly
     ctxUv.fillStyle = 'rgba(7, 22, 25, 0.28)';
     ctxUv.fillRect(0, 0, w, h);
 
@@ -643,15 +586,11 @@
     const [cx, cy] = toPx(trace.uv.x, trace.uv.y);
     const [px, py] = toPx(trace.prevUV.x, trace.prevUV.y);
 
-    // Step 2+: draw previous UV dot & raw arrow
     if (state.step >= 1) {
       ctxUv.strokeStyle = 'rgba(255, 173, 66, 0.85)';
       ctxUv.setLineDash([4, 3]);
       ctxUv.lineWidth = 1.6;
-      ctxUv.beginPath();
-      ctxUv.moveTo(px, py);
-      ctxUv.lineTo(cx, cy);
-      ctxUv.stroke();
+      ctxUv.beginPath(); ctxUv.moveTo(px, py); ctxUv.lineTo(cx, cy); ctxUv.stroke();
       ctxUv.setLineDash([]);
 
       ctxUv.fillStyle = '#ffad42';
@@ -659,37 +598,28 @@
       ctxUv.strokeStyle = '#071619'; ctxUv.lineWidth = 1.5; ctxUv.stroke();
     }
 
-    // Step 3+: draw maxVelocity circle & clamped velocity arrow
     if (state.step >= 2) {
-      const rx = state.maxVelocity * w;
-      const ry = state.maxVelocity * h;
       ctxUv.strokeStyle = trace.clamped ? '#ff6b6b' : 'rgba(255, 107, 107, 0.55)';
       ctxUv.setLineDash([4, 4]);
       ctxUv.lineWidth = 1.5;
       ctxUv.beginPath();
-      ctxUv.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+      ctxUv.ellipse(cx, cy, state.maxVelocity * w, state.maxVelocity * h, 0, 0, Math.PI * 2);
       ctxUv.stroke();
       ctxUv.setLineDash([]);
 
-      // Velocity arrow starting at current point
       const [vxEnd, vyEnd] = toPx(trace.uv.x + trace.vel.x, trace.uv.y + trace.vel.y);
       ctxUv.strokeStyle = '#ff6b6b';
       ctxUv.lineWidth = 2.4;
-      ctxUv.beginPath();
-      ctxUv.moveTo(cx, cy);
-      ctxUv.lineTo(vxEnd, vyEnd);
-      ctxUv.stroke();
+      ctxUv.beginPath(); ctxUv.moveTo(cx, cy); ctxUv.lineTo(vxEnd, vyEnd); ctxUv.stroke();
     }
 
-    // Step 4: draw N sample points along stepUV
     if (state.step >= 3) {
       ctxUv.strokeStyle = 'rgba(255, 225, 105, 0.85)';
       ctxUv.lineWidth = 2;
       ctxUv.beginPath();
       trace.samples.forEach((s, i) => {
         const [sx, sy] = toPx(s.u, s.v);
-        if (i === 0) ctxUv.moveTo(sx, sy);
-        else ctxUv.lineTo(sx, sy);
+        if (i === 0) ctxUv.moveTo(sx, sy); else ctxUv.lineTo(sx, sy);
       });
       ctxUv.stroke();
 
@@ -701,12 +631,10 @@
       });
     }
 
-    // Current UV dot (always visible)
     ctxUv.fillStyle = '#4ee6b8';
     ctxUv.beginPath(); ctxUv.arc(cx, cy, 5.5, 0, Math.PI * 2); ctxUv.fill();
     ctxUv.strokeStyle = '#071619'; ctxUv.lineWidth = 1.6; ctxUv.stroke();
 
-    // Corner legend inside canvas
     ctxUv.font = 'bold 11px "Cascadia Mono", Consolas, monospace';
     ctxUv.fillStyle = '#4ee6b8';
     ctxUv.fillText(`curr (${trace.uv.x.toFixed(2)}, ${trace.uv.y.toFixed(2)})`, 8, 16);
@@ -720,64 +648,138 @@
     }
   }
 
-  // Update right-hand lesson card & live numerical trace
-  function fmt2(v) { return (v >= 0 ? '+' : '') + v.toFixed(3); }
-  function fmt3(v) { return (v >= 0 ? '+' : '') + v.toFixed(2); }
+  function s2(v) { return (v >= 0 ? '+' : '') + v.toFixed(2); }
+  function s3(v) { return (v >= 0 ? '+' : '') + v.toFixed(3); }
 
-  function updateCardAndTrace(trace) {
+  function cardStep(num, title, whyHtml, eqHtml, variant) {
+    return `<div class="dstep ${variant || ''}">
+      <div class="dstep-title"><span class="dstep-num">${num}</span><span>${title}</span></div>
+      <div class="dstep-why">${whyHtml}</div>
+      <div class="dstep-eq">${eqHtml}</div>
+    </div>`;
+  }
+
+  function updateLessonCard(trace) {
     const info = STEPS[state.step];
     stepBadge.textContent = info.badge;
     stepTitle.textContent = info.title;
     stepLead.textContent = info.lead;
+    focusCodeTitle.textContent = info.codeTitle;
+    focusCodeBody.textContent = info.code;
+    derivHeading.textContent = info.derivHeading;
     stepTry.innerHTML = info.tryHtml;
-    codeStageTag.textContent = info.codeTag;
+
     stepCounter.textContent = `${state.step + 1} / 4`;
     btnPrev.disabled = state.step === 0;
     btnNext.disabled = state.step === 3;
+    dwCompareBar.hidden = state.step !== 0;
 
-    codeLineEls.forEach(el => {
-      el.classList.toggle('active', parseInt(el.dataset.step, 10) === state.step);
-    });
+    btnShowBadD.classList.toggle('on', state.showBadD);
+    btnShowBadD.textContent = state.showBadD ? '已显示错位点 D（点此隐藏）' : '在 3D 图中标出错位点 D';
+
     stepBtns.forEach(b => {
-      const on = parseInt(b.dataset.step, 10) === state.step;
-      if (on) b.setAttribute('aria-current', 'step');
+      if (parseInt(b.dataset.step, 10) === state.step) b.setAttribute('aria-current', 'step');
       else b.removeAttribute('aria-current');
     });
 
     const tName = TARGET_PRESETS[state.targetKey]?.label || '自定义表面点';
     traceTargetTag.textContent = `${tName} · 距镜头 ${trace.distZ.toFixed(2)}m`;
 
-    const rows = [];
+    const wc = trace.hitClip.w;
+    let html = '';
+
     if (state.step === 0) {
-      traceHeading.textContent = 'Step 1 实时算值：UV + 深度 → 3D 世界坐标';
-      rows.push(['当前像素 viewportUV', `(${trace.uv.x.toFixed(3)}, ${trace.uv.y.toFixed(3)})`, 'hi']);
-      rows.push(['深度 depth (DX Reversed-Z)', `${trace.revDepth.toFixed(4)}  (NDC Z = ${trace.ndcZ.toFixed(3)})`, '']);
-      rows.push(['乘逆矩阵后 D (未除 w)', `(${fmt3(trace.D.x)}, ${fmt3(trace.D.y)}, ${fmt3(trace.D.z)}, w=${trace.D.w.toFixed(3)})`, 'warn']);
-      rows.push(['除 D.w 得 worldPos', `(${fmt3(trace.worldPos.x)}, ${fmt3(trace.worldPos.y)}, ${fmt3(trace.worldPos.z)})`, 'hi']);
+      html += cardStep(
+        1,
+        '先看“正向渲染”当年干了什么：除以了深度 w_c',
+        `画到屏幕时，GPU 先把真实世界点 <code>worldPos</code> 乘以 <code>VP</code> 得到裁剪坐标 <code>C</code>，其中第 4 格 <strong><code>w_c = ${wc.toFixed(2)}</code></strong>（正好是离镜头的深度距离）。为了实现近大远小，GPU 把整个 <code>C</code> 除以 <code>${wc.toFixed(2)}</code>，变成你现在手里的屏幕坐标 <code>H</code>（第 4 格被迫变成 <code>1</code>）。`,
+        `H = C ÷ <span class="em-warn">${wc.toFixed(2)}</span> = (${s2(trace.H.x)}, ${s2(trace.H.y)}, ${s2(trace.H.z)}, 1.00)`
+      );
+      html += cardStep(
+        2,
+        '反推乘逆矩阵 VP⁻¹：那个“缩小倍数 1 / w_c”会被原样带出来！',
+        `我们手里只有被缩小了 <code>${wc.toFixed(2)}</code> 倍的 <code>H</code>，并不知道当初的 <code>w_c</code> 是多少。直接乘逆矩阵得到 <code>D = VP⁻¹ × (C ÷ ${wc.toFixed(2)}) = worldPos ÷ ${wc.toFixed(2)}</code>。所以 <code>D</code> 整条坐标都被缩小了 <code>${wc.toFixed(2)}</code> 倍，而最妙的是——它的第 4 格 <strong><code>D.w</code> 恰好把 <code>1 ÷ ${wc.toFixed(2)} = ${trace.D.w.toFixed(3)}</code> 给“吐”了出来！</strong>`,
+        `D = VP⁻¹ × H = (${s2(trace.D.x)}, ${s2(trace.D.y)}, ${s2(trace.D.z)}, <span class="em-warn">D.w = ${trace.D.w.toFixed(3)}</span>)  ← 正好 = 1 ÷ ${wc.toFixed(2)}`,
+        'warn'
+      );
+      html += cardStep(
+        3,
+        '除以 D.w：把缩小的倍数还回去，精准复原 worldPos！',
+        `既然 <code>D</code> 的每一格都比真实世界坐标小了 <code>${wc.toFixed(2)}</code> 倍，只要整体除以 <code>D.w (${trace.D.w.toFixed(3)})</code>（等价于乘回 <code>${wc.toFixed(2)}</code>），缩放因子立刻抵消，第 4 格恢复成 <code>1</code>，精准落回方块表面！`,
+        `worldPos = (${s2(trace.D.x)}, ${s2(trace.D.y)}, ${s2(trace.D.z)}) ÷ <span class="em-warn">${trace.D.w.toFixed(3)}</span> = <span class="em">(${s2(trace.worldPos.x)}, ${s2(trace.worldPos.y)}, ${s2(trace.worldPos.z)})</span>`,
+        'highlight'
+      );
     } else if (state.step === 1) {
-      traceHeading.textContent = 'Step 2 实时算值：同一钉子投回上一帧相机';
-      rows.push(['钉死的 worldPos', `(${fmt3(trace.worldPos.x)}, ${fmt3(trace.worldPos.y)}, ${fmt3(trace.worldPos.z)})`, '']);
-      rows.push(['上一帧裁剪坐标 prevCS', `(${fmt3(trace.prevCS.x)}, ${fmt3(trace.prevCS.y)}, w=${trace.prevCS.w.toFixed(2)})`, '']);
-      rows.push(['上一帧落点 prevViewportUV', `(${trace.prevUV.x.toFixed(3)}, ${trace.prevUV.y.toFixed(3)})`, 'warn']);
-      rows.push(['对照：当前落点 viewportUV', `(${trace.uv.x.toFixed(3)}, ${trace.uv.y.toFixed(3)})`, 'hi']);
+      const pndcX = trace.prevCS.x / trace.prevCS.w;
+      const pndcY = trace.prevCS.y / trace.prevCS.w;
+      html += cardStep(
+        1,
+        '乘上一帧矩阵 PreviousVP：把钉子送进上一帧裁剪空间',
+        `假定场景物体没动，把刚复原出来的 <code>worldPos</code> 补上 <code>w=1</code>，乘以上一帧相机的 <code>PreviousVP</code>，得到上一帧裁剪坐标 <code>prevCS</code>（此时还未除以距离，第 4 格 <code>w = ${trace.prevCS.w.toFixed(2)}</code> 就是它在上一帧离镜头的距离）。`,
+        `prevCS = PrevVP × (${s2(trace.worldPos.x)}, ${s2(trace.worldPos.y)}, ${s2(trace.worldPos.z)}, 1) = (${s2(trace.prevCS.x)}, ${s2(trace.prevCS.y)}, ..., <span class="em-warn">w=${trace.prevCS.w.toFixed(2)}</span>)`
+      );
+      html += cardStep(
+        2,
+        '除以 prevCS.w（透视除法）：近大远小在这里生效！',
+        `把 <code>prevCS.xy</code> 除以 <code>prevCS.w (${trace.prevCS.w.toFixed(2)})</code> 才落到 <code>[-1, 1]</code> 的上一帧屏幕里。<strong>距离越近，分母越小，横向偏移被放得越大</strong>；距离越远，分母越大，屏幕落点几乎不偏。`,
+        `prevNDC = (${s2(trace.prevCS.x)}, ${s2(trace.prevCS.y)}) ÷ <span class="em-warn">${trace.prevCS.w.toFixed(2)}</span> = (${s3(pndcX)}, ${s3(pndcY)})`,
+        'warn'
+      );
+      html += cardStep(
+        3,
+        '尺子换算（× 0.5 + 0.5）：从 [-1, 1] 换到 [0, 1] 贴图坐标',
+        `为了能直接跟当前帧的 <code>viewportUV</code> 相减，把宽 <code>2</code> 的 <code>[-1, 1]</code> 缩半加半，得到上一帧的 <code>[0, 1]</code> 视口坐标。`,
+        `prevViewportUV = (${s3(pndcX)}, ${s3(pndcY)}) × 0.5 + 0.5 = <span class="em">(${trace.prevUV.x.toFixed(3)}, ${trace.prevUV.y.toFixed(3)})</span>`,
+        'highlight'
+      );
     } else if (state.step === 2) {
-      traceHeading.textContent = 'Step 3 实时算值：两帧 UV 相减 & 限速';
-      rows.push(['原始速度 curr - prev', `(${fmt2(trace.rawVel.x)}, ${fmt2(trace.rawVel.y)})`, '']);
-      rows.push(['速度模长 length(velocity)', `${trace.rawSpeed.toFixed(4)}  (上限 ${state.maxVelocity.toFixed(2)})`, trace.clamped ? 'warn' : '']);
-      rows.push(['限速状态', trace.clamped ? '已触发截断！箭头按比例缩回圆边' : '未超上限，保持原速度', trace.clamped ? 'warn' : 'hi']);
-      rows.push(['最终 velocity', `(${fmt2(trace.vel.x)}, ${fmt2(trace.vel.y)})`, 'hi']);
+      html += cardStep(
+        1,
+        '两帧落点直接相减：得到 [0, 1] 空间的原始滑动速度',
+        `当前帧和上一帧都已经换算到同一套 <code>[0, 1]</code> 视口尺子，所以直接相减就是本像素这一帧在屏幕上滑过的比例（不再需要旧书里从 [-1,1] 换算的 <code>÷ 2.0</code>）。`,
+        `rawVel = (${trace.uv.x.toFixed(3)}, ${trace.uv.y.toFixed(3)}) − (${trace.prevUV.x.toFixed(3)}, ${trace.prevUV.y.toFixed(3)}) = <span class="em">(${s3(trace.rawVel.x)}, ${s3(trace.rawVel.y)})</span>`
+      );
+      html += cardStep(
+        2,
+        '测箭头长度 length(velocity)：判断是否超速',
+        `用勾股定理算出这根箭头有多长（占屏幕宽度的比例），和面板上限 <code>_MaxVelocity = ${state.maxVelocity.toFixed(2)}</code> 比较。`,
+        `speed = √(${trace.rawVel.x.toFixed(3)}² + ${trace.rawVel.y.toFixed(3)}²) = <span class="${trace.clamped ? 'em-warn' : 'em'}">${trace.rawSpeed.toFixed(4)}</span>  ${trace.clamped ? '&gt; 上限 ' + state.maxVelocity.toFixed(2) + '（超速！）' : '≤ 上限 ' + state.maxVelocity.toFixed(2) + '（安全）'}`,
+        trace.clamped ? 'warn' : ''
+      );
+      html += cardStep(
+        3,
+        trace.clamped ? '按比例缩回圆边：方向不变，长度压回 _MaxVelocity' : '未超上限：原样保留速度向量',
+        trace.clamped
+          ? `把速度乘以缩放比 <code>${state.maxVelocity.toFixed(2)} ÷ ${trace.rawSpeed.toFixed(4)} = ${(state.maxVelocity / trace.rawSpeed).toFixed(3)}</code>，方向保持完全一致，但长度精准压回红圈边缘，防止瞬移撕裂。`
+          : `当前箭头还在红圈内部，直接进入下一步采样。试着调小上方 <code>_MaxVelocity</code> 观察触发截断。`,
+        `velocity = <span class="em">(${s3(trace.vel.x)}, ${s3(trace.vel.y)})</span>`,
+        'highlight'
+      );
     } else {
-      traceHeading.textContent = `Step 4 实时算值：沿速度线采 ${state.sampleCount} 点平均`;
-      rows.push(['总模糊跨度 2*vel*blurSize', `(${fmt2(trace.totalSpan.x)}, ${fmt2(trace.totalSpan.y)})`, '']);
-      rows.push(['每步偏移 stepUV (÷ ' + (state.sampleCount - 1) + ')', `(${fmt2(trace.stepUV.x)}, ${fmt2(trace.stepUV.y)})`, 'hi']);
-      rows.push(['最终平均色 sum / ' + state.sampleCount, `RGB(${trace.avgRGB[0]}, ${trace.avgRGB[1]}, ${trace.avgRGB[2]})`, 'hi']);
+      const N = state.sampleCount;
+      html += cardStep(
+        1,
+        '先定“总拖尾长度”：固定为 2 × velocity × _BlurSize',
+        `之所以乘 <code>2</code>，是为了让 <code>N = 3</code> 时每步正好是 <code>1 × velocity × _BlurSize</code>（与《入门精要》完全一致）。后续无论把 <code>N</code> 调多高，总长度都锁定不变。`,
+        `totalSpan = 2 × (${s3(trace.vel.x)}, ${s3(trace.vel.y)}) × ${state.blurSize.toFixed(2)} = <span class="em">(${s3(trace.totalSpan.x)}, ${s3(trace.totalSpan.y)})</span>`
+      );
+      html += cardStep(
+        2,
+        `把总长度按 (N - 1) = ${N - 1} 段等分：算出每步步距 stepUV`,
+        `<code>${N}</code> 个点之间有 <code>${N - 1}</code> 段间隔。调大 <code>N</code> 会把单步 <code>stepUV</code> 变小、点排得更密，所以离散重影会自然消失。`,
+        `stepUV = (${s3(trace.totalSpan.x)}, ${s3(trace.totalSpan.y)}) ÷ ${N - 1} = <span class="em">(${s3(trace.stepUV.x)}, ${s3(trace.stepUV.y)})</span>`
+      );
+      html += cardStep(
+        3,
+        `循环抓 ${N} 个颜色相加再除以 ${N}：输出最终模糊像素`,
+        `从当前像素出发，每循环一次把 <code>sampleUV</code> 挪一小步抓当前清晰图颜色（不需上一帧画面），最后等权求平均保证亮度守恒。`,
+        `最终像素 = (点0 + ... + 点${N - 1}) ÷ ${N} = <span class="em">RGB(${trace.avgRGB[0]}, ${trace.avgRGB[1]}, ${trace.avgRGB[2]})</span>`,
+        'highlight'
+      );
     }
 
-    traceList.innerHTML = rows.map(([k, v, cls]) =>
-      `<div class="kv"><span class="kv-k">${k}</span><span class="kv-v ${cls}">${v}</span></div>`
-    ).join('');
+    derivSteps.innerHTML = html;
 
-    // Swatches for Step 4
     if (state.step === 3) {
       swatchRow.hidden = false;
       swatchRow.innerHTML = trace.samples.map((s, idx) =>
@@ -797,7 +799,6 @@
   let latestTrace = null;
 
   function recomputeAndDraw() {
-    // 1. Position Virtual Cameras (pure horizontal pan matching clean parallax intuition)
     prevVirtCam.position.set(0, CAM_Y, CAM_Z);
     prevVirtCam.lookAt(0, CAM_Y, -5);
     prevVirtCam.updateMatrixWorld();
@@ -808,7 +809,6 @@
     currVirtCam.updateMatrixWorld();
     currVirtCam.updateProjectionMatrix();
 
-    // Sync 3D visual rigs
     currRig.position.copy(currVirtCam.position);
     currRig.quaternion.copy(currVirtCam.quaternion);
     currRig.updateMatrixWorld();
@@ -817,39 +817,36 @@
     prevRig.quaternion.copy(prevVirtCam.quaternion);
     prevRig.updateMatrixWorld();
 
-    // Exact VP matrices
     const currVP = new THREE.Matrix4().multiplyMatrices(currVirtCam.projectionMatrix, currVirtCam.matrixWorldInverse);
     const currVPInv = currVP.clone().invert();
     const prevVP = new THREE.Matrix4().multiplyMatrices(prevVirtCam.projectionMatrix, prevVirtCam.matrixWorldInverse);
 
-    // Render virtual scene color + depth + live full-frame blur
     renderVirtualTargetsAndBlur(currVPInv, prevVP);
 
-    // 2. Run Frag() step-by-step on the selected 3D surface point hitWS
+    // Step 1 forward & inverse verification
     const hitClip = new THREE.Vector4(state.hitWS.x, state.hitWS.y, state.hitWS.z, 1.0).applyMatrix4(currVP);
     const ndcX = hitClip.x / hitClip.w;
     const ndcY = hitClip.y / hitClip.w;
     const ndcZ = hitClip.z / hitClip.w;
     const uv = new THREE.Vector2(ndcX * 0.5 + 0.5, ndcY * 0.5 + 0.5);
-    const revDepth = 1.0 - (ndcZ * 0.5 + 0.5); // DX11 Reversed-Z value (1 near, 0 far)
 
-    // Step 1: Inverse matrix reconstruction (explicitly keeping D before / D.w)
     const H = new THREE.Vector4(uv.x * 2 - 1, uv.y * 2 - 1, ndcZ, 1.0);
     const D = H.clone().applyMatrix4(currVPInv);
+    const badDPos = new THREE.Vector3(D.x, D.y, D.z);
     const worldPos = new THREE.Vector3(D.x / D.w, D.y / D.w, D.z / D.w);
 
-    // Step 2: Reproject worldPos into previous frame camera
+    // Step 2 reprojection
     const prevCS = new THREE.Vector4(worldPos.x, worldPos.y, worldPos.z, 1.0).applyMatrix4(prevVP);
     const prevUV = new THREE.Vector2((prevCS.x / prevCS.w) * 0.5 + 0.5, (prevCS.y / prevCS.w) * 0.5 + 0.5);
 
-    // Step 3: UV difference & maxVelocity clamp
+    // Step 3 velocity & clamp
     const rawVel = new THREE.Vector2(uv.x - prevUV.x, uv.y - prevUV.y);
     const rawSpeed = rawVel.length();
     const clamped = rawSpeed > state.maxVelocity;
     const vel = rawVel.clone();
     if (clamped) vel.multiplyScalar(state.maxVelocity / rawSpeed);
 
-    // Step 4: N samples along velocity
+    // Step 4 N samples
     const N = state.sampleCount;
     const totalSpan = vel.clone().multiplyScalar(2.0 * state.blurSize);
     const stepUV = totalSpan.clone().divideScalar(N - 1);
@@ -864,7 +861,7 @@
     }
     const avgRGB = [Math.round(sr / N), Math.round(sg / N), Math.round(sb / N)];
 
-    // 3. Update 3D markers & visibility by step
+    // Update 3D markers
     const currPlanePt = uvToNearPlaneWorld(currRig, uv.x, uv.y);
     const prevPlanePt = uvToNearPlaneWorld(prevRig, prevUV.x, prevUV.y);
     const prevProjectedOnCurr = uvToNearPlaneWorld(currRig, prevUV.x, prevUV.y);
@@ -872,6 +869,13 @@
     nailMarker.position.copy(worldPos);
     currUvMarker.position.copy(currPlanePt);
     setLinePts(currRayLine, currVirtCam.position, worldPos);
+
+    // Step 1 wrong un-divided point D
+    const showBadD = state.step === 0 && state.showBadD;
+    badDMarker.visible = showBadD;
+    badDLinkLine.visible = showBadD;
+    badDMarker.position.copy(badDPos);
+    setLinePts(badDLinkLine, badDPos, worldPos);
 
     const showPrev = state.step >= 1;
     prevRig.visible = showPrev;
@@ -883,7 +887,6 @@
     setLinePts(prevRayLine, prevVirtCam.position, worldPos);
     setLinePts(camMoveLine, prevVirtCam.position, currVirtCam.position);
 
-    // Step 3: show velocity segment on current screen plane
     const showVel = state.step >= 2;
     velOnPlaneLine.visible = showVel;
     prevOnCurrMarker.visible = state.step === 2;
@@ -891,7 +894,6 @@
     const velEndPlanePt = uvToNearPlaneWorld(currRig, Math.max(0, Math.min(1, uv.x + vel.x)), Math.max(0, Math.min(1, uv.y + vel.y)));
     setLinePts(velOnPlaneLine, currPlanePt, velEndPlanePt);
 
-    // Step 4: show N sample dots on current screen plane
     sampleMarkers.forEach((m, i) => {
       if (state.step === 3 && i < N) {
         m.visible = true;
@@ -902,7 +904,7 @@
     });
 
     latestTrace = {
-      uv, revDepth, ndcZ, D, worldPos,
+      hitClip, H, uv, D, badDPos, worldPos,
       prevCS, prevUV, rawVel, rawSpeed, clamped, vel,
       totalSpan, stepUV, samples, avgRGB,
       distZ: Math.abs(currVirtCam.position.z - worldPos.z),
@@ -910,10 +912,9 @@
     };
 
     drawUvInspector(latestTrace);
-    updateCardAndTrace(latestTrace);
+    updateLessonCard(latestTrace);
   }
 
-  // Project 3D world point to 2D overlay tag
   function placeTag(el, worldVec, visible) {
     if (!visible) { el.style.display = 'none'; return; }
     const p = worldVec.clone().project(obsCam);
@@ -955,22 +956,20 @@
     renderer.render(mainScene, obsCam);
 
     if (latestTrace) {
-      placeTag(tagCurrCam, currVirtCam.position.clone().add(new THREE.Vector3(0.28, -0.42, 0.25)), true);
-      placeTag(tagPrevCam, prevVirtCam.position.clone().add(new THREE.Vector3(-0.32, -0.42, 0.25)), state.step >= 1);
-      placeTag(tagWorldPos, latestTrace.worldPos.clone().add(new THREE.Vector3(0, 0.32, 0)), true);
-      placeTag(tagCurrUV, latestTrace.currPlanePt.clone().add(new THREE.Vector3(0, 0.38, 0)), state.step === 0);
-      placeTag(tagPrevUV, latestTrace.prevPlanePt.clone().add(new THREE.Vector3(0, 0.38, 0)), state.step === 1);
+      placeTag(tagCurrCam, currVirtCam.position.clone().add(new THREE.Vector3(0.32, -0.44, 0.25)), true);
+      placeTag(tagPrevCam, prevVirtCam.position.clone().add(new THREE.Vector3(-0.34, -0.44, 0.25)), state.step >= 1);
+      placeTag(tagWorldPos, latestTrace.worldPos.clone().add(new THREE.Vector3(0, 0.34, 0)), true);
+      placeTag(tagBadD, latestTrace.badDPos.clone().add(new THREE.Vector3(0, -0.34, 0)), state.step === 0 && state.showBadD);
+      placeTag(tagCurrUV, latestTrace.currPlanePt.clone().add(new THREE.Vector3(0, 0.42, 0)), state.step === 0);
+      placeTag(tagPrevUV, latestTrace.prevPlanePt.clone().add(new THREE.Vector3(0, 0.42, 0)), state.step === 1);
     }
   }
 
-  // ---------------------------------------------------------------------------
-  // Event Wiring
-  // ---------------------------------------------------------------------------
+  // Wiring
   function setStep(idx) {
     state.step = Math.max(0, Math.min(3, idx));
     recomputeAndDraw();
   }
-
   stepBtns.forEach(b => b.addEventListener('click', () => setStep(parseInt(b.dataset.step, 10))));
   btnPrev.addEventListener('click', () => setStep(state.step - 1));
   btnNext.addEventListener('click', () => setStep(state.step + 1));
@@ -991,6 +990,11 @@
     btnPlay.classList.toggle('play-on', state.playing);
   });
 
+  btnShowBadD.addEventListener('click', () => {
+    state.showBadD = !state.showBadD;
+    recomputeAndDraw();
+  });
+
   slCamDx.addEventListener('input', () => {
     state.playing = false;
     btnPlay.textContent = '▶ 摆动相机';
@@ -999,26 +1003,22 @@
     outCamDx.textContent = (state.camDx >= 0 ? '+' : '') + state.camDx.toFixed(2) + ' m';
     recomputeAndDraw();
   });
-
   slBlur.addEventListener('input', () => {
     state.blurSize = parseFloat(slBlur.value);
     outBlur.textContent = state.blurSize.toFixed(2);
     recomputeAndDraw();
   });
-
   slSamples.addEventListener('input', () => {
     state.sampleCount = parseInt(slSamples.value, 10);
     outSamples.textContent = state.sampleCount + ' 次';
     recomputeAndDraw();
   });
-
   slMaxVel.addEventListener('input', () => {
     state.maxVelocity = parseFloat(slMaxVel.value);
     outMaxVel.textContent = state.maxVelocity.toFixed(2);
     recomputeAndDraw();
   });
 
-  // Init
   setCameraViewPreset('iso');
   resizeIfNeeded();
   recomputeAndDraw();

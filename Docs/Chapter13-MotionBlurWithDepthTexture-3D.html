@@ -7,21 +7,23 @@
   <style>
     :root {
       color-scheme: light;
-      --paper: #f4f0e4;
-      --card: #fdfbf3;
-      --ink: #18342d;
-      --muted: #52685f;
-      --line: #cbd2c2;
+      --paper: #f5f2e8;
+      --card: #fdfcf7;
+      --ink: #17302a;
+      --muted: #526860;
+      --line: #d1d6c8;
       --sea: #0d2226;
       --sea-deep: #071619;
       --sea-line: #21444a;
-      --accent: #216150;
-      --accent-soft: #e3efe9;
+      --accent: #1f5f4e;
+      --accent-soft: #e6f1ec;
       --curr: #4ee6b8;
       --prev: #ffad42;
       --nail: #ffe169;
       --vel: #ff6b6b;
-      --sky: #59c6ff;
+      --warn-bg: #fff8e6;
+      --warn-line: #e9d298;
+      --warn-ink: #7c4a08;
       --serif: "Noto Serif SC", "Source Han Serif SC", STZhongsong, Georgia, serif;
       --sans: "Microsoft YaHei UI", "PingFang SC", "Noto Sans CJK SC", system-ui, sans-serif;
       --mono: "Cascadia Mono", "IBM Plex Mono", Consolas, ui-monospace, monospace;
@@ -34,8 +36,8 @@
       color: var(--ink);
       background: var(--paper);
       font-family: var(--sans);
-      font-size: 14px;
-      line-height: 1.6;
+      font-size: 14.5px;
+      line-height: 1.72;
     }
     a { color: var(--accent); text-underline-offset: .22em; }
     button, input { font: inherit; }
@@ -43,12 +45,12 @@
     code, output, .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
     h1, h2, h3, p, pre { margin: 0; }
 
-    .frame { width: min(1320px, calc(100% - 32px)); margin-inline: auto; }
+    .frame { width: min(1420px, calc(100% - 40px)); margin-inline: auto; }
 
-    /* Top bar */
-    .topbar { border-bottom: 1px solid var(--line); background: rgba(253, 251, 243, .82); font-size: 13px; }
+    /* Topbar */
+    .topbar { border-bottom: 1px solid var(--line); background: rgba(253, 252, 247, .88); font-size: 13px; }
     .topbar .frame {
-      min-height: 44px;
+      min-height: 46px;
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -58,41 +60,44 @@
     .topbar a { text-decoration: none; color: var(--muted); }
     .topbar a.brand { font-weight: 700; color: var(--ink); }
     .topbar a:hover { color: var(--ink); text-decoration: underline; }
-    .top-links { display: flex; gap: 16px; flex-wrap: wrap; }
+    .top-links { display: flex; gap: 18px; flex-wrap: wrap; }
 
     /* Hero */
-    .hero { padding: 16px 0 12px; }
+    .hero { padding: 20px 0 14px; }
     .eyebrow { color: var(--accent); font: 700 12px var(--mono); letter-spacing: .08em; }
     h1 {
       margin: 4px 0 6px;
       font-family: var(--serif);
-      font-size: clamp(22px, 2.8vw, 32px);
-      line-height: 1.22;
+      font-size: clamp(22px, 2.6vw, 30px);
+      line-height: 1.25;
     }
-    .hero-sub { color: var(--muted); max-width: 78ch; }
+    .hero-sub { color: var(--muted); max-width: 80ch; font-size: 14px; }
 
-    /* 4-step Frag tabs */
+    /* 4-step tabs */
     .steps {
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
-      border-block: 1px solid var(--line);
-      background: #ece8d9;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      overflow: hidden;
+      background: #ece8da;
+      margin-bottom: 20px;
     }
     .steps button {
       display: flex;
       align-items: center;
       gap: 8px;
-      padding: 11px 14px;
+      padding: 12px 16px;
       border: 0;
       border-bottom: 3px solid transparent;
       background: transparent;
       color: var(--muted);
-      font-size: 13px;
+      font-size: 13.5px;
       font-weight: 700;
       text-align: left;
       transition: background .15s, color .15s;
     }
-    .steps button:hover { background: #e2e6d7; color: var(--ink); }
+    .steps button:hover { background: #e2e6d8; color: var(--ink); }
     .steps button[aria-current="step"] {
       color: var(--ink);
       background: var(--card);
@@ -100,43 +105,49 @@
     }
     .steps b { font: 700 12px var(--mono); color: var(--accent); flex-shrink: 0; }
 
-    /* Main two-column workspace */
+    /* Main balanced two-column workspace */
     .workspace {
       display: grid;
-      grid-template-columns: minmax(0, 1.32fr) minmax(380px, 1fr);
-      gap: 18px;
+      grid-template-columns: minmax(0, 1.06fr) minmax(0, 1fr);
+      gap: 24px;
       align-items: start;
-      padding: 16px 0 32px;
+      padding-bottom: 40px;
     }
     .stage-col, .card-col { min-width: 0; }
 
-    /* Left 3D Instrument */
+    /* Left sticky 3D column */
+    .stage-sticky {
+      position: sticky;
+      top: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
     .instrument {
       background: var(--sea);
       color: #eaf5ee;
-      border-radius: 10px;
+      border-radius: 12px;
       overflow: hidden;
-      box-shadow: 0 12px 28px rgba(13, 34, 38, .18);
-      position: sticky;
-      top: 12px;
+      box-shadow: 0 10px 26px rgba(13, 34, 38, .15);
     }
     .inst-head {
       display: flex;
       flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
-      gap: 8px 10px;
+      gap: 8px 12px;
       padding: 10px 14px;
       border-bottom: 1px solid var(--sea-line);
-      background: rgba(7, 22, 25, .65);
+      background: rgba(7, 22, 25, .68);
     }
     .inst-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
     .inst-label { font-size: 12px; color: #8fb3b0; margin-right: 2px; }
     .chip {
       border: 1px solid var(--sea-line);
-      background: rgba(255, 255, 255, .04);
-      color: #cfe6e2;
-      padding: 4px 9px;
+      background: rgba(255, 255, 255, .05);
+      color: #d3e9e5;
+      padding: 4px 10px;
       border-radius: 6px;
       font-size: 12px;
       transition: background .15s, border-color .15s;
@@ -157,7 +168,7 @@
 
     .stage-wrap {
       position: relative;
-      height: 430px;
+      height: 390px;
       background: radial-gradient(ellipse at 50% 35%, #16373f 0%, var(--sea-deep) 78%);
       overflow: hidden;
     }
@@ -170,46 +181,39 @@
     }
     #stage3d:active { cursor: grabbing; }
 
-    .labels-overlay {
-      position: absolute;
-      inset: 0;
-      pointer-events: none;
-      overflow: hidden;
-    }
+    .labels-overlay { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
     .tag3d {
       position: absolute;
       transform: translate(-50%, -120%);
-      padding: 2px 7px;
-      border-radius: 4px;
-      font: 700 11.5px/1.4 var(--mono);
-      background: rgba(7, 22, 25, .86);
-      border: 1px solid rgba(255, 255, 255, .18);
+      padding: 2px 8px;
+      border-radius: 5px;
+      font: 700 11.5px/1.45 var(--mono);
+      background: rgba(7, 22, 25, .88);
+      border: 1px solid rgba(255, 255, 255, .2);
       white-space: nowrap;
-      box-shadow: 0 2px 8px rgba(0,0,0,.35);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, .35);
     }
-
     .stage-tip {
       position: absolute;
-      left: 10px;
-      bottom: 8px;
-      padding: 3px 8px;
+      left: 12px;
+      bottom: 10px;
+      padding: 3px 9px;
       border-radius: 5px;
-      background: rgba(7, 22, 25, .75);
+      background: rgba(7, 22, 25, .76);
       color: #9ec0bc;
       font-size: 11.5px;
       pointer-events: none;
     }
 
-    /* Legend + Shared sliders inside instrument footer */
     .inst-legend {
       display: flex;
       flex-wrap: wrap;
-      gap: 6px 14px;
-      padding: 8px 14px;
+      gap: 6px 16px;
+      padding: 9px 14px;
       border-top: 1px solid var(--sea-line);
       font-size: 12px;
-      color: #b4d1cd;
-      background: rgba(7, 22, 25, .45);
+      color: #b7d4d0;
+      background: rgba(7, 22, 25, .52);
     }
     .dot {
       display: inline-block;
@@ -220,45 +224,46 @@
       vertical-align: middle;
     }
 
-    .inst-controls {
+    /* Light spacious controls panel */
+    .ctrl-card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 14px 16px;
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 10px 18px;
-      padding: 12px 14px 14px;
-      border-top: 1px solid var(--sea-line);
-      background: rgba(7, 22, 25, .72);
+      gap: 12px 20px;
     }
-    .ctrl { display: flex; flex-direction: column; gap: 3px; }
+    .ctrl { display: flex; flex-direction: column; gap: 4px; }
     .ctrl-top {
       display: flex;
       justify-content: space-between;
       align-items: baseline;
-      font-size: 12px;
-      color: #b5d2ce;
+      font-size: 12.5px;
+      color: var(--muted);
     }
-    .ctrl-top output { color: var(--curr); font-weight: 700; }
-    .ctrl input[type="range"] { width: 100%; accent-color: var(--curr); cursor: pointer; margin: 0; }
+    .ctrl-top output { color: var(--accent); font-weight: 700; }
+    .ctrl input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; margin: 0; }
 
-    /* Sub-panels under 3D viewport: 2D UV Inspector + Live Blurred Preview */
+    /* Two mini 2D canvases */
     .mini-views {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 12px;
-      margin-top: 14px;
+      gap: 14px;
     }
     .mini-card {
       background: var(--card);
       border: 1px solid var(--line);
-      border-radius: 10px;
-      padding: 10px 12px;
+      border-radius: 12px;
+      padding: 12px 14px;
     }
     .mini-head {
       display: flex;
       justify-content: space-between;
       align-items: baseline;
       gap: 8px;
-      margin-bottom: 6px;
-      font-size: 12.5px;
+      margin-bottom: 8px;
+      font-size: 13px;
     }
     .mini-head b { color: var(--ink); }
     .mini-head span { color: var(--muted); font-size: 11.5px; }
@@ -266,176 +271,260 @@
       width: 100%;
       aspect-ratio: 3 / 2;
       display: block;
-      border-radius: 6px;
+      border-radius: 7px;
       border: 1px solid #26383c;
       background: #0b181b;
     }
 
-    /* Right Lesson Card */
+    /* Right Spacious Lesson Card */
     .card {
       background: var(--card);
       border: 1px solid var(--line);
-      border-radius: 10px;
-      padding: 16px 18px;
+      border-radius: 12px;
+      padding: 24px 26px;
       display: flex;
       flex-direction: column;
-      gap: 14px;
+      gap: 20px;
     }
     .step-badge {
       display: inline-block;
-      font: 700 11.5px var(--mono);
+      font: 700 12px var(--mono);
       color: var(--accent);
       background: var(--accent-soft);
-      padding: 2px 8px;
+      padding: 3px 10px;
       border-radius: 99px;
-      margin-bottom: 6px;
+      margin-bottom: 8px;
     }
     .card h2 {
       font-family: var(--serif);
-      font-size: 20px;
-      line-height: 1.3;
-      margin-bottom: 6px;
+      font-size: 22px;
+      line-height: 1.32;
+      margin-bottom: 8px;
     }
-    .card-lead { color: var(--ink); font-size: 14px; }
-    .try-box {
-      padding: 9px 11px;
-      border-radius: 7px;
-      background: #fff8e6;
-      border: 1px solid #ecd69c;
-      color: #6b4506;
-      font-size: 13px;
-    }
-    .try-box b { color: #92400e; }
+    .card-lead { color: var(--ink); font-size: 14.5px; }
 
-    /* Highlighted Frag() code window */
-    .code-panel {
-      background: #101b20;
-      color: #93aab0;
-      border-radius: 8px;
-      border: 1px solid #243840;
-      padding: 8px 0;
+    /* Focused 1~3 lines of current step HLSL */
+    .focus-code {
+      background: #101d22;
+      color: #e9f7f3;
+      border-radius: 9px;
+      border-left: 4px solid var(--curr);
+      padding: 12px 14px;
+      font: 12.5px/1.65 var(--mono);
       overflow-x: auto;
     }
-    .code-title {
-      padding: 0 12px 6px;
-      margin-bottom: 4px;
-      border-bottom: 1px solid #22353d;
-      font: 600 11.5px var(--mono);
+    .focus-code-cap {
+      font-size: 11.5px;
       color: #7cc4b4;
+      margin-bottom: 6px;
       display: flex;
       justify-content: space-between;
+      gap: 8px;
     }
-    .cline {
-      display: grid;
-      grid-template-columns: 2.8em minmax(0, 1fr);
-      font: 12px/1.6 var(--mono);
-      padding: 1px 10px 1px 4px;
-      opacity: .42;
-      transition: opacity .15s, background .15s;
-    }
-    .cline.active {
-      opacity: 1;
-      background: rgba(78, 230, 184, .12);
-      color: #f1fbf8;
-      border-left: 3px solid var(--curr);
-      padding-left: 1px;
-    }
-    .cline span:first-child {
-      text-align: right;
-      padding-right: 10px;
-      color: #5c7880;
-      user-select: none;
-    }
-    .cline.active span:first-child { color: var(--curr); }
-    .cline code { white-space: pre-wrap; overflow-wrap: anywhere; }
+    .focus-code pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 
-    /* Live numerical trace table */
-    .trace-box {
-      border: 1px solid var(--line);
-      border-radius: 8px;
-      background: #f8f5eb;
-      padding: 10px 12px;
-    }
-    .trace-title {
-      font-size: 12.5px;
-      font-weight: 700;
-      color: var(--accent);
-      margin-bottom: 8px;
+    /* Step-by-step Derivation Flow (the heart of readability!) */
+    .deriv-box {
       display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .deriv-head {
+      display: flex;
+      flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
-    }
-    .kv-list { display: grid; gap: 6px; }
-    .kv {
-      display: grid;
-      grid-template-columns: minmax(115px, 0.95fr) minmax(0, 1.35fr);
       gap: 8px;
-      align-items: baseline;
-      padding-top: 5px;
-      border-top: 1px dashed #d6d8c9;
-      font-size: 12.5px;
     }
-    .kv:first-child { border-top: 0; padding-top: 0; }
-    .kv-k { color: var(--muted); }
-    .kv-v { font-family: var(--mono); color: var(--ink); font-weight: 600; overflow-wrap: anywhere; }
-    .kv-v.hi { color: #0f6b56; }
-    .kv-v.warn { color: #b45309; }
+    .deriv-head h3 {
+      font-family: var(--serif);
+      font-size: 16.5px;
+      color: var(--ink);
+    }
+    .target-pill {
+      font: 600 12px var(--mono);
+      color: var(--accent);
+      background: var(--accent-soft);
+      padding: 3px 9px;
+      border-radius: 99px;
+    }
+
+    .dstep {
+      background: #f8f5ec;
+      border: 1px solid #d9ddcf;
+      border-radius: 10px;
+      padding: 13px 15px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .dstep.highlight {
+      background: #eef7f3;
+      border-color: #9dc9ba;
+    }
+    .dstep.warn {
+      background: #fff6e8;
+      border-color: #ebc987;
+    }
+    .dstep-title {
+      font-weight: 700;
+      font-size: 14px;
+      color: var(--ink);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .dstep-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 21px;
+      height: 21px;
+      border-radius: 50%;
+      background: var(--accent);
+      color: #fff;
+      font: 700 12px var(--mono);
+      flex-shrink: 0;
+    }
+    .dstep.warn .dstep-num { background: #b45309; }
+    .dstep-why {
+      color: var(--muted);
+      font-size: 13.5px;
+      line-height: 1.65;
+    }
+    .dstep-why strong { color: var(--ink); }
+    .dstep-eq {
+      margin-top: 2px;
+      padding: 8px 11px;
+      border-radius: 7px;
+      background: rgba(255, 255, 255, .86);
+      border: 1px solid rgba(24, 52, 45, .1);
+      font: 600 12.5px/1.65 var(--mono);
+      color: var(--ink);
+      overflow-wrap: anywhere;
+    }
+    .dstep-eq .em { color: #0e6650; font-weight: 700; }
+    .dstep-eq .em-warn { color: #b45309; font-weight: 700; }
+
+    /* Interactive "What if we forget / D.w ?" button bar */
+    .compare-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 14px;
+      border-radius: 9px;
+      background: #fef2f2;
+      border: 1px solid #f5b8b8;
+      font-size: 13px;
+      color: #7f1d1d;
+    }
+    .toggle-btn {
+      border: 1px solid #dc2626;
+      background: #fff;
+      color: #b91c1c;
+      padding: 6px 12px;
+      border-radius: 7px;
+      font-size: 12.5px;
+      font-weight: 700;
+      transition: background .15s, color .15s;
+    }
+    .toggle-btn.on {
+      background: #dc2626;
+      color: #fff;
+    }
 
     /* Sample swatches (Step 4) */
     .swatches {
       display: flex;
       flex-wrap: wrap;
-      gap: 6px;
-      margin-top: 8px;
+      gap: 8px;
+      padding-top: 6px;
       align-items: center;
     }
     .swatch {
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 3px;
-      font: 11px var(--mono);
+      gap: 4px;
+      font: 11.5px var(--mono);
       color: var(--muted);
     }
     .swatch-box {
-      width: 28px;
-      height: 24px;
+      width: 32px;
+      height: 26px;
       border-radius: 5px;
       border: 1px solid rgba(0, 0, 0, .28);
     }
     .swatch.avg .swatch-box {
-      width: 44px;
+      width: 48px;
       border: 2px solid var(--accent);
+    }
+
+    .try-box {
+      padding: 12px 15px;
+      border-radius: 9px;
+      background: var(--warn-bg);
+      border: 1px solid var(--warn-line);
+      color: var(--warn-ink);
+      font-size: 13.5px;
+    }
+    .try-box b { color: #92400e; }
+
+    /* Collapsible full Frag() source */
+    details.full-code {
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      background: #f8f6ee;
+      padding: 10px 14px;
+    }
+    details.full-code summary {
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 13px;
+      color: var(--accent);
+    }
+    details.full-code pre {
+      margin-top: 10px;
+      padding: 12px;
+      border-radius: 7px;
+      background: #101d22;
+      color: #dbeee8;
+      font: 12px/1.6 var(--mono);
+      overflow-x: auto;
     }
 
     .card-nav {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding-top: 8px;
+      padding-top: 12px;
       border-top: 1px solid var(--line);
     }
     .nav-btn {
       border: 1px solid var(--line);
       background: var(--paper);
       color: var(--ink);
-      padding: 7px 14px;
-      border-radius: 7px;
-      font-size: 13px;
+      padding: 8px 16px;
+      border-radius: 8px;
+      font-size: 13.5px;
       font-weight: 600;
     }
     .nav-btn:hover:not(:disabled) { border-color: var(--accent); }
     .nav-btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
     .nav-btn:disabled { opacity: .4; cursor: not-allowed; }
 
-    @media (max-width: 980px) {
+    @media (max-width: 1040px) {
       .workspace { grid-template-columns: 1fr; }
-      .instrument { position: static; }
+      .stage-sticky { position: static; }
       .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
-    @media (max-width: 600px) {
-      .inst-controls, .mini-views { grid-template-columns: 1fr; }
-      .stage-wrap { height: 320px; }
+    @media (max-width: 620px) {
+      .frame { width: calc(100% - 24px); }
+      .card { padding: 18px 16px; }
+      .ctrl-card, .mini-views { grid-template-columns: 1fr; }
+      .stage-wrap { height: 300px; }
     }
   </style>
 </head>
@@ -453,50 +542,52 @@
   <main class="frame">
     <section class="hero">
       <div class="eyebrow">CHAPTER 13.2 · THREE.JS 3D FRAG() LAB</div>
-      <h1>把 <code>Frag()</code> 拆进 3D 空间：一个像素如何算出速度并拉出模糊？</h1>
-      <p class="hero-sub">左侧用真实 Three.js 4×4 矩阵画出“当前相机 vs 上一帧相机”的双视锥几何，右侧同步高亮 <code>Chapter13-MotionBlurWithDepthTexture-URP.shader</code> 对应代码行并实时填入当前像素的每一步算值。</p>
+      <h1>把 <code>Frag()</code> 拆进 3D 空间：每一步算式从哪来、为什么这么算？</h1>
+      <p class="hero-sub">左侧用真实 Three.js 4×4 矩阵渲染“当前相机 vs 上一帧相机”的双视锥，右侧按 4 步拆清每一步的来龙去脉与实时复算过程（完整源码收在底部折叠区，不挤占阅读空间）。</p>
     </section>
 
     <div class="steps" role="tablist" aria-label="Frag 执行步骤">
-      <button type="button" data-step="0" aria-current="step"><b>01</b> 读深度 → 反推 3D 世界点</button>
+      <button type="button" data-step="0" aria-current="step"><b>01</b> 为什么除 D.w 才能得 worldPos</button>
       <button type="button" data-step="1"><b>02</b> 重投回上一帧相机</button>
       <button type="button" data-step="2"><b>03</b> 两帧 UV 相减 &amp; 限速</button>
       <button type="button" data-step="3"><b>04</b> 沿速度线采 N 点平均</button>
     </div>
 
     <div class="workspace">
-      <!-- 左侧：Three.js 3D 实验室 + 2D UV 放大镜 + 整屏实时模糊 -->
+      <!-- 左侧：3D 双相机视锥 + 参数控制 + 2D 放大镜与实时模糊 -->
       <div class="stage-col">
-        <div class="instrument">
-          <div class="inst-head">
-            <div class="inst-group">
-              <span class="inst-label">观察点:</span>
-              <button type="button" class="chip active" data-target="near">近处方块 (3m)</button>
-              <button type="button" class="chip" data-target="mid">中景方块 (5.6m)</button>
-              <button type="button" class="chip" data-target="far">远处墙面 (10.2m)</button>
+        <div class="stage-sticky">
+          <div class="instrument">
+            <div class="inst-head">
+              <div class="inst-group">
+                <span class="inst-label">观察点:</span>
+                <button type="button" class="chip active" data-target="near">近处方块 (3m)</button>
+                <button type="button" class="chip" data-target="mid">中景方块 (5.6m)</button>
+                <button type="button" class="chip" data-target="far">远处墙面 (10.2m)</button>
+              </div>
+              <div class="inst-group">
+                <button type="button" class="chip active" data-camview="iso">斜45°</button>
+                <button type="button" class="chip" data-camview="top">俯视</button>
+                <button type="button" class="chip" data-camview="back">后视</button>
+                <button type="button" class="chip" id="btnPlay">▶ 摆动相机</button>
+              </div>
             </div>
-            <div class="inst-group">
-              <button type="button" class="chip active" data-camview="iso">斜45°立体</button>
-              <button type="button" class="chip" data-camview="top">俯视几何</button>
-              <button type="button" class="chip" data-camview="back">相机后视</button>
-              <button type="button" class="chip" id="btnPlay">▶ 摆动相机</button>
+
+            <div class="stage-wrap">
+              <canvas id="stage3d"></canvas>
+              <div class="labels-overlay" id="labelsOverlay"></div>
+              <div class="stage-tip">拖拽旋转 · 滚轮缩放 · 点击 3D 物体任意表面切换观察像素</div>
+            </div>
+
+            <div class="inst-legend">
+              <span><i class="dot" style="background:var(--curr)"></i>当前相机 &amp; 射线</span>
+              <span><i class="dot" style="background:var(--nail)"></i>真实 worldPos</span>
+              <span><i class="dot" style="background:var(--prev)"></i>上一帧相机</span>
+              <span><i class="dot" style="background:var(--vel)"></i>速度 / 错位点 D</span>
             </div>
           </div>
 
-          <div class="stage-wrap">
-            <canvas id="stage3d"></canvas>
-            <div class="labels-overlay" id="labelsOverlay"></div>
-            <div class="stage-tip">拖拽旋转视角 · 滚轮缩放 · 点击 3D 物体任意表面直接切换观察像素</div>
-          </div>
-
-          <div class="inst-legend">
-            <span><i class="dot" style="background:var(--curr)"></i>当前相机视锥 &amp; 射线</span>
-            <span><i class="dot" style="background:var(--nail)"></i>反推 3D 世界点 worldPos</span>
-            <span><i class="dot" style="background:var(--prev)"></i>上一帧相机 &amp; 重投影射线</span>
-            <span><i class="dot" style="background:var(--vel)"></i>速度箭头 &amp; N 个采样点</span>
-          </div>
-
-          <div class="inst-controls">
+          <div class="ctrl-card">
             <label class="ctrl">
               <div class="ctrl-top">
                 <span>相机一帧横移 ΔX</span>
@@ -526,27 +617,27 @@
               <input id="slMaxVel" type="range" min="0.02" max="0.25" step="0.01" value="0.12" />
             </label>
           </div>
-        </div>
 
-        <div class="mini-views">
-          <div class="mini-card">
-            <div class="mini-head">
-              <b>当前帧屏幕放大镜（[0,1] UV）</b>
-              <span id="uvInspectorTag">落点 · 限速圈 · N 个采样点</span>
+          <div class="mini-views">
+            <div class="mini-card">
+              <div class="mini-head">
+                <b>当前帧屏幕放大镜（[0,1] UV）</b>
+                <span>落点 · 限速圈 · 采样点</span>
+              </div>
+              <canvas id="cUvInspector" class="mini-canvas" width="300" height="200"></canvas>
             </div>
-            <canvas id="cUvInspector" class="mini-canvas" width="300" height="200"></canvas>
-          </div>
-          <div class="mini-card">
-            <div class="mini-head">
-              <b>整屏实时深度运动模糊输出</b>
-              <span id="previewTag">近景糊 · 远墙清</span>
+            <div class="mini-card">
+              <div class="mini-head">
+                <b>整屏实时深度运动模糊</b>
+                <span id="previewTag">近景糊 · 远墙清</span>
+              </div>
+              <canvas id="cLiveBlur" class="mini-canvas" width="300" height="200"></canvas>
             </div>
-            <canvas id="cLiveBlur" class="mini-canvas" width="300" height="200"></canvas>
           </div>
         </div>
       </div>
 
-      <!-- 右侧：当前步骤解释 + Frag 代码高亮 + 真实矩阵实时算值 -->
+      <!-- 右侧：舒朗的逐步骤因果讲解 + 实时填空算式 -->
       <aside class="card-col">
         <div class="card">
           <div>
@@ -555,28 +646,65 @@
             <p class="card-lead" id="stepLead"></p>
           </div>
 
-          <div class="try-box" id="stepTry"></div>
-
-          <div class="code-panel">
-            <div class="code-title">
-              <span>Frag() 核心代码</span>
-              <span id="codeStageTag">第 1 段</span>
+          <div class="focus-code">
+            <div class="focus-code-cap">
+              <span id="focusCodeTitle">本步核心代码</span>
             </div>
-            <div id="codeLines"></div>
+            <pre id="focusCodeBody"></pre>
           </div>
 
-          <div class="trace-box">
-            <div class="trace-title">
-              <span id="traceHeading">当前观察像素的真实矩阵读数</span>
-              <span class="mono" id="traceTargetTag">近处方块</span>
+          <!-- 仅 Step 1 显示：一键对比“忘记除以 D.w 会落在哪” -->
+          <div class="compare-bar" id="dwCompareBar">
+            <span><strong>直观反例：</strong>在 3D 场景里同时标出“没除以 <code>D.w</code> 的错位点 <code>D</code>”，对比它和真实钉子差多远。</span>
+            <button type="button" class="toggle-btn on" id="btnShowBadD">已显示错位点 D（点此隐藏）</button>
+          </div>
+
+          <!-- 分步因果推导卡片（带实时代入数字） -->
+          <div class="deriv-box">
+            <div class="deriv-head">
+              <h3 id="derivHeading">为什么这么算？（实时数字复算）</h3>
+              <span class="target-pill" id="traceTargetTag">近处方块 · 距镜头 2.85m</span>
             </div>
-            <div class="kv-list" id="traceList"></div>
+            <div id="derivSteps" class="deriv-box"></div>
             <div class="swatches" id="swatchRow" hidden></div>
           </div>
 
+          <div class="try-box" id="stepTry"></div>
+
+          <details class="full-code">
+            <summary>展开查看完整 Frag() 源码对照</summary>
+            <pre>float2 viewportUV = input.positionCS.xy / _ScaledScreenParams.xy;
+float depth = SampleSceneDepth(viewportUV);
+#if !UNITY_REVERSED_Z
+    depth = lerp(UNITY_NEAR_CLIP_VALUE, 1.0, depth);
+#endif
+
+// 1. 从 (viewportUV, depth) 反推 3D 世界坐标（内部：D = InvVP * H; worldPos = D.xyz / D.w;）
+float3 worldPos = ComputeWorldSpacePosition(viewportUV, depth, _Chapter13CurrentVPInverse);
+
+// 2. 假定世界点静止，重投回上一帧相机（内部：prevCS = PrevVP * worldPos; prevUV = (prevCS.xy / prevCS.w) * 0.5 + 0.5;）
+float2 prevViewportUV = ComputeNormalizedDeviceCoordinates(worldPos, _Chapter13PreviousVP);
+
+// 3. 当前 UV - 上一帧 UV = 屏幕速度，并做上限钳制
+float2 velocity = viewportUV - prevViewportUV;
+float speed = length(velocity);
+if (speed &gt; _Chapter13MaxVelocity) velocity *= _Chapter13MaxVelocity / speed;
+
+// 4. 在当前清晰图上沿速度方向均匀采样 N 次求平均
+int count = max(_Chapter13SampleCount, 2);
+float2 stepUV = (2.0 * velocity * _BlitScaleBias.xy * _Chapter13BlurSize) / (count - 1);
+float2 sampleUV = input.texcoord;
+half3 sum = SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, sampleUV).rgb;
+for (int it = 1; it &lt; count; it++) {
+    sampleUV += stepUV;
+    sum += SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, clamp(sampleUV, float2(0,0), _BlitScaleBias.xy)).rgb;
+}
+return half4(sum / count, 1.0);</pre>
+          </details>
+
           <div class="card-nav">
             <button type="button" class="nav-btn" id="btnPrev">← 上一步</button>
-            <span class="mono" id="stepCounter" style="font-size:12px;color:var(--muted)">1 / 4</span>
+            <span class="mono" id="stepCounter" style="font-size:12.5px;color:var(--muted)">1 / 4</span>
             <button type="button" class="nav-btn primary" id="btnNext">下一步 →</button>
           </div>
         </div>
