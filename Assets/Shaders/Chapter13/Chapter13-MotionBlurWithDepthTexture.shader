@@ -10,10 +10,11 @@ Shader "Unity Shaders Book/Chapter 13/Motion Blur With Depth Texture (URP)"
         // 提供 _CameraDepthTexture 声明与 SampleSceneDepth()，自动适配 XR/多平台深度纹理格式。
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
         // Blit.hlsl 隐式提供全屏三角形 Vert / Varyings（input.texcoord）、_BlitTexture（当前源图）与 _BlitScaleBias。
-        // _BlitScaleBias 是 uniform float4(scaleX, scaleY, biasX, biasY)，无需手动声明或赋值：
-        //   调用 Blitter.BlitCameraTexture 时，URP 自动把 source.rtHandleProperties.rtHandleScale.xy 写入 .xy，.zw 补 (0, 0)。
-        //   URP 的 RTHandle 显存池只扩不缩（缩窗/动态分辨率时只画 [0, .xy] 一角，未缩放时为 (1, 1)），
-        //   Vert() 内部已按 uv * .xy + .zw 算好 input.texcoord（即落在有效内框里）。
+        // _BlitScaleBias 是 URP 自动填好的 float4(scaleX, scaleY, biasX, biasY)，无需自己声明或传值：
+        //   - .xy = 当前有效画面占整张显存贴图的宽/高比例（未缩放时为 (1, 1)；缩窗到 78% 时为 (0.78, 0.78)）
+        //   - .zw = 有效画面的起点偏移（调用 Blitter.BlitCameraTexture 时自动补 (0, 0)）
+        //   - 为什么会 < 1：URP 的 RTHandle 显存池只扩不缩，窗口变小或开动态分辨率时只画 [0, .xy] 一角，外侧留白。
+        //   - Vert() 内部已按 uv * .xy + .zw 算好 input.texcoord（起点已在有效内框里）。
         #include "Packages/com.unity.render-pipelines.core/Runtime/Utilities/Blit.hlsl"
 
         float4x4 _Chapter13CurrentVPInverse;
@@ -53,8 +54,9 @@ Shader "Unity Shaders Book/Chapter 13/Motion Blur With Depth Texture (URP)"
                 velocity *= _Chapter13MaxVelocity / speed;
             }
 
-            // 尺子换算：velocity 是 [0, 1] 视口位移，而 sampleUV 在 [0, _BlitScaleBias.xy] 贴图内框里，
-            // 须乘 .xy 折算（方向向量只缩放不加 .zw；例：.xy = 0.78 时，全屏 0.10 对应贴图 0.078）。
+            // 尺子换算：_BlitScaleBias.xy 是有效画面占整张显存贴图的比例（未缩放为 (1,1)，详解见 L13）；
+            // velocity 是 [0, 1] 视口位移，sampleUV 在 [0, .xy] 贴图内框里，须乘 .xy 折算（方向向量只缩放不加 .zw；
+            // 例：.xy = 0.78 时，全屏 0.10 对应贴图 0.078）。
             // 总拖尾跨度固定为 2 * velocity * blurSize 并按 (N - 1) 等分：
             //   - 例：N=3 时 3 个落点为 0、+1*v*s、+2*v*s，与《入门精要》原书一致；
             //   - 拉高 N 到 7 时总长度不变、步距缩为 1/3，可将 3 点离散重影融成平滑拖尾。

@@ -37,11 +37,12 @@
 - **必须写透的 4 类关键处（2–4 行，必要时附极简数字算例，说清“为什么 + 不这么写会怎样”）**：① 反直觉的数学/Shader 计算（如除以 `lum` 防 `10×9=90` 平方炸亮、`1 - blur` 权重反转）；② GPU 与管线硬约束（如 `cmd.SetGlobalFloat` 录命令流、双图 Ping-Pong、`Load+Store` 防 Tile GPU 丢原图、`Blend` + `ColorMask`）；③ 生僻 URP/HLSL 宏、语义、隐式符号与同名变量跨阶段指向变化（如 `UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX` 与 `SAMPLE_TEXTURE2D_X` 的 VR 配套用途、`Blit.hlsl` 隐式提供的 `Vert / _BlitTexture`、`: SV_Target`，在文件首次出现时讲清，不重复抄）；④ 面板参数的视觉后果与失效边界（如 `iterations = 1` 时 `blurSpread` 不生效、`blurAmount = 1.0` 定格）。
 - **跨阶段联动与隐式硬件行为必须写明“谁传给谁 + 谁在算”**：① 涉及多张 RT 或跨帧底片时，在 `Execute()` 开头用 2–3 行标清每张图每帧谁被重画、谁被保留；② 遇到 `Blitter.BlitCameraTexture` 等隐式接线调用，首次出现时直接写清 `source → _BlitTexture`、`destination → RenderTarget (Blend Dst / SV_Target)`、`passIndex → Pass 0/1` 及不传材质即纯拷贝；③ 当核心计算由 GPU 固定管线（如 `Blend`、`ColorMask`）而非 HLSL 函数体完成时，明确点破“Shader 里没写加法、是硬件算的”，并附 1 行单像素或 4 通道具体数值算例（含该 Pass 能否省略的取舍）。
 - **明确留白不写**：不给 `Create / Dispose / IsActive / getter` 或 Pass `Name` 写逐行翻译注释；不在同类新脚本里重复抄写前几节已写过的框架教科书（如 `*Parameter`、5 阶段生命周期套话）。
+- **隐式符号禁止套娃解释**：凡使用未在当前文件声明且前几章未讲过的引擎变量/宏（如 `_BlitScaleBias`），必须先用**不含生僻 API 名的大白话**写清“是什么、从哪来、常见值是多少”（禁止只写“由 XX 隐式提供”或拿另一个内部属性名解释它），并在实际使用行旁补一句短提示或行号指针（如 `见 L13`）。
 
 ### HTML 交互教程
 
 - 新建或修订 `Docs/*.html` 交互教程时，遵循项目 Skill [interactive-html-tutorial](.agents/skills/interactive-html-tutorial/SKILL.md) 自主设计版式与交互——**不设固定双栏、固定栏宽或死模板**，让版式服从内容（如宽幅单栏叙事流、上实验下讲解等），确保画面与公式舒展不拥挤。
-- 涉及数学推导时采用「清晰符号公式 ↔ 实时数值代入」一对一对照，为关键参数和反例提供一键切换或连续滑块，交付前必须经无头浏览器实测确认无报错、无重叠裁切。
+- **按内容分流，严禁硬套公式**：只有真有代数/几何推导的步骤才用「符号公式 ↔ 实时数值代入」；普通赋值、API 调用、`if`/`for`/`clamp` 与累加步骤直接**逐行对照完整真实代码（带行号、不砍关键行）+ 实时值与白话**，禁止自造数学符号或编造与 `for` 初值不符的编号。交付前必须经无头浏览器实测确认无报错、无重叠裁切。
 
 ## 自动整理学习问答
 

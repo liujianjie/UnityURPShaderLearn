@@ -1988,7 +1988,7 @@ if (speed > _Chapter13MaxVelocity)
           state.focusIter === k ? 'focus-row' : ''
         ].filter(Boolean).join(' ');
         const roundLbl = k === 0 ? '循环前' : `it = ${k}`;
-        const stateTxt = k === 0 ? '起点 (L66)' : (s.inBlackPad ? '采黑边!' : (s.hitWall ? '撞墙弹回' : '内框安全'));
+        const stateTxt = k === 0 ? '起点 (L68)' : (s.inBlackPad ? '采黑边!' : (s.hitWall ? '撞墙弹回' : '内框安全'));
         const usedStr = state.clampEnabled
           ? `(${s.clampedTexU.toFixed(3)}, ${s.clampedTexV.toFixed(3)})`
           : `(${s.usedTexU.toFixed(3)}, ${s.usedTexV.toFixed(3)})`;
@@ -2005,30 +2005,30 @@ if (speed > _Chapter13MaxVelocity)
       const outCls = blackCnt > 0 ? 'is-bad' : 'is-out';
       html = `<div class="code-walk">
         <div class="cw-head">
-          <b>Chapter13-MotionBlurWithDepthTexture.shader · L61–L75</b>
+          <b>Chapter13-MotionBlurWithDepthTexture.shader · L63–L77</b>
           <span>左：真实代码 · 右：实时值与白话（RGB 按 0–255 便于心算）</span>
         </div>
 
         <div class="cw-sec"><span>① 准备步长（循环前）</span></div>
-        ${cwRow(61,
+        ${cwRow(63,
           `<span class="k">int</span> <span class="v">count</span> = <span class="fn">max</span>(_Chapter13SampleCount, 2);`,
           `count = max(${N}, 2) = <span class="em">${N}</span>`,
           '至少采 2 次，防止下一行分母 <code>count - 1</code> 变成 0。')}
-        ${cwRow(62,
+        ${cwRow(64,
           `<span class="k">float2</span> <span class="v">texVelocity</span> = velocity * _BlitScaleBias.xy;`,
           `(${s3(trace.vel.x)}, ${s3(trace.vel.y)}) * ${scStr} = <span class="em">(${s3(trace.texVel.x)}, ${s3(trace.texVel.y)})</span>`,
           '<code>velocity</code> 还在 <code>[0, 1]</code> 视口尺子上，乘 <code>.xy</code> 换算进 <code>[0, ' + scStr + ']</code> 贴图内框（速度是偏移量，只缩放不加 <code>.zw</code>）。')}
-        ${cwRow(63,
+        ${cwRow(65,
           `<span class="k">float2</span> <span class="v">stepUV</span> = (2.0 * texVelocity * _Chapter13BlurSize) / (count - 1);`,
           `(2 * (${s3(trace.texVel.x)}, ${s3(trace.texVel.y)}) * ${state.blurSize.toFixed(2)}) / ${N - 1} = <span class="em">(${s3(trace.stepUV.x)}, ${s3(trace.stepUV.y)})</span>`,
           '总跨度锁死为 <code>2 * texVelocity * BlurSize</code>，均分成 <code>count - 1</code> 步——<strong>调大 count 只插密、不拉长拖尾</strong>。')}
 
         <div class="cw-sec"><span>② 采第 1 个点（循环前初始化）</span></div>
-        ${cwRow(65,
+        ${cwRow(67,
           `<span class="k">float2</span> <span class="v">sampleUV</span> = input.texcoord;`,
           `sampleUV = (${trace.uv.x.toFixed(3)}, ${trace.uv.y.toFixed(3)}) * ${scStr} = <span class="em">(${s0.rawTexU.toFixed(3)}, ${s0.rawTexV.toFixed(3)})</span>`,
           '当前像素在贴图里的起点；<code>Vert()</code> 已先用 <code>viewportUV * .xy + .zw</code> 算好。')}
-        ${cwRow(66,
+        ${cwRow(68,
           `<span class="k">half3</span> <span class="v">sum</span> = <span class="fn">SAMPLE_TEXTURE2D_X</span>(_BlitTexture, sampler_LinearClamp, sampleUV).rgb;`,
           `sum = ${sw(s0.rgb)}`,
           '先采下起点颜色放进累加器 <code>sum</code>，所以下面 <code>for</code> 从 <code>it = 1</code> 开始（不是 0）。')}
@@ -2037,26 +2037,26 @@ if (speed > _Chapter13MaxVelocity)
           <span>③ for 循环：沿 stepUV 再采 ${N - 1} 次</span>
           <span class="cw-sec-tag ${isLockedIter ? 'locked' : ''}">${isLockedIter ? `当前锁定 it = ${curIt}` : `下 3 行以 it = ${curIt} 为例 · 点下表切换`}</span>
         </div>
-        ${cwRow(67,
+        ${cwRow(69,
           `<span class="k">for</span> (<span class="k">int</span> <span class="v">it</span> = 1; it &lt; count; it++) {`,
           `it 依次取 ${Array.from({ length: N - 1 }, (_, i) => i + 1).join(', ')}（共跑 ${N - 1} 轮）`,
           '加上循环前的起点，总共采样正好 <code>' + N + '</code> 次。')}
-        ${cwRow(69,
+        ${cwRow(71,
           `sampleUV += stepUV;`,
           `(${sPrev.rawTexU.toFixed(3)}, ${sPrev.rawTexV.toFixed(3)}) + (${s3(trace.stepUV.x)}, ${s3(trace.stepUV.y)}) = <span class="em">(${sCur.rawTexU.toFixed(3)}, ${sCur.rawTexV.toFixed(3)})</span>`,
           `第 <code>it = ${curIt}</code> 轮：顺着拖尾方向往前迈一步（注意是累加未钳制的 <code>sampleUV</code>，每步间距均匀）。`,
           'is-indented')}
-        ${cwRow(71,
+        ${cwRow(73,
           `<span class="k">float2</span> <span class="v">clampedUV</span> = <span class="fn">clamp</span>(sampleUV, <span class="k">float2</span>(0.0, 0.0), _BlitScaleBias.xy);`,
           clampLive,
           clampWhy,
           clampRowCls)}
-        ${cwRow(72,
+        ${cwRow(74,
           `sum += <span class="fn">SAMPLE_TEXTURE2D_X</span>(_BlitTexture, sampler_LinearClamp, clampedUV).rgb;`,
           `(${sPrev.sumRGB.join(', ')}) + ${sw(sCur.rgb)} = <span class="${sCur.inBlackPad ? 'em-bad' : 'em'}">(${sCur.sumRGB.join(', ')})</span>`,
           sCur.inBlackPad ? '<strong>这一轮踩到黑边 (0, 0, 0)</strong>，累加后把平均色直接拉暗！' : '把本轮采到的颜色累进 <code>sum</code>。',
           sCur.inBlackPad ? 'is-indented is-bad' : 'is-indented')}
-        ${cwRow(73, `}`, `循环结束：sum = (${sLast.sumRGB.join(', ')})`, '')}
+        ${cwRow(75, `}`, `循环结束：sum = (${sLast.sumRGB.join(', ')})`, '')}
 
         <div class="cw-trace">
           <div class="cw-trace-cap">
@@ -2072,7 +2072,7 @@ if (speed > _Chapter13MaxVelocity)
         </div>
 
         <div class="cw-sec"><span>④ 求平均输出</span></div>
-        ${cwRow(75,
+        ${cwRow(77,
           `<span class="k">return half4</span>(sum / count, 1.0);`,
           `(${sLast.sumRGB.join(', ')}) / ${N} = <span class="${blackCnt > 0 ? 'em-bad' : 'em'}">${sw(trace.avgRGB)}</span>`,
           blackCnt > 0
