@@ -1377,28 +1377,58 @@
                   </label>
                 </div>
                 <div id="diRayVal" class="di-val"></div>
-                <div class="di-why"><strong>实际作用：</strong>抵消 <code>near</code> 和斜边长度，让第 1 步箭头的水平跨度<strong>恒等于 1 m</strong>（原书先除模长再乘模长等价于直接 <code>/ near</code>）。取消勾选 <code>*= scale</code> 立刻看后果。</div>
+                <details class="di-how" open>
+                  <summary>这一步怎么来的？相似三角形 + 分子分母约分（4 步）</summary>
+                  <svg id="raySimSvg" viewBox="0 0 336 96" aria-label="相似三角形校准 scale 示意图"></svg>
+                  <ol>
+                    <li><strong>先定目标：</strong>已知 <code>corner</code> 指向<strong>近平面</strong>（<code>z = near</code>）。我们要造一根同方向的“基准步子” <code>interpolatedRay</code>，要求它<strong>往前跨出的水平深度 <code>z</code> 刚好等于 <code>1</code> 米</strong>（这样后面才能直接乘深度图给的米数 <code>linearDepth</code>）。</li>
+                    <li><strong>找相似三角形求长度 <code>scale</code>：</strong>“相机 → <code>corner</code>”构成一个直角三角形（底边 <code>near</code>，斜边 <code>|corner|</code>）；“相机 → <code>z=1</code> 基准点”构成另一个直角三角形（底边 <code>1</code>，斜边就是待求的 <code>scale</code>）。两者共享相机处夹角且都有 <code>90°</code>，所以相似、对应边成比例：<br /><code>scale ÷ 1 = |corner| ÷ near</code> → <strong><code>scale = |corner| / near</code></strong>。</li>
+                    <li><strong>拼成「方向 × 长度」：</strong><code>corner / |corner|</code> 把箭头剪成长度 1（只留方向，即 <code>Normalize()</code>），再乘上刚求出的目标长度 <code>|corner| / near</code>（即 <code>*= scale</code>），就得到原书写法：<code>(corner / |corner|) × (|corner| / near)</code>。</li>
+                    <li><strong>为什么最后等于 <code>corner / near</code>？</strong>前一项分母的 <code>|corner|</code> 和后一项分子的 <code>|corner|</code> <strong>直接约掉</strong>！例：<code>near = 2</code>、<code>corner = (0, -2, 2)</code>，直接除以 <code>2</code> 得 <code>(0, -1, 1)</code>——方向不变，<code>z</code> 刚好缩成 <code>1</code>。</li>
+                  </ol>
+                </details>
+                <div class="di-why"><strong>实际作用：</strong>抵消 <code>near</code> 和斜边长度，让第 1 步箭头的水平跨度<strong>恒等于 1 m</strong>。取消勾选 <code>*= scale</code> 立刻看后果。</div>
               </div>
               <div class="deriv-item">
                 <div class="di-tag">推导 3 · 把 1 步射线连走 <span class="t-depth">linearDepth</span> 次，钉死 W</div>
                 <div class="di-sym"><span class="t-world">W</span> = C + <span class="t-depth">linearDepth</span> × <span class="t-ray">interpolatedRay</span></div>
                 <div class="di-code">
-                  <span class="di-loc">Chapter13-FogWithDepthTexture.shader · L76</span>
+                  <span class="di-loc">原 Built-in Shader · L76（与 FogWithDepthTexture.cs 配套）</span>
                   worldPos = _WorldSpaceCameraPos + linearDepth * i.interpolatedRay.xyz;
                 </div>
                 <div id="diWorldVal" class="di-val"></div>
+                <details class="di-how" open>
+                  <summary>这一步怎么来的？起点 + 步数 × 每步位移（3 步）</summary>
+                  <svg id="worldAddSvg" viewBox="0 0 320 82" aria-label="起点 C 加上多步位移得到 W 示意图"></svg>
+                  <ol>
+                    <li><strong>算要走几步：</strong>经过推导 2，每走 <strong>1 步</strong> <code>interpolatedRay</code>，前向深度 <code>z</code> 刚好增加 <strong><code>1 m</code></strong>。目标墙在前方 <code>linearDepth</code> 米处，所以一共要连走 <strong><code>linearDepth ÷ 1 = linearDepth</code> 步</strong>。</li>
+                    <li><strong>写总位移（相似放大）：</strong>“从相机 <code>C</code> 指向目标点 <code>W</code> 的总箭头”记作 <code>W − C</code>。因为大三角形（底边 <code>linearDepth</code>）是基准步子（底边 <code>1</code>）的 <code>linearDepth</code> 倍，所以：<br /><code>W − C = linearDepth × interpolatedRay</code>。</li>
+                    <li><strong>把 <code>− C</code> 移到右边：</strong>两边同时加上起点 <code>C</code>，得到 <strong><code>W = C + linearDepth × interpolatedRay</code></strong>。<span style="color:var(--muted);">（若不加 <code>C</code>，算出的海拔是以相机眼睛为 0 米，不是以世界地面为 0 米。）</span></li>
+                  </ol>
+                  <div id="diWorldSplit" style="margin-top:4px; color:var(--muted); font-family:var(--mono); font-size:11.5px;"></div>
+                </details>
                 <div id="diWorldWhy" class="di-why"></div>
               </div>
               <div class="deriv-item">
                 <div class="di-tag">推导 4 · 读出海拔 W.y，查雾浓度（接回实战）</div>
                 <div id="diFogSym" class="di-sym"></div>
                 <div class="di-code">
-                  <span class="di-loc">Chapter13-FogWithDepthTexture.shader · L79–L80</span>
+                  <span class="di-loc">原 Built-in · L79–L80（URP 见 Chapter13-FogWithDepthTexture.shader · L54–L55）</span>
                   fogEnd = <input id="codeFogEnd" class="inline-num" type="number" min="2.0" max="6.0" step="0.2" value="4.2" />;
                   fogStart = <input id="codeFogStart" class="inline-num" type="number" min="0.0" max="3.0" step="0.2" value="0.8" />;
                   <br />fogDensity = saturate((_FogEnd - worldPos.y) / (_FogEnd - _FogStart));
                 </div>
                 <div id="diFogVal" class="di-val"></div>
+                <details class="di-how" open>
+                  <summary>这一步怎么来的？把雾层当尺子算“淹进去了几成”（3 步）</summary>
+                  <svg id="fogRulerSvg" viewBox="0 0 320 96" aria-label="高度雾标尺比例示意图"></svg>
+                  <ol>
+                    <li><strong>分母是谁（雾层总厚度）：</strong><code>_FogEnd</code> 是雾顶（散尽 = 0%），<code>_FogStart</code> 是雾底（纯雾 = 100%）。两者相减 <strong><code>_FogEnd − _FogStart</code></strong> 就是整层雾有多厚（如 <code>4.2 − 0.8 = 3.4 m</code>）。</li>
+                    <li><strong>分子为什么是 <code>_FogEnd − W.y</code>：</strong>我们要<strong>越低越浓</strong>，所以量的是“点 <code>W</code> 从雾顶<strong>往下沉</strong>了多少米”。相除就是百分比：<strong><code>淹没深度 ÷ 总厚度 = (_FogEnd − W.y) ÷ (_FogEnd − _FogStart)</code></strong>。<span style="color:var(--muted);">（若写反成 <code>W.y − _FogStart</code>，会变成越高越浓！）</span></li>
+                    <li><strong>为什么套 <code>saturate(...)</code>：</strong>点高出雾顶时分子为负（算出来 <code>&lt; 0</code>），点低于雾底时分子大于分母（算出来 <code>&gt; 1</code>）。<code>saturate()</code> 是把夹子，硬把 <code>&lt; 0</code> 夹成 <code>0</code>（0%），把 <code>&gt; 1</code> 夹成 <code>1</code>（100%）。</li>
+                  </ol>
+                  <div id="diFogExplain" style="margin-top:4px; color:var(--muted); font-family:var(--mono); font-size:11.5px;"></div>
+                </details>
                 <div class="di-why"><strong>实际作用：</strong>拿到真实海拔 <code>worldPos.y</code> 后，算出这个像素落在雾层的哪一高度（0%=清晰，100%=纯雾）。</div>
               </div>
             </div>
@@ -2239,18 +2269,106 @@ col.rgb = <span class="cl-fn">lerp</span>(col.rgb, _FogColor.rgb, fogFactor);
         document.getElementById('diRayVal').textContent = labD.bad
           ? `未乘 scale：ray = (0, ${stepY.toFixed(3)}, ${stepZ.toFixed(3)})（每步前向只有 ${stepZ.toFixed(3)} < 1 m！）`
           : `scale = ${cLen.toFixed(3)} / ${near.toFixed(1)} = ${scale.toFixed(3)} → ray = (0, ${stepY.toFixed(3)}, 1.000)`;
+
+        // Mini SVG for Deriv 2: similar triangles (near, |corner|) vs (1, scale) — strictly collinear!
+        const rsSvg = document.getElementById('raySimSvg');
+        if (rsSvg) {
+          const cx0 = 24, cy0 = 70;
+          const maxZ = Math.max(1.0, near);
+          const pxPerM = 88 / maxZ;
+          const xNear = cx0 + near * pxPerM;
+          const xOne = cx0 + 1.0 * pxPerM;
+          const visSlope = 0.56; // single shared slope so both hypotenuses are strictly collinear
+          const yNear = cy0 - near * pxPerM * visSlope;
+          const yOne = cy0 - 1.0 * pxPerM * visSlope;
+          const rightX = Math.max(xNear, xOne) + 18;
+          const maxHypX = Math.max(xNear, xOne), maxHypY = Math.min(yNear, yOne);
+          rsSvg.innerHTML =
+            `<line x1="${cx0}" y1="${cy0}" x2="${rightX - 6}" y2="${cy0}" stroke="var(--line-strong)" stroke-width="1.4"/>` +
+            `<polygon points="${cx0},${cy0} ${xNear.toFixed(1)},${cy0} ${xNear.toFixed(1)},${yNear.toFixed(1)}" fill="rgba(148,163,184,0.10)" stroke="var(--ink-2)" stroke-width="1.6" stroke-dasharray="4,2"/>` +
+            `<polygon points="${cx0},${cy0} ${xOne.toFixed(1)},${cy0} ${xOne.toFixed(1)},${yOne.toFixed(1)}" fill="rgba(245,158,11,0.14)" stroke="var(--amber)" stroke-width="2"/>` +
+            `<line x1="${cx0}" y1="${cy0}" x2="${maxHypX.toFixed(1)}" y2="${maxHypY.toFixed(1)}" stroke="var(--line-strong)" stroke-width="0.8"/>` +
+            `<rect x="${(xOne - 6).toFixed(1)}" y="${cy0 - 6}" width="6" height="6" fill="none" stroke="var(--amber)" stroke-width="1.2"/>` +
+            `<circle cx="${cx0}" cy="${cy0}" r="2.6" fill="var(--ink)"/>` +
+            `<text x="${cx0 - 13}" y="${cy0 + 4}" font-size="10.5" fill="var(--ink)" font-family="monospace">C</text>` +
+            `<text x="${cx0 + 2}" y="${cy0 + 14}" font-size="9.5" fill="var(--amber)" font-family="monospace">底=1</text>` +
+            `<text x="${(xNear + 2).toFixed(1)}" y="${cy0 + 14}" text-anchor="end" font-size="9.5" fill="var(--ink-2)" font-family="monospace">near=${near.toFixed(1)}</text>` +
+            `<text x="${rightX.toFixed(1)}" y="24" font-size="10" fill="var(--ink-2)" font-family="monospace">虚线: 斜边 |corner|=${cLen.toFixed(2)}</text>` +
+            `<text x="${rightX.toFixed(1)}" y="42" font-size="10" fill="var(--amber)" font-family="monospace">实线: 斜边 scale=${scale.toFixed(2)}</text>` +
+            `<text x="${rightX.toFixed(1)}" y="60" font-size="10" fill="var(--muted)" font-family="monospace">${scale.toFixed(2)}/1 = ${cLen.toFixed(2)}/${near.toFixed(1)}</text>` +
+            `<text x="${rightX.toFixed(1)}" y="78" font-size="9.5" fill="var(--ok)" font-family="monospace">约掉 |corner| → corner/${near.toFixed(1)}</text>`;
+        }
+
         document.getElementById('diWorldVal').textContent =
           `W = (0, 3.0, 0) + ${z.toFixed(1)} × (0, ${stepY.toFixed(2)}, ${stepZ.toFixed(2)}) = (0, ${wy.toFixed(2)}, ${wz.toFixed(2)})`;
+        const wSplit = document.getElementById('diWorldSplit');
+        if (wSplit) {
+          wSplit.textContent = `逐分量验算：y = 3.0 + ${z.toFixed(1)}×(${stepY.toFixed(2)}) = ${wy.toFixed(2)} m，z = 0 + ${z.toFixed(1)}×${stepZ.toFixed(2)} = ${wz.toFixed(2)} m`;
+        }
+
+        // Mini SVG for Deriv 3: C + z * ray = W
+        const waSvg = document.getElementById('worldAddSvg');
+        if (waSvg) {
+          const x0 = 26, y0 = 42, spanX = 160;
+          const xEnd = x0 + clamp((z / 3.0) * spanX, 42, spanX);
+          const steps = Math.max(1, Math.min(3, Math.ceil(z)));
+          let segs = '';
+          for (let s = 0; s < steps; s++) {
+            const f0 = s / z, f1 = Math.min(1, (s + 1) / z);
+            const sx0 = x0 + (xEnd - x0) * f0, sx1 = x0 + (xEnd - x0) * f1;
+            const col = s === 0 ? 'var(--amber)' : 'var(--cyan)';
+            segs += `<line x1="${sx0.toFixed(1)}" y1="${y0}" x2="${(sx1 - 3).toFixed(1)}" y2="${y0}" stroke="${col}" stroke-width="3"/>`;
+            segs += `<circle cx="${sx1.toFixed(1)}" cy="${y0}" r="2.2" fill="${col}"/>`;
+          }
+          waSvg.innerHTML =
+            `<line x1="${x0}" y1="${y0 + 18}" x2="${xEnd.toFixed(1)}" y2="${y0 + 18}" stroke="var(--line-strong)" stroke-width="1.2" stroke-dasharray="3,2"/>` +
+            segs +
+            `<circle cx="${x0}" cy="${y0}" r="4" fill="var(--ink)"/>` +
+            `<circle cx="${xEnd.toFixed(1)}" cy="${y0}" r="4.5" fill="var(--ok)"/>` +
+            `<text x="${x0 - 8}" y="${y0 - 11}" font-size="10.5" fill="var(--ink)" font-family="monospace">C (起点)</text>` +
+            `<text x="${xEnd + 6}" y="${y0 + 4}" font-size="10.5" fill="var(--ok)" font-family="monospace">W (y=${wy.toFixed(2)}, z=${wz.toFixed(2)})</text>` +
+            `<text x="${x0 + 4}" y="${y0 + 31}" font-size="9.5" fill="var(--muted)" font-family="monospace">总位移 W−C = ${z.toFixed(1)} × 1步射线</text>` +
+            `<text x="${x0 + 4}" y="${y0 - 25}" font-size="9.5" fill="var(--amber)" font-family="monospace">1步=(0, ${stepY.toFixed(2)}, ${stepZ.toFixed(2)})</text>`;
+        }
+
         document.getElementById('diWorldWhy').innerHTML = (labD.bad && Math.abs(slope) > 0.01)
           ? `<span class="t-err">漏乘 scale：同样连走 ${z.toFixed(1)} 步，却停在 z = ${wz.toFixed(2)} m，比目标墙短了 ${(z - wz).toFixed(2)} m！</span>`
           : `<strong>实际作用：</strong>连走 ${z.toFixed(1)} 步后，前向 z = ${wz.toFixed(2)} m 恰好戳中目标墙，得到世界坐标 W。`;
 
-        const trueFogPct = Math.round(clamp01((fogEnd - trueWy) / (fogEnd - fogStart)) * 100);
+        const fogSpan = fogEnd - fogStart;
+        const fogRaw = (fogEnd - wy) / fogSpan;
+        const trueFogPct = Math.round(clamp01((fogEnd - trueWy) / fogSpan) * 100);
         document.getElementById('diFogSym').textContent =
-          `f = saturate((${fogEnd.toFixed(1)} − ${wy.toFixed(2)}) ÷ ${(fogEnd - fogStart).toFixed(1)})`;
+          `f = saturate((${fogEnd.toFixed(1)} − ${wy.toFixed(2)}) ÷ ${fogSpan.toFixed(1)})`;
         document.getElementById('diFogVal').innerHTML = (labD.bad && Math.abs(slope) > 0.01)
           ? `<span class="t-err">错算雾浓度 ${fogPct}%（真实应为 ${trueFogPct}%，因为海拔从 ${trueWy.toFixed(2)} m 被拉偏到了 ${wy.toFixed(2)} m！）</span>`
           : `海拔 W.y = ${wy.toFixed(2)} m → 最终雾浓度 <strong>${fogPct}%</strong>`;
+
+        const fExp = document.getElementById('diFogExplain');
+        if (fExp) {
+          const clampNote = fogRaw < 0 ? `（<0 被夹成 0）` : (fogRaw > 1 ? `（>1 被夹成 1）` : `（在 0~1 内不变）`);
+          fExp.textContent = `总厚度 = ${fogEnd.toFixed(1)}−${fogStart.toFixed(1)} = ${fogSpan.toFixed(1)} m；下沉 = ${fogEnd.toFixed(1)}−${wy.toFixed(2)} = ${(fogEnd - wy).toFixed(2)} m；相除 = ${fogRaw.toFixed(2)}${clampNote} → ${fogPct}%`;
+        }
+
+        // Mini SVG for Deriv 4: vertical fog ruler
+        const frSvg = document.getElementById('fogRulerSvg');
+        if (frSvg) {
+          const yTop = 18, yBot = 78, hPx = yBot - yTop;
+          const tClamped = clamp01(fogRaw);
+          const yPt = yTop + tClamped * hPx;
+          frSvg.innerHTML =
+            `<rect x="64" y="${yTop}" width="22" height="${hPx}" fill="rgba(96,165,250,0.22)" stroke="var(--c-fog)" stroke-width="1.4"/>` +
+            `<line x1="56" y1="${yTop}" x2="94" y2="${yTop}" stroke="var(--c-fog)" stroke-width="1.6"/>` +
+            `<line x1="56" y1="${yBot}" x2="94" y2="${yBot}" stroke="var(--c-fog)" stroke-width="1.6"/>` +
+            `<rect x="64" y="${yTop}" width="22" height="${(yPt - yTop).toFixed(1)}" fill="rgba(245,158,11,0.28)"/>` +
+            `<circle cx="75" cy="${yPt.toFixed(1)}" r="4" fill="var(--ok)"/>` +
+            `<text x="6" y="${yTop + 4}" font-size="9.5" fill="var(--muted)" font-family="monospace">顶 ${fogEnd.toFixed(1)}m</text>` +
+            `<text x="6" y="${yBot + 4}" font-size="9.5" fill="var(--muted)" font-family="monospace">底 ${fogStart.toFixed(1)}m</text>` +
+            `<text x="6" y="${(yTop + yBot) * 0.5 + 3}" font-size="9.5" fill="var(--c-fog)" font-family="monospace">厚${fogSpan.toFixed(1)}m</text>` +
+            `<text x="102" y="${yTop + 4}" font-size="10" fill="var(--muted)" font-family="monospace">0%（雾顶散尽，再高夹 0）</text>` +
+            `<text x="102" y="${clamp(yPt + 3, yTop + 16, yBot - 12).toFixed(1)}" font-size="10" fill="var(--ok)" font-family="monospace">← W.y=${wy.toFixed(2)}m（下沉 ${(fogEnd - wy).toFixed(2)}m → ${fogPct}%）</text>` +
+            `<text x="102" y="${yBot + 4}" font-size="10" fill="var(--muted)" font-family="monospace">100%（雾底纯白，再低夹 1）</text>`;
+        }
 
         // Sync code checkbox & strikethrough
         document.getElementById('chkScale').checked = !labD.bad;

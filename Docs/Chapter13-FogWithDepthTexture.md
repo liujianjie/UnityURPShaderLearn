@@ -132,21 +132,37 @@ $$\tan\!\left(\frac{\text{fov}}{2}\right) = \frac{\text{对边}}{\text{邻边}} 
 > **快速验算**：① `near = 1 m, fov = 90°` → 劈半得 `45°`（等腰直角三角形，`tan(45°) = 1`）→ `halfHeight = 1 × 1 = 1 m`；② `near = 1 m, fov = 60°` → 劈半得 `30°`（`tan(30°) ≈ 0.577`）→ `halfHeight ≈ 0.577 m`。
 > **代码对应**：[FogWithDepthTexture.cs](../Assets/Scripts/Chapter13/FogWithDepthTexture.cs#L65) 写成 `near * Mathf.Tan(fov * 0.5f * Mathf.Deg2Rad)`，其中 `fov * 0.5f` 就是 `fov / 2`，多乘一个 `Mathf.Deg2Rad`（即 $\pi / 180$）是因为 Unity 面板的 `fov` 是**角度制**，而 `Mathf.Tan` 只认**弧度制**。
 
-#### 2.2 为什么角射线必须乘 `scale = |corner| / near`？
+#### 2.2 `interpolatedRay = (corner / |corner|) × (|corner| / near) = corner / near` 是怎么来的？
 
-有了 `halfHeight`，乘以宽高比 `aspect` 得半宽，就能拼出从相机出发、指向近平面右上角的向量 $\vec{v}_{\text{TR}}$：
+有了 `halfHeight`，乘以宽高比 `aspect` 得半宽，就能拼出从相机出发、指向近平面角点的向量 `corner`（如右上角 $\vec{v}_{\text{TR}}$）：
 
-$$\text{halfHeight} = n \cdot \tan\!\left(\frac{\text{fov}}{2}\right), \qquad \vec{v}_{\text{TR}} = n \cdot \text{forward} + \text{halfHeight} \cdot \text{up} + (\text{halfHeight} \cdot \text{aspect}) \cdot \text{right}$$
+$$\vec{v}_{\text{TR}} = n \cdot \text{forward} + \text{halfHeight} \cdot \text{up} + (\text{halfHeight} \cdot \text{aspect}) \cdot \text{right}$$
 
-把“相机 → 近平面角点”与“相机 → 真实世界点 $W$”看作一对**相似三角形**：两者的斜边之比，等于它们在相机正前方轴上的直角边之比（$z$ 与 $n$）：
+为什么不能直接用它，而要先除模长再乘 `scale`？分 4 步：
 
-$$\frac{|W - C|}{|\vec{v}_{\text{TR}}|} = \frac{z}{n} \implies |W - C| = z \cdot \underbrace{\frac{|\vec{v}_{\text{TR}}|}{n}}_{\text{scale}}$$
+1. **先定目标**：`corner` 指向的是**近平面**（`z = near`）。我们需要造一根同方向的“基准步子” `interpolatedRay`，要求它**往前跨出的水平深度 `z` 刚好等于 `1 m`**，这样后面才能直接乘深度图给的米数 `linearDepth`。
+2. **用相似三角形求目标长度 `scale`**：
+   - 小直角三角形（相机 → `corner`）：底边 = `near`，斜边 = `|corner|`；
+   - 基准直角三角形（相机 → `z = 1` 平面上的点）：底边 = `1`，斜边 = 待求 `scale`。
+   - 两者共享相机处的夹角，且都有 `90°` 直角，因此相似、对应边成比例：
+     $$\frac{\text{scale}}{1} = \frac{|\text{corner}|}{\text{near}} \implies \text{scale} = \frac{|\text{corner}|}{\text{near}}$$
+3. **拆成「方向 × 长度」**：
+   - `corner / |corner|`：把箭头长度强行剪成 `1`（只保留方向，对应代码 `topLeft.Normalize()`）；
+   - 再乘上目标长度 `scale = |corner| / near`（对应代码 `topLeft *= scale;`），就得到原书写法：
+     $$\text{interpolatedRay} = \frac{\text{corner}}{|\text{corner}|} \times \frac{|\text{corner}|}{\text{near}}$$
+4. **分子分母约分**：前一项分母的 `|corner|` 与后一项分子的 `|corner|` 直接相消：
+   $$\frac{\text{corner}}{\cancel{|\text{corner}|}} \times \frac{\cancel{|\text{corner}|}}{\text{near}} = \frac{\text{corner}}{\text{near}}$$
 
-把斜边长度乘上该方向的单位向量 $\frac{\vec{v}_{\text{TR}}}{|\vec{v}_{\text{TR}}|}$，就是原书的写法：
+> **点破冗余写法**：原书 C# 代码先 `Normalize()` 再乘 `scale`，**数学上完全等价于直接 `topLeft / near`**。它的本质只有一句话：**把向量的前向 `z` 分量缩放成刚好 `1 m`**（例：`near = 2`、`corner = (0, -2, 2)`，直接除以 `2` 得 `(0, -1, 1)`）。
 
-$$\vec{r}_{\text{TR}} = \frac{\vec{v}_{\text{TR}}}{|\vec{v}_{\text{TR}}|} \cdot \text{scale} = \frac{\vec{v}_{\text{TR}}}{|\vec{v}_{\text{TR}}|} \cdot \frac{|\vec{v}_{\text{TR}}|}{n} = \frac{\vec{v}_{\text{TR}}}{n}$$
+#### 2.3 `W = C + linearDepth × interpolatedRay` 是怎么来的？
 
-> **点破冗余写法**：原书 C# 代码先 `Normalize()`（除以模长）再乘 `scale`（乘回模长再除以 `near`），分子分母的 $|\vec{v}_{\text{TR}}|$ 直接抵消了，**数学上等价于直接 `topLeft / near`**。它的本质只有一句话：**把向量的前向 `z` 分量归一化成刚好 `1 m`**。
+1. **算要走几步**：经过上一步，每走 `1` 步 `interpolatedRay`，前向深度 `z` 刚好增加 `1 m`。目标墙在前方 `linearDepth` 米处，所以一共要连走 `linearDepth ÷ 1 = linearDepth` 步。
+2. **写总位移（相似放大）**：从相机 `C` 指向目标点 `W` 的总位移向量记作 `W - C`。大三角形（底边 `linearDepth`）是基准步子（底边 `1`）的 `linearDepth` 倍且方向相同，因此：
+   $$W - C = \text{linearDepth} \times \text{interpolatedRay}$$
+3. **移项加上起点 `C`**：两边同时加上 `C`，把相对位移变回世界坐标：
+   $$W = C + \text{linearDepth} \times \text{interpolatedRay}$$
+   - *如果不加 `C`*，算出来的海拔永远是以**相机眼睛**为 `0 m`，而不是以世界地面为 `0 m`。
 
 **极简数值验算**（设 $C = (0, 0, 0)$，$n = 1\text{ m}$，$\text{fov} = 90^\circ$，$\text{aspect} = 1$，则 $\tan 45^\circ = 1$）：
 - 右上角近平面向量：$\vec{v}_{\text{TR}} = (1, 1, 1)$，模长 $|\vec{v}_{\text{TR}}| = \sqrt{1^2 + 1^2 + 1^2} = \sqrt{3} \approx 1.732$。
@@ -163,11 +179,16 @@ $$\vec{r}(u, v) = (1-u)(1-v)\vec{r}_{\text{BL}} + u(1-v)\vec{r}_{\text{BR}} + uv
 
 由于四个权重之和恒为 `1`，而 4 条角射线的 `z` 分量也全都是 `1`，因此屏幕内任意像素插值出的 $\vec{r}(u, v)$，其 `z` 分量恒为 `1`；再乘以该像素的 `linearDepth`，终点永远精准落在该像素对应的真实 3D 表面上。
 
-### 4. 高度雾公式与三种距离雾曲线
+### 4. 高度雾公式 `f = saturate((_FogEnd − W.y) ÷ (_FogEnd − _FogStart))` 与距离雾曲线
 
-- **线性高度雾**（先验算边界）：
-  $$f = \operatorname{saturate}\!\left(\frac{\text{fogEnd} - W_y}{\text{fogEnd} - \text{fogStart}} \cdot \text{fogDensity}\right)$$
-  - 当 `fogDensity = 1` 时：$W_y = \text{fogEnd} \implies f = 0$（雾顶散尽）；$W_y = \text{fogStart} \implies f = 1$（雾底纯白）；中点 $W_y = \frac{\text{fogStart} + \text{fogEnd}}{2} \implies f = 0.5$。
+- **线性高度雾是怎么来的（3 步，把雾层当尺子算“淹进去了几成”）**：
+  1. **分母 = 雾层总厚度**：`fogEnd` 是雾顶（散尽 = `0%`），`fogStart` 是雾底（纯雾 = `100%`），整层雾的厚度是 `fogEnd − fogStart`（例：`4.2 − 0.8 = 3.4 m`）。
+  2. **分子 = 从雾顶往下沉了多少米**：因为要**越低越浓**，所以用 `fogEnd − W.y`（若写反成 `W.y − fogStart`，会变成越高越浓）。两者相除就是淹没百分比：
+     $$\text{比例} = \frac{\text{从雾顶下沉深度}}{\text{雾层总厚度}} = \frac{\text{fogEnd} - W_y}{\text{fogEnd} - \text{fogStart}}$$
+     - 例：`fogEnd = 4.2, fogStart = 0.8, W_y = 1.00` → `(4.2 − 1.00) ÷ (4.2 − 0.8) = 3.20 ÷ 3.40 ≈ 0.94`（94% 浓雾）。
+  3. **套 `saturate(...)` 夹子**：点高出雾顶时分子为负（`< 0`），点低于雾底时分子大于分母（`> 1`）；`saturate()` 把小于 `0` 的硬夹成 `0`，大于 `1` 的硬夹成 `1`（再乘总强度 `fogDensity`）：
+     $$f = \operatorname{saturate}\!\left(\frac{\text{fogEnd} - W_y}{\text{fogEnd} - \text{fogStart}} \cdot \text{fogDensity}\right)$$
+  - 当 `fogDensity = 1` 时验算：$W_y = \text{fogEnd} \implies f = 0$（雾顶散尽）；$W_y = \text{fogStart} \implies f = 1$（雾底纯白）；中点 $W_y = \frac{\text{fogStart} + \text{fogEnd}}{2} \implies f = 0.5$。
 - **三种经典距离雾曲线**（记距镜头距离为 $d_z$，密度为 $k$）：
   - **Linear（线性）**：$f = \operatorname{saturate}\!\left(\frac{d_z - d_{\text{start}}}{d_{\text{end}} - d_{\text{start}}}\right)$，匀速变白，边界直观易控。
   - **Exp（指数）**：$f = 1 - e^{-k d_z}$。朴素动机来自物理光学的**比尔-朗伯定律**：光线每多穿过 1 米均匀雾气，剩下的原色光就按固定比例打折（如剩 90%），穿过越远衰减越平滑，永远不会出现生硬的“雾墙截断线”。
