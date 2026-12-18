@@ -51,6 +51,58 @@ def scan_static_palette(html_file: pathlib.Path) -> list[str]:
     return issues
 
 
+FORBIDDEN_HEADING_RE = re.compile(
+    r"(迁移到\s*URP|核心避坑|动手验证|手动配置|操作清单|配置步骤|迁移坑)",
+    re.IGNORECASE,
+)
+PREREQ_TERMS = ("fov", "aspect", "lineardepth", "normalize", "nearclipplane", "tan(", "forward")
+
+
+def scan_teaching_contract(html_file: pathlib.Path, allow_migration: bool = False) -> tuple[list[str], list[str]]:
+    """Mechanical guardrails for teaching quality (prevents repeating known regressions)."""
+    errs: list[str] = []
+    warns: list[str] = []
+    raw = html_file.read_text(encoding="utf-8", errors="ignore")
+    low = raw.lower()
+
+    # 1. Strip script/style to inspect visible HTML markup
+    body_only = re.sub(r"<(script|style)\b[^>]*>.*?</\1>", " ", raw, flags=re.IGNORECASE | re.DOTALL)
+
+    if not allow_migration:
+        for m in re.finditer(r"<h[1-4]\b[^>]*>(.*?)</h[1-4]>", body_only, flags=re.IGNORECASE | re.DOTALL):
+            heading_txt = re.sub(r"<[^>]+>", "", m.group(1)).strip()
+            if FORBIDDEN_HEADING_RE.search(heading_txt):
+                errs.append(f"FORBIDDEN_ENGINEERING_HEADING: `{heading_txt}` — keep migration/editor checklists in .md, not HTML (use --allow-migration only if requested)")
+
+    # 2. Require collapsible prerequisite glossary when >= 3 basic 3D camera/vector terms appear
+    hit_terms = [t for t in PREREQ_TERMS if t in low]
+    if len(hit_terms) >= 3:
+        has_details = "<details" in low
+        has_glossary_kw = any(k in body_only for k in ("扩展阅读", "前置词典", "前置名词", "名词词典"))
+        if not (has_details and has_glossary_kw):
+            errs.append(
+                f"MISSING_PREREQ_GLOSSARY: uses {len(hit_terms)} 3D terms ({', '.join(hit_terms[:6])}) without a collapsible <details> 扩展阅读/前置词典"
+            )
+
+    # 3. Math derivation cards must link to real source files + line numbers
+    if "deriv-item" in body_only:
+        has_code_ref = bool(re.search(r"(\.cs|\.shader|\.hlsl)[^<\n]{0,40}L\d+", body_only)) or ("di-code" in body_only)
+        if not has_code_ref:
+            errs.append("DERIV_MISSING_CODE_LINK: found .deriv-item math cards without source file + line-number references (e.g. Foo.cs · L65)")
+
+    # 4. Warn if a single .lab packs > 4 range sliders (control overload)
+    for idx, m in enumerate(re.finditer(r'class="[^"]*\blab\b[^"]*"', body_only), start=1):
+        chunk = body_only[m.start():m.start() + 6000]
+        next_lab = chunk.find('class="lab"', 20)
+        if next_lab != -1:
+            chunk = chunk[:next_lab]
+        n_ranges = len(re.findall(r'type=["\']range["\']', chunk))
+        if n_ranges > 4:
+            warns.append(f"TOO_MANY_SLIDERS_IN_LAB #{idx}: {n_ranges} range sliders in one lab (prefer 1-2 per lab)")
+
+    return errs, warns
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Audit interactive HTML/Three.js tutorial page.")
     parser.add_argument("html_path", help="Path to HTML file (relative or absolute)")
@@ -60,6 +112,7 @@ def main() -> int:
     parser.add_argument("--step-selector", default=".steps button", help="CSS selector for step tabs")
     parser.add_argument("--wait-ms", type=int, default=350, help="Initial settle wait in ms")
     parser.add_argument("--legacy-palette", action="store_true", help="Skip theme/palette checks for untouched legacy pages")
+    parser.add_argument("--allow-migration", action="store_true", help="Allow URP migration/editor checklist headings when explicitly requested")
     parser.add_argument("--quiet-text", action="store_true", help="Omit full extracted step text from stdout")
     args = parser.parse_args()
 
@@ -72,6 +125,9 @@ def main() -> int:
     warnings = []
     if not args.legacy_palette:
         errors.extend(scan_static_palette(html_file))
+        t_errs, t_warns = scan_teaching_contract(html_file, allow_migration=args.allow_migration)
+        errors.extend(t_errs)
+        warnings.extend(t_warns)
 
     out_lines = []
     desktop_overflow_steps = []
