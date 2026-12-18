@@ -56,6 +56,7 @@ FORBIDDEN_HEADING_RE = re.compile(
     re.IGNORECASE,
 )
 PREREQ_TERMS = ("fov", "aspect", "lineardepth", "normalize", "nearclipplane", "tan(", "forward")
+JUMP_WORDS_RE = re.compile(r"(显然可得|直接可得|不难看出|由此可知|显而易见|自然得到|易证|易得|显然)")
 
 
 def scan_teaching_contract(html_file: pathlib.Path, allow_migration: bool = False) -> tuple[list[str], list[str]]:
@@ -99,6 +100,12 @@ def scan_teaching_contract(html_file: pathlib.Path, allow_migration: bool = Fals
         n_ranges = len(re.findall(r'type=["\']range["\']', chunk))
         if n_ranges > 4:
             warns.append(f"TOO_MANY_SLIDERS_IN_LAB #{idx}: {n_ranges} range sliders in one lab (prefer 1-2 per lab)")
+
+    # 5. Warn on hand-waving jump words in visible text
+    plain_body = re.sub(r"<[^>]+>", " ", body_only)
+    jump_hits = sorted(set(JUMP_WORDS_RE.findall(plain_body)))
+    if jump_hits:
+        warns.append(f"JUMP_WORDS_FOUND: {', '.join(jump_hits)} — replace with explicit derivation steps/reasons")
 
     return errs, warns
 
@@ -202,8 +209,20 @@ def main() -> int:
             if page.evaluate("document.documentElement.scrollWidth > document.documentElement.clientWidth"):
                 desktop_overflow_steps.append(1)
             text = page.locator("main").inner_text().strip() if page.locator("main").count() > 0 else page.locator("body").inner_text().strip()
+            if re.search(r"for\s*\(\s*(?:int\s+)?it\s*=\s*1\b", text) and re.search(r"\bit\s*=\s*0\b", text):
+                errors.append("LOOP_INDEX_MISMATCH on continuous page: shows `for (... it = 1)` alongside `it = 0`")
             out_lines.append("\n=== PAGE TEXT ===")
             out_lines.append(text)
+            if shot_dir:
+                labs = page.locator(".lab")
+                lab_count = min(labs.count(), 6)
+                for l_idx in range(lab_count):
+                    try:
+                        labs.nth(l_idx).scroll_into_view_if_needed(timeout=1500)
+                        page.wait_for_timeout(120)
+                        labs.nth(l_idx).screenshot(path=str(shot_dir / f"lab-{l_idx + 1:02d}.jpg"), type="jpeg", quality=80)
+                    except Exception:
+                        pass
             page.set_viewport_size({"width": 390, "height": 844})
             page.wait_for_timeout(140)
             if page.evaluate("document.documentElement.scrollWidth > document.documentElement.clientWidth"):
