@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>深度纹理雾效：从直觉、数学推导到 URP 14 实战 · Ch 13.3</title>
+  <title>深度纹理雾效：从直觉、数学推导到源码实战 · Ch 13.3</title>
   <link rel="stylesheet" href="assets/tutorial-theme.css" />
   <style>
     /* Color-stable variables across prose, formulas, diagrams, and controls */
@@ -745,12 +745,12 @@
     <section class="hero">
       <div class="prose">
         <div class="eyebrow">Unity URP Shader 学习笔记 · Chapter 13.3</div>
-        <h1>深度纹理雾效：从直觉、数学推导到 URP 14 实战</h1>
+        <h1>深度纹理雾效：从直觉、数学推导到源码实战</h1>
         <p class="tldr">
           深度纹理雾效不给每个物体单独写雾，而是在整幅画面画完后，先读深度图把每个像素“拉回”3D 世界拿到真实<span class="t-world">海拔</span>（或<span class="t-depth">距离</span>），再按 0% ~ 100% 的<span class="t-fog">雾浓度</span>把原画颜色和雾颜色混在一起。
         </p>
         <p class="hero-meta">
-          按难度单调递增顺读即可：先用零公式建立直觉，再看相似三角形与曲线推导，最后对照本仓库真实源码、亲眼看 L89 Bug 在 3D 画面里怎么崩坏，并落到 URP 14。
+          按难度单调递增顺读即可：先用零公式建立直觉，再看相似三角形与曲线推导，最后对照本仓库真实源码、亲眼看 L89 Bug 在 3D 画面里怎么崩坏。
         </p>
       </div>
     </section>
@@ -1096,9 +1096,9 @@
     <!-- ==================== LAYER 3 ==================== -->
     <section id="layer3" class="layer-section">
       <div class="prose">
-        <div class="layer-badge">LAYER 03 <span class="tag">源码对照与 URP 14 实战</span></div>
+        <div class="layer-badge">LAYER 03 <span class="tag">源码对照与实战</span></div>
         <h2>把原理落到代码：点坏一行，亲眼看画面怎么崩</h2>
-        <p class="layer-lead">现在把前两层的直觉和数学直接对齐到本仓库真实代码（<code>FogWithDepthTexture.cs</code> 与 <code>Chapter13-FogWithDepthTexture.shader</code>），再解决 URP 14 的 4 个迁移坑。</p>
+        <p class="layer-lead">现在把前两层的直觉和数学直接对齐到本仓库真实代码（<code>FogWithDepthTexture.cs</code> 与 <code>Chapter13-FogWithDepthTexture.shader</code>），看清每一行在算什么。</p>
 
         <h3>3.1 数据怎么跑完一帧？C# → <code>vert()</code> → <code>frag()</code></h3>
         <p>在《入门精要》的 Built-in 写法里，三段代码分工非常明确，只有一条主线：</p>
@@ -1228,49 +1228,8 @@ frustumCorners.SetRow(1, bottomRight);</code><span class="diff-del">- frustumCor
       </div>
 
       <div class="prose">
-        <h3>3.4 迁移到 URP 14.0.12：4 个核心避坑</h3>
-        <p>本仓库使用的是 URP 14.0.12，直接挂旧的 Built-in 脚本不会生效。把差异整理成一对一对照：</p>
-      </div>
-
-      <div class="lab-wrap">
-        <div class="tbl-wrap" style="margin:0;">
-          <table class="cmp">
-            <thead>
-              <tr>
-                <th style="width:24%;">旧 Built-in 写法</th>
-                <th style="width:32%;">为什么在 URP 14 会坏</th>
-                <th style="width:44%;">URP 14 正确写法</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td><code>OnRenderImage</code> + <code>depthTextureMode</code></td>
-                <td>URP 彻底移除了旧管线的 <code>OnRenderImage</code> 回调。</td>
-                <td>沿用第 12 章后处理框架（<code>VolumeComponent</code> + <code>ScriptableRendererFeature</code>），在 Pass 构造函数调用 <code>ConfigureInput(ScriptableRenderPassInput.Depth)</code> 请求深度图。</td>
-              </tr>
-              <tr>
-                <td><code>vert</code> 里 4 顶点 <code>if (uv &lt; 0.5)</code> 判角</td>
-                <td>URP 画全屏后处理的工具（<code>Blitter</code>）改用 <strong>1 个覆盖全屏的 3 顶点大三角形</strong>（顶点 UV 为 <code>(0,0)、(2,0)、(0,2)</code>，把整个 <code>[0,1]</code> 屏幕包在里面以省去对角接缝），根本没有第 4 个角顶点，旧 <code>if/else</code> 判角会漏角错乱。</td>
-                <td>改用内置 <code>SampleSceneDepth</code>（采深度）+ <code>ComputeWorldSpacePosition</code>（反推世界坐标），完全不依赖顶点数。</td>
-              </tr>
-              <tr>
-                <td>直接用 <code>i.uv</code> 采深度和原画</td>
-                <td>URP 显存池“只扩不缩”：窗口变小时有效画面只占大贴图一角（宽高比例由引擎填入 <code>_BlitScaleBias.xy</code>，如 <code>0.78</code>，未缩放为 <code>1.0</code>）。顶点阶段已经把 <code>input.texcoord</code> 乘过了这个比例，直接拿它反推坐标会算偏。</td>
-                <td>采深度/反推用“当前像素坐标 ÷ 当前画面像素宽高”：<code>viewportUV = input.positionCS.xy / _ScaledScreenParams.xy</code>（严格落在 <code>[0, 1]</code>）；采原画贴图 <code>_BlitTexture</code> 则用 <code>input.texcoord</code>。</td>
-              </tr>
-              <tr>
-                <td><code>LinearEyeDepth(d)</code> 单参 &amp; 不跳天空</td>
-                <td>URP 改为了双参；DX11 反转深度（<code>UNITY_REVERSED_Z</code>）下远平面天空深度 ≈ 0（OpenGL ≈ 1），不跳过会把天空糊白；<code>_FogEnd &lt;= _FogStart</code> 时分母为 0 或负。</td>
-                <td>距离雾多传引擎内置的近远平面换算常数 <code>_ZBufferParams</code>；天空像素直接原样返回原画；分母用 <code>max(_FogEnd - _FogStart, 1e-5)</code> 防除零。</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      <div class="prose">
-        <h3>3.5 可直接参考的 URP 14 核心片元代码</h3>
-        <p>对接 <code>Blit.hlsl</code> 全屏 Pass，完整片元逻辑如下（已兼容 DX11/OpenGL 深度范围、天空盒剔除与防除零）：</p>
+        <h3>3.4 对应到 URP 14 的核心片元代码</h3>
+        <p>前面 3.2 节是原书 Built-in 写法；在本仓库的 URP 14 中，同样的三步（采深度 → 还原 3D 世界坐标 → 按海拔 <code>lerp</code> 混雾）可直接写成下面这段片元代码（如需版本迁移差异与避坑清单，见<a href="Chapter13-FogWithDepthTexture.md">配套文字笔记</a>）：</p>
       </div>
 
       <div class="lab-wrap">
@@ -1309,15 +1268,6 @@ col.rgb = <span class="cl-fn">lerp</span>(col.rgb, _FogColor.rgb, fogFactor);
         </div>
       </div>
 
-      <div class="prose">
-        <h3>3.6 在 Unity 里动手验证（4 步清单）</h3>
-        <ol>
-          <li><strong>先修 L89 拼写 Bug</strong>：如果你在对照 Built-in 源码，把 <code>FogWithDepthTexture.cs</code> 第 89 行的 <code>toRight</code> 改为 <code>topRight</code>。</li>
-          <li><strong>挂载 URP RendererFeature</strong>：仿照第 13.2 章在当前 URP Renderer 添加自定义 Feature，确保 Pass 构造函数里有 <code>ConfigureInput(ScriptableRenderPassInput.Depth)</code>，并勾选相机的 <code>Post Processing</code>。</li>
-          <li><strong>上下晃动相机验证</strong>：运行后上下拖动相机仰俯角（<code>Rotation.X</code>），确认雾线稳稳钉在场景物体的同一世界海拔上，没有跟着镜头滑行。</li>
-          <li><strong>用 Frame Debugger 核对深度图</strong>：打开 <code>Window → Analysis → Frame Debugger</code>，确认在你的雾效 Pass 之前已经执行了 <code>CopyDepth</code>（URP 把深度缓冲区拷成可读贴图的步骤），且天空像素与半透明玻璃的表现符合预期。</li>
-        </ol>
-      </div>
     </section>
   </main>
 
