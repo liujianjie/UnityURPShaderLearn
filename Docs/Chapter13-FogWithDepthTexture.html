@@ -3,10 +3,9 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>深度纹理雾效：从直觉、数学推导到源码实战 · Ch 13.3</title>
+  <title>深度纹理雾效：从直觉、数学推导到 URP 14 源码 · Ch 13.3</title>
   <link rel="stylesheet" href="assets/tutorial-theme.css" />
   <style>
-    /* Color-stable variables across prose, formulas, diagrams, and controls */
     :root {
       --c-depth: var(--cyan);
       --c-ray: var(--amber);
@@ -17,30 +16,28 @@
 
     body {
       font-size: 15.5px;
-      line-height: 1.82;
+      line-height: 1.8;
       color: var(--ink-2);
     }
 
-    /* Editorial breakout columns: cozy 68ch reading column, spacious 1060px lab column */
     .prose {
       width: min(720px, calc(100% - 36px));
-      margin-left: auto;
-      margin-right: auto;
+      margin: 0 auto;
     }
     .lab-wrap {
-      width: min(1100px, calc(100% - 36px));
-      margin: 28px auto 36px;
+      width: min(1120px, calc(100% - 36px));
+      margin: 26px auto 38px;
     }
     .nav-wrap {
-      width: min(1060px, calc(100% - 36px));
+      width: min(1120px, calc(100% - 36px));
       margin: 0 auto;
     }
 
-    /* Sticky minimal progress navigation */
+    /* Sticky progress bar */
     .topbar {
       position: sticky;
       top: 0;
-      z-index: 30;
+      z-index: 40;
       background: var(--bg);
       border-bottom: 1px solid var(--line);
     }
@@ -63,7 +60,6 @@
       display: flex;
       gap: 6px;
       flex-wrap: wrap;
-      align-items: center;
     }
     .layer-nav a {
       font-size: 13px;
@@ -73,29 +69,21 @@
       border: 1px solid transparent;
       text-decoration: none;
       white-space: nowrap;
-      transition: color 0.15s, background 0.15s, border-color 0.15s;
     }
-    .layer-nav a:hover {
-      color: var(--ink);
-      background: var(--surface-2);
-    }
+    .layer-nav a:hover { color: var(--ink); background: var(--surface-2); }
     .layer-nav a.is-active {
       color: var(--ink);
       background: var(--accent-soft);
       border-color: var(--accent-line);
       font-weight: 600;
     }
-    .back-links {
-      display: flex;
-      gap: 12px;
-      font-size: 12.5px;
-    }
+    .back-links { display: flex; gap: 14px; font-size: 12.5px; }
     .back-links a { color: var(--muted); }
     .back-links a:hover { color: var(--ink); }
 
     /* Hero */
     .hero {
-      padding: 44px 0 28px;
+      padding: 48px 0 32px;
       border-bottom: 1px solid var(--line-soft);
     }
     .eyebrow {
@@ -109,8 +97,8 @@
     }
     h1 {
       font-family: var(--serif);
-      font-size: clamp(26px, 3.8vw, 38px);
-      line-height: 1.24;
+      font-size: clamp(26px, 3.6vw, 38px);
+      line-height: 1.25;
       color: var(--ink);
       margin-bottom: 16px;
     }
@@ -118,979 +106,735 @@
       font-size: 16.5px;
       line-height: 1.75;
       color: var(--ink);
-      padding-left: 16px;
+      padding: 14px 18px;
       border-left: 3px solid var(--accent);
+      background: var(--surface);
+      border-radius: 0 var(--r-md) var(--r-md) 0;
       margin-bottom: 14px;
     }
-    .hero-meta {
-      font-size: 13px;
-      color: var(--muted);
-    }
+    .hero-sub { font-size: 14px; color: var(--muted); }
 
-    /* Typography */
-    .prose p { margin: 0 0 16px; }
-    .prose p:last-child { margin-bottom: 0; }
-    .prose strong { color: var(--ink); font-weight: 600; }
-    .prose h2 {
+    /* Layer headers & prose */
+    section.layer {
+      padding: 52px 0 24px;
+      border-bottom: 1px solid var(--line-soft);
+    }
+    .layer-tag {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--cyan);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+    h2 {
       font-family: var(--serif);
-      font-size: clamp(22px, 2.8vw, 28px);
+      font-size: clamp(22px, 2.8vw, 30px);
       line-height: 1.3;
       color: var(--ink);
-      margin: 0 0 12px;
+      margin-bottom: 12px;
     }
-    .prose h3 {
-      font-size: 18px;
-      line-height: 1.38;
+    h3 {
+      font-size: 19px;
+      line-height: 1.4;
       color: var(--ink);
-      margin: 34px 0 12px;
+      margin: 38px 0 12px;
     }
-    .prose ul, .prose ol {
-      margin: 0 0 18px;
-      padding-left: 22px;
-      display: grid;
-      gap: 9px;
+    h4 {
+      font-size: 15.5px;
+      line-height: 1.45;
+      color: var(--ink);
+      margin: 0 0 8px;
     }
-    .prose li strong { color: var(--ink); }
+    .prose p { margin: 0 0 14px; }
+    .prose ul, .prose ol { margin: 0 0 16px; padding-left: 22px; }
+    .prose li { margin-bottom: 8px; }
+    .lead { color: var(--muted); font-size: 15px; margin-bottom: 24px; }
 
-    /* Inline code & colored variable tokens */
-    p code, li code, td code, summary code, .note-text code {
+    /* Color-stable variable chips */
+    .v-depth { color: var(--c-depth); font-weight: 600; }
+    .v-ray   { color: var(--c-ray); font-weight: 600; }
+    .v-world { color: var(--c-world); font-weight: 600; }
+    .v-fog   { color: var(--c-fog); font-weight: 600; }
+    .v-err   { color: var(--c-err); font-weight: 600; }
+
+    code {
+      font-size: 0.9em;
       background: var(--surface-2);
       border: 1px solid var(--line-soft);
       padding: 1px 5px;
       border-radius: 4px;
-      font-size: 0.87em;
       color: var(--ink);
-      overflow-wrap: anywhere;
-      word-break: break-word;
     }
-    .t-depth { color: var(--c-depth); font-weight: 600; }
-    .t-ray { color: var(--c-ray); font-weight: 600; }
-    .t-world { color: var(--c-world); font-weight: 600; }
-    .t-fog { color: var(--c-fog); font-weight: 600; }
-    .t-err { color: var(--c-err); font-weight: 600; }
 
-    /* Layer dividers */
-    .layer-section {
-      padding-top: 56px;
-    }
-    .layer-badge {
-      display: inline-flex;
+    /* Params strip */
+    #paramsBar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 14px;
       align-items: center;
-      gap: 10px;
+      padding: 10px 16px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--r-md);
       font-family: var(--mono);
-      font-size: 12px;
-      color: var(--accent-hi);
-      letter-spacing: 0.06em;
-      margin-bottom: 10px;
-    }
-    .layer-badge span.tag {
-      background: var(--accent-soft);
-      border: 1px solid var(--accent-line);
-      padding: 2px 8px;
-      border-radius: 999px;
+      font-size: 12.5px;
       color: var(--ink);
-      font-family: var(--sans);
-      font-weight: 600;
-      letter-spacing: 0;
+      margin: 20px auto;
     }
-    .layer-lead {
-      font-size: 15px;
-      color: var(--muted);
-      margin-bottom: 24px !important;
-      padding-bottom: 18px;
-      border-bottom: 1px solid var(--line-soft);
-    }
+    #paramsBar .p-label { color: var(--muted); font-family: var(--sans); font-weight: 600; }
 
-    /* Interactive lab surface (only interactive instruments get a subtle frame) */
+    /* Collapsible glossary / details */
+    details.glossary {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--r-lg);
+      padding: 14px 18px;
+      margin: 22px auto 28px;
+    }
+    details.glossary summary {
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-weight: 700;
+      color: var(--ink);
+      font-size: 15px;
+      list-style: none;
+    }
+    details.glossary summary::-webkit-details-marker { display: none; }
+    details.glossary summary .hint { font-size: 12px; color: var(--muted); font-weight: 400; }
+    .gloss-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 12px;
+      margin-top: 16px;
+    }
+    .gloss-item {
+      background: var(--canvas);
+      border: 1px solid var(--line-soft);
+      border-radius: var(--r-md);
+      padding: 12px;
+      font-size: 13px;
+      line-height: 1.6;
+    }
+    .gloss-item svg {
+      width: 100%;
+      height: 76px;
+      display: block;
+      margin-bottom: 8px;
+      background: var(--surface);
+      border-radius: var(--r-sm);
+    }
+    .gloss-item .g-term {
+      font-family: var(--mono);
+      font-weight: 700;
+      color: var(--ink);
+      font-size: 13px;
+      margin-bottom: 4px;
+    }
+    .gloss-item .g-ex {
+      margin-top: 5px;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--cyan);
+    }
+    .gloss-compact .gloss-item { padding: 10px 12px; }
+
+    /* Interactive lab shell */
     .lab {
       background: var(--surface);
       border: 1px solid var(--line);
       border-radius: var(--r-lg);
-      padding: 18px 20px;
-      min-width: 0;
+      padding: 18px 20px 20px;
     }
     .lab-head {
       display: flex;
-      flex-wrap: wrap;
       justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      padding-bottom: 14px;
+      align-items: flex-start;
+      flex-wrap: wrap;
+      gap: 10px 16px;
       margin-bottom: 14px;
+      padding-bottom: 12px;
       border-bottom: 1px solid var(--line-soft);
     }
-    .lab-title {
-      font-size: 14px;
-      font-weight: 700;
-      color: var(--ink);
-    }
-    .lab-sub {
-      font-size: 12.5px;
-      color: var(--muted);
-    }
-
-    /* "Try this" prompt strip */
-    .try-box {
-      margin-top: 14px;
-      padding: 10px 14px;
-      border-left: 3px solid var(--accent);
-      background: var(--code-bg);
-      border-radius: 0 var(--r-sm) var(--r-sm) 0;
-      font-size: 13.5px;
-      line-height: 1.65;
-      color: var(--ink-2);
-    }
-    .try-box strong { color: var(--ink); }
-    .try-box.is-err {
-      border-left-color: var(--danger);
-      background: var(--danger-soft);
-      color: var(--ink);
-    }
-
-    /* Buttons & compact sliders (1-2 controls per lab!) */
-    .btn-row {
+    .lab-title { font-size: 15.5px; font-weight: 700; color: var(--ink); }
+    .lab-sub { font-size: 13px; color: var(--muted); margin-top: 2px; }
+    .ctrl-row {
       display: flex;
       flex-wrap: wrap;
-      gap: 8px;
+      gap: 10px 18px;
       align-items: center;
+      margin-bottom: 14px;
     }
-    .pill {
+    .btn-group { display: flex; flex-wrap: wrap; gap: 6px; }
+    .btn {
       padding: 6px 12px;
       font-size: 13px;
-      line-height: 1.3;
       border-radius: var(--r-sm);
       border: 1px solid var(--line-strong);
       background: var(--surface-2);
       color: var(--ink-2);
-      transition: background 0.14s, border-color 0.14s, color 0.14s;
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
     }
-    .pill:hover { background: var(--surface-hover); color: var(--ink); }
-    .pill[aria-pressed="true"] {
+    .btn:hover { background: var(--surface-hover); color: var(--ink); }
+    .btn.is-active {
       background: var(--accent-soft);
       border-color: var(--accent-line);
       color: var(--ink);
       font-weight: 600;
     }
-    .pill.danger[aria-pressed="true"] {
+    .btn.is-danger.is-active {
       background: var(--danger-soft);
       border-color: var(--danger-line);
       color: var(--danger-hi);
     }
-
-    .inline-slider {
+    .slider-field {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
       font-size: 13px;
       color: var(--ink-2);
-      min-width: 0;
+      flex-wrap: wrap;
     }
-    .inline-slider input[type="range"] {
+    .slider-field input[type="range"] {
       width: 150px;
-      max-width: 100%;
       accent-color: var(--accent);
-      margin: 0;
     }
-    .inline-slider output {
-      font-family: var(--mono);
-      font-weight: 600;
-      color: var(--ink);
-      min-width: 44px;
+    .slider-field output {
+      min-width: 52px;
       text-align: right;
+      color: var(--ink);
+      font-weight: 600;
+      font-size: 12.5px;
     }
-
-    /* 3-step intuition flow diagram (SVG-free crisp flex) */
-    .flow-strip {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr);
-      gap: 10px;
-      align-items: stretch;
-      margin: 22px 0 26px;
-    }
-    .flow-node {
-      padding: 14px 16px;
-      background: var(--surface);
-      border: 1px solid var(--line);
-      border-radius: var(--r-md);
+    .try-box {
+      margin-top: 12px;
+      padding: 10px 14px;
+      border-radius: var(--r-sm);
+      background: var(--canvas);
+      border-left: 3px solid var(--amber);
       font-size: 13.5px;
-      line-height: 1.55;
-      min-width: 0;
+      color: var(--ink-2);
     }
-    .flow-node .fn-step {
-      font-family: var(--mono);
-      font-size: 12px;
-      color: var(--accent-hi);
-      margin-bottom: 4px;
-    }
-    .flow-node strong { display: block; color: var(--ink); margin-bottom: 3px; font-size: 14.5px; }
-    .flow-arrow {
-      font-size: 12px;
-      color: var(--muted);
-      text-align: center;
-      align-self: center;
-      font-family: var(--mono);
-      white-space: nowrap;
-    }
+    .try-box strong { color: var(--amber); }
 
-    /* Triptych canvases */
+    /* Triptych */
     .triptych {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 12px;
     }
-    .tri-col { min-width: 0; }
-    .tri-col canvas {
+    .frame-box canvas {
       width: 100%;
       height: auto;
       display: block;
       border-radius: var(--r-sm);
-      border: 1px solid var(--line-soft);
+      border: 1px solid var(--line);
       background: var(--canvas);
     }
-    .tri-cap {
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      gap: 6px;
+    .frame-cap {
       margin-top: 6px;
       font-size: 12.5px;
-      color: var(--ink-2);
+      color: var(--ink);
+      font-weight: 600;
     }
-    .tri-cap span { color: var(--muted); font-size: 12px; }
+    .frame-cap span { color: var(--muted); font-weight: 400; display: block; font-size: 12px; }
 
-    /* Predict-then-reveal box */
-    .quiz-strip {
+    /* Predict-then-reveal quiz */
+    .quiz {
       margin-top: 14px;
-      padding-top: 14px;
-      border-top: 1px solid var(--line-soft);
+      padding: 12px 14px;
+      border-radius: var(--r-md);
+      background: var(--surface-2);
+      border: 1px solid var(--line);
       font-size: 13.5px;
     }
     .quiz-q { color: var(--ink); font-weight: 600; margin-bottom: 8px; }
-    .quiz-ans {
-      margin-top: 10px;
-      padding: 10px 12px;
-      background: var(--code-bg);
+    .quiz-opts { display: flex; flex-wrap: wrap; gap: 8px; }
+    .quiz-fb {
+      margin-top: 8px;
+      font-size: 13px;
+      padding: 8px 10px;
       border-radius: var(--r-sm);
-      color: var(--ink-2);
-      font-size: 13.5px;
-      line-height: 1.65;
+      display: none;
     }
+    .quiz-fb.show { display: block; }
+    .quiz-fb.ok { background: var(--ok-soft); border: 1px solid var(--ok-line); color: var(--ink); }
+    .quiz-fb.bad { background: var(--danger-soft); border: 1px solid var(--danger-line); color: var(--ink); }
 
-    /* Vertical 7-row tower slice (6m top -> 0m bottom) */
-    .tower-slice {
+    /* 7-cell 1D slice */
+    .slice-list { display: grid; gap: 8px; }
+    .slice-row {
       display: grid;
-      gap: 6px;
-    }
-    .ts-row {
-      display: grid;
-      grid-template-columns: 76px 54px minmax(0, 1fr) 92px 130px;
-      gap: 12px;
+      grid-template-columns: 74px minmax(0, 1.3fr) 74px 44px minmax(0, 1fr);
+      gap: 10px;
       align-items: center;
       padding: 8px 12px;
-      background: var(--code-bg);
-      border: 1px solid var(--line-soft);
       border-radius: var(--r-sm);
+      background: var(--canvas);
+      border: 1px solid var(--line-soft);
       font-size: 13px;
-      text-align: left;
-      width: 100%;
     }
-    .ts-row:hover { border-color: var(--line-strong); }
-    .ts-row[aria-pressed="true"] {
-      border-color: var(--ok);
-      background: var(--ok-soft);
-    }
-    .ts-h { font-family: var(--mono); font-weight: 700; color: var(--c-world); }
-    .ts-swatch {
+    .slice-swatch {
+      width: 38px;
       height: 26px;
       border-radius: 4px;
       border: 1px solid var(--line-strong);
     }
-    .ts-math { font-family: var(--mono); font-size: 12.5px; color: var(--muted); }
-    .ts-pct { font-family: var(--mono); font-weight: 700; text-align: right; color: var(--c-fog); }
-    .ts-pct.is-out { color: var(--c-err); }
-    .ts-desc { font-size: 12.5px; color: var(--ink-2); text-align: right; }
 
-    /* Dual grid for params sandbox / math / code / bug */
-    .split-2 {
+    /* Two-column layouts */
+    .two-col {
       display: grid;
-      grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-      gap: 20px;
-      align-items: start;
-    }
-    .split-code {
-      display: grid;
-      grid-template-columns: minmax(0, 1.38fr) minmax(0, 0.9fr);
-      gap: 20px;
-      align-items: start;
-    }
-    .split-eq {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
       gap: 18px;
       align-items: start;
     }
-    .split-2 > div, .split-code > div, .split-eq > div { min-width: 0; }
-
-    .ctrl-stack {
+    .deriv-layout {
       display: grid;
-      gap: 14px;
+      grid-template-columns: minmax(0, 440px) minmax(0, 1fr);
+      gap: 20px;
+      align-items: start;
     }
-    .ctrl-block label {
-      display: block;
-      font-size: 13.5px;
-      color: var(--ink);
-      font-weight: 600;
-      margin-bottom: 2px;
-    }
-    .ctrl-block .ctrl-line {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-    }
-    .ctrl-block input[type="range"] {
-      width: 100%;
-      accent-color: var(--accent);
-      margin: 4px 0 2px;
-    }
-    .ctrl-block .ctrl-hint {
-      font-size: 12.5px;
-      color: var(--muted);
-      line-height: 1.5;
-    }
-
-    /* Canvas container */
-    .c-frame {
-      background: var(--canvas);
-      border: 1px solid var(--line-soft);
-      border-radius: var(--r-md);
-      padding: 8px;
-      overflow-x: auto;
-    }
-    .c-frame canvas {
-      width: 100%;
-      height: auto;
-      display: block;
-      border-radius: 4px;
-    }
-
-    /* Math derivation step list */
-    .deriv-list {
+    .sticky-stage {
+      position: sticky;
+      top: 66px;
       display: grid;
       gap: 12px;
     }
+    .stage-panel {
+      background: var(--canvas);
+      border: 1px solid var(--line);
+      border-radius: var(--r-md);
+      padding: 10px;
+    }
+    .stage-panel canvas { width: 100%; height: auto; display: block; border-radius: var(--r-sm); }
+    .stage-cap { font-size: 12px; color: var(--muted); margin-top: 6px; line-height: 1.5; }
+    .dual-3d { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+    /* Derivation cards */
+    .deriv-stack { display: grid; gap: 14px; }
     .deriv-item {
-      padding: 12px 14px;
-      background: var(--code-bg);
-      border-left: 2px solid var(--line-strong);
-      border-radius: 0 var(--r-sm) var(--r-sm) 0;
+      background: var(--canvas);
+      border: 1px solid var(--line);
+      border-radius: var(--r-md);
+      padding: 14px 16px;
+      font-size: 13.8px;
+      line-height: 1.72;
     }
-    .deriv-item .di-tag {
-      font-size: 12px;
-      font-weight: 700;
-      color: var(--accent-hi);
-      margin-bottom: 4px;
+    .deriv-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 8px;
     }
-    .deriv-item .di-sym {
+    .deriv-title { font-weight: 700; color: var(--ink); font-size: 15px; }
+    .deriv-ref { font-family: var(--mono); font-size: 11.5px; color: var(--muted); }
+    .formula-line {
       font-family: var(--math);
       font-size: 16.5px;
       color: var(--ink);
-      line-height: 1.5;
-      margin-bottom: 4px;
-    }
-    .deriv-item .di-val {
-      font-family: var(--mono);
-      font-size: 13px;
-      color: var(--ink-2);
-      word-break: break-word;
-    }
-    .deriv-item .di-why {
-      font-size: 13px;
-      color: var(--muted);
-      margin-top: 5px;
-      line-height: 1.55;
-    }
-    .di-how {
-      margin-top: 8px;
-      padding: 8px 10px;
-      background: var(--bg-soft, var(--surface));
-      border: 1px dashed var(--line-strong);
-      border-radius: 6px;
-      font-size: 12.5px;
-      color: var(--ink-2);
-      line-height: 1.55;
-    }
-    .di-how summary {
-      cursor: pointer;
-      font-weight: 700;
-      color: var(--ink);
-      user-select: none;
-    }
-    .di-how ol {
-      margin: 6px 0 0 18px;
-      padding: 0;
-    }
-    .di-how li {
-      margin-bottom: 4px;
-    }
-    .di-how svg {
-      display: block;
-      width: 100%;
-      max-width: 340px;
-      height: auto;
-      margin: 6px 0 4px;
-    }
-
-    /* Callout highlight */
-    .callout {
-      margin: 20px 0 24px;
-      padding: 14px 18px;
+      padding: 8px 12px;
       background: var(--surface);
-      border: 1px solid var(--line);
-      border-left: 3px solid var(--warn);
-      border-radius: 0 var(--r-md) var(--r-md) 0;
-      font-size: 14px;
-      line-height: 1.7;
-    }
-    .callout strong { color: var(--ink); }
-
-    /* Role-split strip for interpolatedRay vs linearDepth */
-    .role-grid {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 12px;
-      margin-bottom: 14px;
-    }
-    .role-card {
-      padding: 10px 14px;
-      background: var(--code-bg);
-      border: 1px solid var(--line-soft);
-      border-left: 3px solid var(--c-ray);
-      border-radius: 0 var(--r-sm) var(--r-sm) 0;
-      font-size: 13px;
-      line-height: 1.6;
-      color: var(--ink-2);
-    }
-    .role-card.is-depth { border-left-color: var(--c-depth); }
-    .role-card strong { color: var(--ink); }
-
-    /* Inline real code row inside math derivation cards */
-    .di-code {
-      margin: 7px 0 6px;
-      padding: 7px 10px;
-      background: var(--surface-2);
-      border: 1px solid var(--line);
       border-radius: var(--r-sm);
-      font-family: var(--mono);
-      font-size: 12px;
-      line-height: 1.65;
-      color: var(--syn-var);
+      border: 1px solid var(--line-soft);
+      margin: 8px 0;
       overflow-x: auto;
     }
-    .di-code .di-loc {
-      display: block;
-      font-size: 11px;
-      color: var(--faint);
-      margin-bottom: 2px;
-    }
-    .di-code .is-strike {
-      color: var(--danger-hi);
-      text-decoration: line-through;
+    .di-code {
+      font-family: var(--mono);
+      font-size: 12.5px;
+      background: var(--code-bg);
+      border: 1px solid var(--line-soft);
+      border-radius: var(--r-sm);
+      padding: 8px 10px;
+      color: var(--syn-var);
+      margin: 8px 0;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 10px;
+      align-items: center;
     }
     .inline-num {
-      width: 56px;
-      padding: 1px 5px;
-      margin: 0 2px;
+      width: 58px;
+      padding: 2px 5px;
       font-family: var(--mono);
-      font-size: 12px;
-      font-weight: 700;
-      color: var(--ink);
-      background: var(--bg);
+      font-size: 12.5px;
+      background: var(--accent-soft);
       border: 1px solid var(--accent-line);
       border-radius: 4px;
+      color: var(--ink);
       text-align: center;
-    }
-    .inline-num:focus {
-      outline: 2px solid var(--accent-hi);
-      outline-offset: 1px;
     }
     .inline-chk {
       display: inline-flex;
       align-items: center;
       gap: 5px;
+      padding: 2px 8px;
+      border-radius: 4px;
+      background: var(--warn-soft);
+      border: 1px solid var(--warn-line);
+      color: var(--ink);
       cursor: pointer;
-      color: var(--syn-var);
     }
-    .inline-chk input {
-      accent-color: var(--accent);
-      margin: 0;
-      cursor: pointer;
-    }
-
-    /* Expandable zero-prerequisite visual glossary before Layer 2 math */
-    details.prereq-box {
+    .mini-svg {
+      width: 100%;
+      max-height: 150px;
+      display: block;
+      margin: 10px 0;
       background: var(--surface);
-      border: 1px solid var(--accent-line);
-      border-radius: var(--r-lg);
+      border: 1px solid var(--line-soft);
+      border-radius: var(--r-sm);
+    }
+    .deriv-item p { margin: 0 0 8px; }
+    .deriv-item p:last-child { margin-bottom: 0; }
+    .live-readout {
+      font-family: var(--mono);
+      font-size: 12.5px;
+      color: var(--ok);
+      background: var(--ok-soft);
+      border: 1px solid var(--ok-line);
+      padding: 7px 10px;
+      border-radius: var(--r-sm);
+      margin: 8px 0;
+    }
+    .live-readout.is-warn {
+      color: var(--danger-hi);
+      background: var(--danger-soft);
+      border-color: var(--danger-line);
+    }
+    .callout {
+      padding: 12px 15px;
+      border-radius: var(--r-md);
+      background: var(--surface);
+      border: 1px solid var(--line);
+      margin: 16px 0;
+      font-size: 14px;
+    }
+    .callout.warn { border-left: 3px solid var(--warn); }
+    .callout.info { border-left: 3px solid var(--cyan); }
+
+    /* Compact table (strictly <= 4 rows x 3 cols) */
+    table.mini-tbl {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      margin: 10px 0;
+      background: var(--surface);
+      border-radius: var(--r-sm);
       overflow: hidden;
     }
-    details.prereq-box summary {
-      padding: 14px 18px;
-      background: var(--accent-soft);
-      color: var(--ink);
-      font-size: 14.5px;
-      font-weight: 700;
-      cursor: pointer;
-      list-style: none;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      flex-wrap: wrap;
+    table.mini-tbl th, table.mini-tbl td {
+      padding: 7px 10px;
+      border-bottom: 1px solid var(--line-soft);
+      text-align: left;
     }
-    details.prereq-box summary::-webkit-details-marker { display: none; }
-    details.prereq-box summary .pq-hint {
-      font-size: 12.5px;
-      font-weight: 500;
-      color: var(--accent-hi);
-    }
-    .prereq-grid {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 12px;
-      padding: 16px;
-    }
-    .pq-card {
-      display: grid;
-      grid-template-columns: 112px minmax(0, 1fr);
-      gap: 12px;
-      align-items: center;
-      padding: 12px;
-      background: var(--code-bg);
-      border: 1px solid var(--line-soft);
-      border-radius: var(--r-md);
-      font-size: 13px;
-      line-height: 1.62;
-      color: var(--ink-2);
-    }
-    .pq-card svg {
-      width: 112px;
-      height: 78px;
-      display: block;
-      background: var(--canvas);
-      border: 1px solid var(--line-soft);
-      border-radius: 6px;
-      flex-shrink: 0;
-    }
-    .pq-card .pq-term {
-      font-family: var(--mono);
-      font-size: 13px;
-      font-weight: 700;
-      color: var(--ink);
-      margin-bottom: 3px;
-    }
-    .pq-card .pq-ex {
-      font-size: 12px;
-      color: var(--muted);
-      margin-top: 3px;
-    }
+    table.mini-tbl th { color: var(--muted); font-weight: 600; font-size: 12px; }
 
-    /* Interactive code editor box */
+    /* Interactive line-by-line code table */
     .code-panel {
       background: var(--code-bg);
       border: 1px solid var(--line);
       border-radius: var(--r-md);
-      overflow: hidden;
-    }
-    .code-panel-bar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 8px 12px;
-      background: var(--surface-2);
-      border-bottom: 1px solid var(--line);
-      font-family: var(--mono);
-      font-size: 12px;
-      color: var(--muted);
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-    .code-lines {
       overflow-x: auto;
-      padding: 8px 0;
       font-family: var(--mono);
       font-size: 12px;
-      line-height: 1.7;
+      line-height: 1.65;
     }
-    .cl-row {
-      display: flex;
-      width: 100%;
-      padding: 2px 12px 2px 0;
-      border: 0;
-      background: transparent;
-      text-align: left;
+    .code-row {
+      display: grid;
+      grid-template-columns: 38px minmax(0, 1fr);
+      padding: 2px 10px;
       cursor: pointer;
-      white-space: pre;
+      border-left: 2px solid transparent;
     }
-    .cl-row:hover { background: var(--surface-hover); }
-    .cl-row.is-sel { background: var(--accent-soft); }
-    .cl-row.is-broken {
-      background: var(--danger-soft);
-      text-decoration: line-through;
-      color: var(--danger-hi);
-    }
-    .cl-ln {
-      width: 44px;
-      flex-shrink: 0;
-      text-align: right;
-      padding-right: 12px;
-      color: var(--faint);
-      user-select: none;
-    }
-    .cl-src { color: var(--syn-var); }
-    .cl-kw { color: var(--syn-kw); }
-    .cl-fn { color: var(--syn-fn); }
-    .cl-com { color: var(--syn-com); }
-
-    .line-inspector {
+    .code-row:hover { background: var(--surface-hover); }
+    .code-row.is-sel { background: var(--accent-soft); border-left-color: var(--accent-hi); }
+    .code-row.is-broken { background: var(--danger-soft); border-left-color: var(--danger-hi); }
+    .code-ln { color: var(--faint); user-select: none; }
+    .code-src { white-space: pre-wrap; word-break: break-word; color: var(--syn-var); }
+    #lab6 .two-col { grid-template-columns: minmax(0, 1.38fr) minmax(0, 1fr); }
+    .code-explain {
       margin-top: 10px;
       padding: 12px 14px;
-      background: var(--code-bg);
+      background: var(--canvas);
       border: 1px solid var(--line);
       border-radius: var(--r-md);
       font-size: 13.5px;
       line-height: 1.65;
     }
-    .line-inspector .li-val {
+    .code-explain .ce-val {
       font-family: var(--mono);
-      font-size: 13px;
-      color: var(--ink);
+      font-size: 12.5px;
+      color: var(--cyan);
       margin-bottom: 4px;
     }
-    .line-inspector .li-why { color: var(--ink-2); }
-    .line-inspector .li-link {
-      font-size: 12.5px;
-      color: var(--accent-hi);
-      margin-top: 4px;
-    }
 
-    /* Color mix strip */
-    .mix-strip {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 8px;
-      margin-top: 10px;
-    }
-    .mix-cell {
+    /* Color swatches strip */
+    .swatch-strip {
       display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
       align-items: center;
-      gap: 8px;
-      padding: 7px 10px;
-      background: var(--code-bg);
-      border: 1px solid var(--line-soft);
-      border-radius: var(--r-sm);
+      margin-top: 10px;
+      font-family: var(--mono);
       font-size: 12px;
-      min-width: 0;
     }
-    .mix-dot {
-      width: 24px;
-      height: 24px;
-      border-radius: 4px;
-      border: 1px solid var(--line-strong);
-      flex-shrink: 0;
+    .sw-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 10px;
+      background: var(--canvas);
+      border: 1px solid var(--line);
+      border-radius: var(--r-sm);
     }
+    .sw-dot { width: 18px; height: 18px; border-radius: 4px; border: 1px solid var(--line-strong); }
 
     /* Diff block */
-    .diff-pre {
-      margin: 0;
-      padding: 12px 14px;
+    pre.diff {
       background: var(--code-bg);
       border: 1px solid var(--line);
       border-radius: var(--r-md);
+      padding: 12px 14px;
       font-family: var(--mono);
       font-size: 12.5px;
+      overflow-x: auto;
       line-height: 1.65;
-      overflow-x: auto;
+      margin: 12px 0;
     }
-    .diff-del {
-      display: block;
-      background: var(--danger-soft);
-      color: var(--danger-hi);
-      margin: 0 -14px;
-      padding: 0 14px;
-    }
-    .diff-add {
-      display: block;
-      background: var(--ok-soft);
-      color: var(--ok);
-      margin: 0 -14px;
-      padding: 0 14px;
-    }
+    .d-del { display: block; background: var(--danger-soft); color: var(--danger-hi); padding: 0 6px; }
+    .d-add { display: block; background: var(--ok-soft); color: var(--ok); padding: 0 6px; }
+    .d-ctx { display: block; color: var(--ink-2); padding: 0 6px; }
 
-    /* Clean comparison table */
-    .tbl-wrap {
-      overflow-x: auto;
-      margin: 18px 0 24px;
+    /* Static SVG containers */
+    .fig-svg {
+      width: 100%;
+      display: block;
+      background: var(--canvas);
       border: 1px solid var(--line);
       border-radius: var(--r-md);
-    }
-    table.cmp {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 13.5px;
-      min-width: 560px;
-    }
-    table.cmp th, table.cmp td {
-      padding: 10px 14px;
-      text-align: left;
-      vertical-align: top;
-      border-bottom: 1px solid var(--line-soft);
-      line-height: 1.6;
-    }
-    table.cmp th {
-      background: var(--surface-2);
-      color: var(--muted);
-      font-size: 12.5px;
-      font-weight: 600;
-    }
-    table.cmp tr:last-child td { border-bottom: 0; }
-    table.cmp td strong { color: var(--ink); }
-
-    /* Copyable code block */
-    pre.urp-code {
-      margin: 0;
-      padding: 14px 16px;
-      overflow-x: auto;
-      font-family: var(--mono);
-      font-size: 12.5px;
-      line-height: 1.7;
-      color: var(--syn-var);
+      margin: 16px 0;
     }
 
     /* Footer */
     .page-footer {
-      margin-top: 64px;
-      padding: 24px 0 40px;
-      border-top: 1px solid var(--line);
-      font-size: 13px;
-      color: var(--muted);
+      padding: 28px 0 44px;
       display: flex;
       justify-content: space-between;
       flex-wrap: wrap;
       gap: 10px;
+      font-size: 13px;
+      color: var(--muted);
     }
 
-    @media (max-width: 960px) {
-      .split-2, .split-code, .split-eq, .role-grid, .prereq-grid { grid-template-columns: 1fr; }
-      .flow-strip { grid-template-columns: 1fr; }
-      .flow-arrow { transform: rotate(90deg); margin: -4px 0; }
-      .ts-row { grid-template-columns: 64px 42px minmax(0, 1fr) 72px; }
-      .ts-desc { display: none; }
+    @media (max-width: 920px) {
+      .deriv-layout, .two-col, #lab6 .two-col { grid-template-columns: 1fr; }
+      .sticky-stage { position: static; }
+      .triptych { grid-template-columns: 1fr; }
     }
-    @media (max-width: 620px) {
-      .triptych, .mix-strip, .pq-card { grid-template-columns: 1fr; }
-      .pq-card svg { width: 100%; max-width: 180px; height: auto; }
+    @media (max-width: 600px) {
+      .slice-row {
+        grid-template-columns: 60px minmax(0, 1fr) 56px 36px;
+        font-size: 12px;
+      }
+      .slice-row .slice-note { grid-column: 1 / -1; color: var(--muted); }
       .lab { padding: 14px; }
-      .back-links { display: none; }
-      .inline-slider input[type="range"] { width: 110px; }
     }
   </style>
 </head>
 <body>
   <header class="topbar">
     <div class="nav-wrap">
-      <a class="brand" href="README.md">Ch 13.3 · 深度纹理雾效</a>
-      <nav class="layer-nav" aria-label="章节三层导航">
-        <a href="#layer1" data-nav="layer1" class="is-active">第一层 · 直觉</a>
-        <a href="#layer2" data-nav="layer2">第二层 · 数学</a>
-        <a href="#layer3" data-nav="layer3">第三层 · 实战</a>
+      <div class="brand">Chapter 13.3 · 深度纹理雾效</div>
+      <nav class="layer-nav" aria-label="章节导航">
+        <a href="#layer1" class="is-active">Layer 01 直觉</a>
+        <a href="#layer2">Layer 02 推导</a>
+        <a href="#layer3">Layer 03 源码</a>
       </nav>
       <div class="back-links">
-        <a href="Chapter13-FogWithDepthTexture.md">文字笔记</a>
-        <a href="Chapter13-MotionBlurWithDepthTexture.md">上一节 13.2</a>
+        <a href="Chapter13-FogWithDepthTexture.md">配套笔记</a>
+        <a href="README.md">索引</a>
       </div>
     </div>
   </header>
 
   <main>
-    <!-- ==================== HERO ==================== -->
-    <section class="hero">
+    <!-- HERO -->
+    <div class="hero">
       <div class="prose">
         <div class="eyebrow">Unity URP Shader 学习笔记 · Chapter 13.3</div>
-        <h1>深度纹理雾效：从直觉、数学推导到源码实战</h1>
+        <h1>深度纹理雾效：从直觉、数学推导到 URP&nbsp;14&nbsp;源码</h1>
         <p class="tldr">
-          深度纹理雾效不给每个物体单独写雾，而是在整幅画面画完后，先读深度图把每个像素“拉回”3D 世界拿到真实<span class="t-world">海拔</span>（或<span class="t-depth">距离</span>），再按 0% ~ 100% 的<span class="t-fog">雾浓度</span>把原画颜色和雾颜色混在一起。
+          深度纹理雾效不改任何物体的材质，而是在整幅画面画完后，读取记录距离的灰度图（深度图）把每个像素还原回 3D 世界坐标（拿到真实海拔或距镜头距离），再算出 <code>0% ~ 100%</code> 的雾浓度，用一次 <code>lerp</code> 把原画颜色和雾色混在一起。
         </p>
-        <p class="hero-meta">
-          按难度单调递增顺读即可：先用零公式建立直觉，再看相似三角形与曲线推导，最后对照本仓库真实源码、亲眼看 L89 Bug 在 3D 画面里怎么崩坏。
+        <p class="hero-sub">
+          按难度从浅到深顺读即可：Layer 01 零公式零代码；Layer 02 一步步推完 4 角射线法与 URP 14 逆矩阵切换（附配图前置词典）；Layer 03 直接对照本仓库真实 URP 14 源码与遗留脚本的 L89 Bug。
         </p>
       </div>
-    </section>
+    </div>
 
-    <!-- ==================== LAYER 1 ==================== -->
-    <section id="layer1" class="layer-section">
+    <!-- ==================== LAYER 01 ==================== -->
+    <section id="layer1" class="layer">
       <div class="prose">
-        <div class="layer-badge">LAYER 01 <span class="tag">纯直觉 · 零公式 · 零代码</span></div>
+        <div class="layer-tag">Layer 01 · 纯直觉 · 零公式 · 零代码</div>
         <h2>先忘掉代码：怎么让雾稳稳“沉”在山谷里？</h2>
-        <p class="layer-lead">这一层不写任何数学符号和代码，只用日常物理画面讲清三件事：为什么用深度图、中间 7 格数字怎么变、少了哪一步会穿帮。</p>
+        <p class="lead">这一层不写任何数学符号和代码，只用日常物理画面和能口算的整数，讲清为什么用深度图、浓度怎么算、以及少了哪一步会穿帮。</p>
 
         <h3>1.1 为什么不给每个物体单独写雾？</h3>
-        <p>
-          最容易想到的做法，是给场景里每一块石头、每一栋房子、每一棵树的材质都加上“算雾”的逻辑。但只要场景一大，漏改一个材质，那个物体就会在浓雾里显得格格不入；想把雾改成“只沉在山谷底部的冷雾”，还得把所有材质再改一遍。
-        </p>
-        <p>
-          深度纹理雾效换了一条更省心的路：<strong>等整幅画面全部画完之后，在屏幕上统一叠一层雾</strong>。把屏幕想象成一扇附带“激光测距仪”的窗户——深度纹理记着每个像素离镜头正前方有几米。顺着视线走过去，整件事只分三步：
-        </p>
+        <p>最容易想到的做法，是给场景里每块石头、每栋房子、每棵树的<strong>材质</strong>（决定物体表面颜色与质感的设置）都加上“算雾”的逻辑。但只要场景一大，漏改一个材质，那个物体就会在浓雾里显得格格不入；想调整雾效逻辑，还得把所有材质全部重改一遍。</p>
+        <p>深度纹理雾效改在<strong>整幅画面画完之后</strong>统一处理（简称<strong>后处理</strong>）。把屏幕想象成一扇自带“激光测距仪”的窗户，并把测到的距离记在一张<strong>深度图</strong>（一张按像素记录“每个点离相机有多远”的灰度图）里。整件事只分三步：</p>
+
+        <svg class="fig-svg" viewBox="0 0 680 124" aria-label="深度雾三步机制图">
+          <defs>
+            <marker id="arrB" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M0,1 L9,5 L0,9 z" fill="var(--accent-hi)" />
+            </marker>
+          </defs>
+          <!-- Step 1 -->
+          <rect x="14" y="18" width="176" height="88" rx="8" fill="var(--surface)" stroke="var(--cyan)" stroke-width="1.2" />
+          <text x="28" y="39" fill="var(--cyan)" font-size="11" font-family="var(--mono)" font-weight="700">STEP 1 · 读深度图</text>
+          <text x="28" y="61" fill="var(--ink)" font-size="13.5" font-weight="700">还原真实 3D 位置</text>
+          <text x="28" y="81" fill="var(--muted)" font-size="11.5">知道方向 + 距离，拿到海拔</text>
+          <text x="28" y="96" fill="var(--muted)" font-size="11.5">例：塔底 1 m，塔尖 6 m</text>
+          <!-- Arrow 1 -->
+          <line x1="194" y1="62" x2="246" y2="62" stroke="var(--accent-hi)" stroke-width="1.6" marker-end="url(#arrB)" />
+          <text x="220" y="53" text-anchor="middle" fill="var(--muted)" font-size="10.5">按高低翻译</text>
+          <!-- Step 2 -->
+          <rect x="252" y="18" width="176" height="88" rx="8" fill="var(--surface)" stroke="var(--amber)" stroke-width="1.2" />
+          <text x="266" y="39" fill="var(--amber)" font-size="11" font-family="var(--mono)" font-weight="700">STEP 2 · 算雾浓度</text>
+          <text x="266" y="61" fill="var(--ink)" font-size="13.5" font-weight="700">映射成 0% ~ 100%</text>
+          <text x="266" y="81" fill="var(--muted)" font-size="11.5">越靠近雾底越接近 100%</text>
+          <text x="266" y="96" fill="var(--muted)" font-size="11.5">越靠近雾顶越接近 0%</text>
+          <!-- Arrow 2 -->
+          <line x1="432" y1="62" x2="484" y2="62" stroke="var(--accent-hi)" stroke-width="1.6" marker-end="url(#arrB)" />
+          <text x="458" y="53" text-anchor="middle" fill="var(--muted)" font-size="10.5">按比例调色</text>
+          <!-- Step 3 -->
+          <rect x="490" y="18" width="176" height="88" rx="8" fill="var(--surface)" stroke="var(--ok)" stroke-width="1.2" />
+          <text x="504" y="39" fill="var(--ok)" font-size="11" font-family="var(--mono)" font-weight="700">STEP 3 · 混入雾色</text>
+          <text x="504" y="61" fill="var(--ink)" font-size="13.5" font-weight="700">原画与雾色混匀</text>
+          <text x="504" y="81" fill="var(--muted)" font-size="11.5">0% 留原色，100% 全变雾</text>
+          <text x="504" y="96" fill="var(--muted)" font-size="11.5">整幅画只算一遍不漏物体</text>
+        </svg>
+
+        <h3>1.2 为什么不能直接“画面越靠下越雾”？</h3>
+        <p>山谷本来就在画面下方，如果省掉深度图、直接让屏幕下半部分变白会怎样？问题在于——<strong>镜头会抬头和低头</strong>。抬头看天时，屏幕下半部分不再是谷底，而是塔腰甚至天空。只有按<strong>世界海拔高度</strong>（物体相对世界地面有多高，不随镜头转动改变）来算雾，雾线才会稳稳钉在山谷里。</p>
       </div>
 
       <div class="lab-wrap">
-        <div class="flow-strip" aria-label="三步直觉流程">
-          <div class="flow-node">
-            <div class="fn-step">STEP 1</div>
-            <strong>读深度，还原真位置</strong>
-            知道像素在屏幕哪个方向，又知道它离镜头几米，就能算出它在山谷里的真实海拔（比如塔底 1 米、塔尖 6 米）。
-          </div>
-          <div class="flow-arrow">按高低翻译 →</div>
-          <div class="flow-node">
-            <div class="fn-step">STEP 2</div>
-            <strong>算雾浓度（0% ~ 100%）</strong>
-            约定一个<strong>雾底</strong>（以下全是雾）和一个<strong>雾顶</strong>（以上全散尽），越低越接近 100%，越高越接近 0%。
-          </div>
-          <div class="flow-arrow">按比例调色 →</div>
-          <div class="flow-node">
-            <div class="fn-step">STEP 3</div>
-            <strong>把原画和雾色混匀</strong>
-            0% 保留原色，100% 全变雾色，50% 各占一半。整幅画只需算这一遍，永远不会漏掉哪个物体。
-          </div>
-        </div>
-      </div>
-
-      <div class="prose">
-        <h3>1.2 为什么要费劲求 3D 海拔？不能“越靠下越雾”吗？</h3>
-        <p>
-          初学者常会问：“山谷本来就在画面下方，我直接让屏幕下半部分变白不就行了吗？干嘛还要读深度图？”答案很简单——<strong>如果你抬头看天，屏幕下半部分就不再是山谷了</strong>。直接在下面实验里对比一下：
-        </p>
-      </div>
-
-      <!-- LAB A: Only 2 controls (mode + pitch) -->
-      <div class="lab-wrap">
-        <div class="lab">
+        <div class="lab" id="lab1">
           <div class="lab-head">
             <div>
-              <div class="lab-title">实验 1｜真实高度雾 vs 错用屏幕上下位置</div>
-              <div class="lab-sub">同构图实时渲染：先看两座塔的底部与塔尖，再动手抬头</div>
-            </div>
-            <div class="btn-row">
-              <button class="pill" id="labA_height" aria-pressed="true">真实：世界高度雾</button>
-              <button class="pill danger" id="labA_screen" aria-pressed="false">反例：只看屏幕上下</button>
-              <label class="inline-slider">
-                <span>镜头仰俯</span>
-                <input id="labA_pitch" type="range" min="-16" max="16" step="1" value="0" />
-                <output id="labA_pitchOut">0°</output>
-              </label>
+              <div class="lab-title">实验 1｜真实世界高度雾 vs 反例：只看屏幕上下</div>
+              <div class="lab-sub">同构图实时渲染：先盯住橙色近塔的腰部，再把镜头往上抬</div>
             </div>
           </div>
-
+          <div class="ctrl-row">
+            <div class="btn-group">
+              <button class="btn is-active" id="l1_real">真实：世界高度雾</button>
+              <button class="btn is-danger" id="l1_screen">反例：只看屏幕上下</button>
+            </div>
+            <label class="slider-field">
+              镜头仰俯角
+              <input type="range" id="l1_pitch" min="-16" max="20" step="1" value="0" />
+              <output id="l1_pitchOut">0°</output>
+            </label>
+          </div>
           <div class="triptych">
-            <div class="tri-col">
-              <canvas id="labA_b" width="320" height="210"></canvas>
-              <div class="tri-cap"><strong>1. 原图（无雾）</strong><span>清晰山谷与两座塔</span></div>
+            <div class="frame-box">
+              <canvas id="l1_cBase" width="260" height="168"></canvas>
+              <div class="frame-cap">1. 原图（无雾）<span>清晰山谷与两座塔</span></div>
             </div>
-            <div class="tri-col">
-              <canvas id="labA_m" width="320" height="210"></canvas>
-              <div class="tri-cap"><strong>2. 中间产物（雾浓度）</strong><span>越白越浓，越黑越清</span></div>
+            <div class="frame-box">
+              <canvas id="l1_cMask" width="260" height="168"></canvas>
+              <div class="frame-cap">2. 中间产物（雾浓度）<span>越白越浓，越黑越清</span></div>
             </div>
-            <div class="tri-col">
-              <canvas id="labA_a" width="320" height="210"></canvas>
-              <div class="tri-cap"><strong>3. 加上雾后</strong><span>原图按浓度混入雾色</span></div>
+            <div class="frame-box">
+              <canvas id="l1_cOut" width="260" height="168"></canvas>
+              <div class="frame-cap">3. 加上雾后<span>原图按浓度混入雾色</span></div>
             </div>
           </div>
-
-          <div id="labA_try" class="try-box">
-            <strong>试试这样做：</strong>先把「镜头仰俯」往右拖到 <strong>+16°（抬头）</strong>，盯住橙色近塔的腰部——雾线始终稳稳钉在同一高度；再点上方红色按钮切到「反例：只看屏幕上下」来回拖动仰俯，雾会像贴在眼镜片上的磨砂膜跟着镜头在塔身上乱滑。
+          <div class="try-box" id="l1_try">
+            <strong>试试这样做 →</strong> 把「镜头仰俯角」往右拖到 <code>+16°</code>（抬头），盯住橙色近塔的腰部——雾线始终稳稳钉在同一高度；再点「反例：只看屏幕上下」，看雾线如何像磨砂膜一样跟着镜头滑到塔尖。
           </div>
-
-          <div class="quiz-strip">
-            <div class="quiz-q">先猜一下：切回「真实高度雾」后，如果人站在原地把镜头往上抬 16°，雾线会停在塔身哪一截？</div>
-            <div class="btn-row">
-              <button class="pill quiz-btn" data-ans="A">A. 仍钉在塔腰（世界海拔没变）</button>
-              <button class="pill quiz-btn" data-ans="B">B. 跟着镜头一起滑到塔尖</button>
-              <button class="pill quiz-btn" data-ans="C">C. 因为抬头看，雾会变浓一倍</button>
+          <div class="quiz" data-ans="A">
+            <div class="quiz-q">先猜再揭晓：切回「真实：世界高度雾」后，原地把镜头往上抬 +16°，雾线会停在塔身哪一截？</div>
+            <div class="quiz-opts">
+              <button class="btn" data-opt="A">A. 仍钉在塔腰（世界海拔没变）</button>
+              <button class="btn" data-opt="B">B. 跟着镜头滑到塔尖</button>
+              <button class="btn" data-opt="C">C. 抬头看，雾变浓一倍</button>
             </div>
-            <div id="quizAns" class="quiz-ans" hidden></div>
+            <div class="quiz-fb" data-ok="答对了！因为真实高度雾看的是塔身相对世界地面的海拔高度，镜头抬头不会改变塔的海拔。" data-bad="再试一下：抬头时你换了视角，但塔身离地面的真实海拔并没有变化，雾线会留在塔腰。"></div>
           </div>
         </div>
       </div>
 
       <div class="prose">
-        <h3>1.3 中间过程：7 个海拔格子是怎么算出“要混多少白”的？</h3>
-        <p>
-          假设整座塔身原本都是同一块深橙色。我们设定<strong>雾底 = 0.8 米</strong>（这里及以下全是雾）、<strong>雾顶 = 4.2 米</strong>（这里及以上彻底散尽），所以整个雾层一共厚 <strong>3.4 米</strong>（4.2 减 0.8）。
-        </p>
-        <p>
-          从塔尖 6 米往下走到谷底 0 米，每一格只做一件极其朴素的事：<strong>看自己比雾顶低了多少米，除以雾层总厚度 3.4 米</strong>。如果算出来超过 100%（比如谷底 0 米），就硬压成 100%；如果算出来是负数（比如塔尖 6 米），就硬压成 0%。
-        </p>
+        <h3>1.3 7 个海拔格子怎么算出“要混多少白”？</h3>
+        <p>为了方便口算，这一层和下一层统一约定：<strong>雾底</strong>（<code>100%</code> 纯雾起算高度）= <code>1 m</code>，<strong>雾顶</strong>（雾彻底散尽高度）= <code>5 m</code>，整个雾层总厚 <code>5 - 1 = 4 m</code>。从塔尖 <code>6 m</code> 往下走到谷底 <code>0 m</code>，每一格只做一件事：算自己<strong>比雾顶低了多少米</strong>，除以总厚度 <code>4 m</code>，得到<strong>雾浓度百分比</strong>（<code>0%</code> 全清，<code>100%</code> 纯雾）；超过 <code>100%</code> 硬压成 <code>100%</code>，低于 <code>0%</code> 硬压成 <code>0%</code>。</p>
       </div>
 
-      <!-- LAB B: Vertical 7-row tower slice + 1 toggle -->
       <div class="lab-wrap">
-        <div class="lab">
+        <div class="lab" id="lab2">
           <div class="lab-head">
             <div>
-              <div class="lab-title">实验 2｜塔身竖直 7 格剖面（从塔尖 6 m 到谷底 0 m）</div>
-              <div class="lab-sub">点选任意一格，会同步成为第三层代码实验室的观察点</div>
+              <div class="lab-title">实验 2｜塔身竖直 7 格剖面（雾底 1 m · 雾顶 5 m · 总厚 4 m）</div>
+              <div class="lab-sub">每降 1 米刚好增加 25%，全部可口算；关掉截断看两端如何失真</div>
             </div>
-            <div class="btn-row">
-              <button class="pill" id="labB_clampOn" aria-pressed="true">开启 0%~100% 截断</button>
-              <button class="pill danger" id="labB_clampOff" aria-pressed="false">反例：关掉截断</button>
+            <div class="btn-group">
+              <button class="btn is-active" id="l2_on">开启 0% ~ 100% 截断</button>
+              <button class="btn is-danger" id="l2_off">反例：关掉截断</button>
             </div>
           </div>
-          <div id="towerSlice" class="tower-slice"></div>
-          <div id="labB_try" class="try-box">
-            <strong>观察 5 m 与 0 m：</strong>点一下「反例：关掉截断」。5 m 和 6 m 比雾顶还高，算出<strong>负数比例</strong>，混色时反而把雾色从原色里倒扣出去，让塔尖反色压暗；0 m 超过 100%，颜色被推超雾色本身而过曝。
+          <div class="slice-list" id="l2_list"></div>
+          <div class="callout warn" style="margin-top:14px; margin-bottom:0;">
+            <strong>为什么必须截断？（单通道口算复验）</strong><br/>
+            电脑颜色由红（R）、绿（G）、蓝（B）三个通道组成，每个通道亮度范围是 <code>0 ~ 255</code>（<code>0</code> 最黑，<code>255</code> 最亮）。取其中一个通道，设原色亮度 <code>80</code>、雾色亮度 <code>240</code>（差值 <code>240 - 80 = 160</code>）：<br/>
+            · <code>6 m</code> 的 <code>-25%</code>：<code>80 + 160 × (-0.25) = 80 - 40 = 40</code>，比原色 <code>80</code> 更暗（把雾色倒扣出去；三通道各自倒扣失衡就会发暗偏色）。<br/>
+            · <code>0 m</code> 的 <code>125%</code>：<code>80 + 160 × 1.25 = 80 + 200 = 280</code>，超过亮度上限 <code>255</code> 与雾色 <code>240</code>（导致过曝）。
           </div>
         </div>
       </div>
 
       <div class="prose">
-        <h3>1.4 面板参数在控什么？高度雾和距离雾有何区别？</h3>
-        <p>
-          如果把判断标准从“真实海拔”换成“离镜头有多远”，得到的就是常见的<strong>距离雾</strong>：不管高低，近塔整座清晰、远塔和远山整体变白，适合大雾天或藏起远处的加载边界。下面可以顺手拨动 3 个核心参数，把高度雾和距离雾的差异看明白：
-        </p>
+        <h3>1.4a 面板 3 个参数分别控制什么？</h3>
+        <p><strong>雾底</strong>和<strong>雾顶</strong>离得越近，雾的边界越像一刀切的云海；<strong>雾浓度倍率</strong>则是把算出的雾浓度整体乘以一个倍数，再截断到 <code>100%</code>（<code>0</code> 表示全屏无雾）。例如倍率从 <code>1</code> 调到 <code>2</code> 时，原本 <code>50%</code> 的 <code>3 m</code> 变成 <code>50% × 2 = 100%</code>，提前变成纯白。</p>
       </div>
 
-      <!-- LAB C: Parameters & height vs distance -->
       <div class="lab-wrap">
-        <div class="lab">
+        <div class="lab" id="lab3a">
           <div class="lab-head">
             <div>
-              <div class="lab-title">实验 3｜参数手感：雾底、雾顶、浓度倍率与距离雾</div>
-              <div class="lab-sub">左边看画面，右边拖参数</div>
-            </div>
-            <div class="btn-row">
-              <button class="pill" id="labC_h" aria-pressed="true">高度雾（按海拔）</button>
-              <button class="pill" id="labC_d" aria-pressed="false">距离雾（按远近）</button>
+              <div class="lab-title">实验 3a｜雾底、雾顶与雾浓度倍率</div>
+              <div class="lab-sub">实时观察雾层厚薄与倍率如何改变两座塔的可见高度</div>
             </div>
           </div>
-          <div class="split-2">
-            <div class="c-frame">
-              <canvas id="labC_cv" width="480" height="300"></canvas>
+          <div class="two-col">
+            <div class="stage-panel">
+              <canvas id="l3a_c" width="380" height="220"></canvas>
             </div>
-            <div class="ctrl-stack">
-              <div class="ctrl-block">
-                <div class="ctrl-line"><label for="labC_start">雾底高度（最浓处）</label><output id="labC_startOut" class="mono t-world">0.8 m</output></div>
-                <input id="labC_start" type="range" min="0.0" max="4.0" step="0.1" value="0.8" />
-                <div class="ctrl-hint">海拔降到这里及以下时达到 100% 纯雾。把它拉近雾顶，雾面会像一刀切的云海。</div>
-              </div>
-              <div class="ctrl-block">
-                <div class="ctrl-line"><label for="labC_end">雾顶高度（完全散尽）</label><output id="labC_endOut" class="mono t-world">4.2 m</output></div>
-                <input id="labC_end" type="range" min="1.5" max="8.0" step="0.1" value="4.2" />
-                <div class="ctrl-hint">海拔升到这里及以上彻底无雾；切到距离雾时，此滑块控制能见度远近。</div>
-              </div>
-              <div class="ctrl-block">
-                <div class="ctrl-line"><label for="labC_dens">雾浓度倍率</label><output id="labC_densOut" class="mono t-fog">1.00</output></div>
-                <input id="labC_dens" type="range" min="0.0" max="2.5" step="0.05" value="1.0" />
-                <div class="ctrl-hint">整体加浓或冲淡的旋钮。调 0 全屏无雾；调到 2.0 时，原本半透明的腰部也会提前变纯白。</div>
+            <div>
+              <label class="slider-field" style="margin-bottom:14px;">
+                雾底高度（100% 纯雾）
+                <input type="range" id="l3a_start" min="-1" max="5" step="0.5" value="1" />
+                <output id="l3a_startOut">1.0 m</output>
+              </label>
+              <label class="slider-field" style="margin-bottom:14px;">
+                雾顶高度（0% 散尽）
+                <input type="range" id="l3a_end" min="1" max="8" step="0.5" value="5" />
+                <output id="l3a_endOut">5.0 m</output>
+              </label>
+              <label class="slider-field">
+                雾浓度倍率
+                <input type="range" id="l3a_dens" min="0" max="3" step="0.1" value="1" />
+                <output id="l3a_densOut">1.00</output>
+              </label>
+              <div class="try-box">
+                <strong>试试这样做 →</strong> 先把倍率拖到 <code>2.0</code>，看原本半透明的塔腰立刻变纯白；再把雾底拉到 <code>4.0 m</code> 贴近雾顶 <code>5.0 m</code>，看雾面变成一刀切的云海。
               </div>
             </div>
           </div>
@@ -1098,594 +842,641 @@
       </div>
 
       <div class="prose">
-        <h3>1.5 它有哪些天然局限？</h3>
-        <p>顺着“只看深度图记录的表面终点”这个前提，它的三个天然短板很好预判：</p>
+        <h3>1.4b 高度雾 vs 距离雾，以及 3 个天然局限</h3>
+        <p>如果把判断标准从“看海拔”换成“看离镜头有多远”，就得到<strong>距离雾</strong>：近塔整座清晰，远塔与远山整体变白，适合大雾天或藏起远处边界。</p>
+      </div>
+
+      <div class="lab-wrap">
+        <div class="lab" id="lab3b">
+          <div class="lab-head">
+            <div>
+              <div class="lab-title">实验 3b｜高度雾 vs 距离雾</div>
+              <div class="lab-sub">一键切换两种分布：盯住近塔底部与远塔顶部</div>
+            </div>
+            <div class="btn-group">
+              <button class="btn is-active" id="l3b_h">高度雾（按海拔）</button>
+              <button class="btn" id="l3b_d">距离雾（按远近）</button>
+            </div>
+          </div>
+          <div class="stage-panel" style="max-width:640px;">
+            <canvas id="l3b_c" width="420" height="220"></canvas>
+            <div class="stage-cap" id="l3b_cap">高度雾：两座塔的塔尖都高出雾顶，因此无论远近塔尖都清晰。</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="prose">
+        <p>顺着“只看深度图记录的表面终点”这个前提，深度纹理雾效有 <strong>3 个天然局限</strong>：</p>
         <ul>
-          <li><strong>半透明物体穿帮</strong>：玻璃、水面、烟雾粒子通常不会把自己的位置写进深度图。后处理看不见它们，只能读到背后墙面的深度，导致近处玻璃错误地吃进远山浓雾。</li>
-          <li><strong>天空盒容易被糊死</strong>：天空没有真实几何体，深度永远停在最远平面。不做剔除时，仰头或远眺整片天空会被直接盖成死白。</li>
-          <li><strong>没有翻滚层次与光束</strong>：它只关心视线撞到的终点有多高/多远，不管中间穿过了几朵云或一束阳光。想让雾飘动，可以叠加<strong>噪声纹理扰动</strong>；想做丁达尔光束，需要升级到<strong>体积雾（Volumetric Fog）</strong>。</li>
+          <li><strong>半透明物体穿帮</strong>：为了让玻璃、水面背后的东西能透出来，显卡不会把它们的距离记进深度图（简称<strong>不写深度图</strong>）。后处理只能读到背后墙面的距离，让近处玻璃误吃远山浓雾。</li>
+          <li><strong>天空盒容易被糊死</strong>：背景天空（<strong>天空盒</strong>）没有真实实体几何体，深度永远停在相机能看到的最远边界；不做跳过时整片天空会被直接盖成死白。</li>
+          <li><strong>没有翻滚层次与光束</strong>：它只关心视线撞到的终点位置，不管中间穿过了几朵云或阳光。想让雾飘动，后续可用<strong>噪声扰动</strong>（叠一张随机起伏的黑白图让雾线起伏）；想做丁达尔光束，需升级为<strong>体积雾</strong>（把空间切成 3D 小格子逐层算光线散射）。</li>
         </ul>
       </div>
     </section>
 
-    <!-- ==================== LAYER 2 ==================== -->
-    <section id="layer2" class="layer-section">
+    <!-- ==================== LAYER 02 ==================== -->
+    <section id="layer2" class="layer">
       <div class="prose">
-        <div class="layer-badge">LAYER 02 <span class="tag">数学与常数身世 · 进阶选读</span></div>
-        <h2>为什么斜角射线必须乘 <code>scale</code>？一步步推出来</h2>
-        <p class="layer-lead">这一层会用到几个 3D 相机里常见的英文词（如 <code>fov</code>、<code>aspect</code>、<code>near</code>、<code>forward</code>、<code>linearDepth</code>）。<strong>没学过或忘了很正常</strong>——先花 2 分钟扫一眼下面的配图词典，再往下读就会轻松很多。</p>
+        <div class="layer-tag">Layer 02 · 数学与常数身世 · 进阶选读</div>
+        <h2>为什么斜角射线必须乘 scale？一步步推出来</h2>
+        <p class="lead">这一层先拆透原书经典的 4 角射线法，再看清为什么本仓库 URP 14 改用逆矩阵法。不记得 3D 相机或三角函数名词很正常——先花 2 分钟扫一眼下面的配图词典。</p>
       </div>
 
-      <!-- ZERO-PREREQUISITE VISUAL GLOSSARY (EXPANDABLE) -->
-      <div class="lab-wrap" style="margin-top:16px;">
-        <details class="prereq-box" open>
+      <div class="lab-wrap">
+        <details class="glossary" open>
           <summary>
-            <span>扩展阅读：读公式前先认全 8 个名词（零基础配图 · 2 分钟）</span>
-            <span class="pq-hint">点击展开 / 折叠</span>
+            <span>前置扩展阅读：读公式前先认全 10 个名词（零基础配图）</span>
+            <span class="hint">默认展开 · 点击可折叠</span>
           </summary>
-          <div class="prereq-grid">
-            <!-- 1. C, forward, up, right -->
-            <div class="pq-card">
-              <svg viewBox="0 0 112 78" aria-hidden="true">
-                <circle cx="34" cy="48" r="5" fill="var(--ink)" />
-                <text x="16" y="64" font-size="10" fill="var(--ink)" font-family="monospace">C</text>
-                <line x1="34" y1="48" x2="88" y2="48" stroke="var(--cyan)" stroke-width="2.4" />
-                <polygon points="92,48 84,44 84,52" fill="var(--cyan)" />
-                <text x="64" y="42" font-size="9" fill="var(--cyan)" font-family="monospace">forward</text>
-                <line x1="34" y1="48" x2="34" y2="16" stroke="var(--ok)" stroke-width="2.4" />
-                <polygon points="34,12 30,20 38,20" fill="var(--ok)" />
-                <text x="40" y="20" font-size="9" fill="var(--ok)" font-family="monospace">up</text>
-                <line x1="34" y1="48" x2="54" y2="66" stroke="var(--amber)" stroke-width="2.4" />
-                <polygon points="57,69 48,66 54,60" fill="var(--amber)" />
-                <text x="60" y="70" font-size="9" fill="var(--amber)" font-family="monospace">right</text>
+          <div class="gloss-grid">
+            <div class="gloss-item">
+              <svg viewBox="0 0 220 76">
+                <circle cx="46" cy="54" r="5" fill="var(--ink)" />
+                <line x1="46" y1="54" x2="112" y2="54" stroke="var(--cyan)" stroke-width="2.2" />
+                <text x="116" y="58" fill="var(--cyan)" font-size="11">forward (+Z)</text>
+                <line x1="46" y1="54" x2="46" y2="14" stroke="var(--ok)" stroke-width="2.2" />
+                <text x="52" y="20" fill="var(--ok)" font-size="11">up (+Y)</text>
+                <line x1="46" y1="54" x2="22" y2="68" stroke="var(--amber)" stroke-width="2.2" />
+                <text x="8" y="48" fill="var(--amber)" font-size="10">right</text>
+                <text x="32" y="58" fill="var(--ink)" font-size="11" font-weight="700">C</text>
               </svg>
-              <div>
-                <div class="pq-term">C 与 forward / up / right</div>
-                <code>C</code> 是相机站的位置。后面三个是相机自带的<strong>三根 1 米长指南针箭头</strong>：镜头正前方、头顶上方、右手边。相机转身或抬头时，三根箭头跟着一起转。
+              <div class="g-term">C 与 forward / up / right</div>
+              <div><code>C</code> 是相机站的位置；后三个是相机自带的三根 1 米指南针（前、上、右），相机转身时跟着转。</div>
+              <div class="g-ex">C=(0,5,0) · forward=(0,0,1) · up=(0,1,0) · right=(1,0,0)</div>
+            </div>
+            <div class="gloss-item">
+              <svg viewBox="0 0 220 76">
+                <circle cx="24" cy="38" r="4" fill="var(--ink)" />
+                <polygon points="72,22 178,8 178,68 72,54" fill="var(--accent-soft)" stroke="var(--accent-line)" />
+                <line x1="24" y1="38" x2="178" y2="8" stroke="var(--muted)" stroke-dasharray="3 3" />
+                <line x1="24" y1="38" x2="178" y2="68" stroke="var(--muted)" stroke-dasharray="3 3" />
+                <line x1="72" y1="16" x2="72" y2="60" stroke="var(--ink)" stroke-width="2" />
+                <text x="60" y="72" fill="var(--ink)" font-size="10.5">near=2</text>
+                <text x="168" y="74" fill="var(--muted)" font-size="10.5">far</text>
+                <text x="108" y="42" fill="var(--accent-hi)" font-size="11">视锥</text>
+              </svg>
+              <div class="g-term">视锥、near 与 far</div>
+              <div>相机能看到的 3D 范围像削去尖头的金字塔，叫<strong>视锥</strong>；最近开始画画的透明框距离叫 <code>near</code>，最远叫 <code>far</code>。</div>
+              <div class="g-ex">本节故意取 near = 2 m（Unity 默认 0.3 m）</div>
+            </div>
+            <div class="gloss-item">
+              <svg viewBox="0 0 220 76">
+                <circle cx="32" cy="38" r="4" fill="var(--ink)" />
+                <line x1="32" y1="38" x2="184" y2="10" stroke="var(--amber)" stroke-width="1.8" />
+                <line x1="32" y1="38" x2="184" y2="66" stroke="var(--amber)" stroke-width="1.8" />
+                <line x1="32" y1="38" x2="184" y2="38" stroke="var(--muted)" stroke-dasharray="4 3" />
+                <text x="92" y="29" fill="var(--amber)" font-size="11">fov / 2</text>
+                <text x="148" y="54" fill="var(--ink)" font-size="11">180° = π</text>
+              </svg>
+              <div class="g-term">fov 与弧度</div>
+              <div><code>fov</code> 是镜头上下总共张开的角度；<strong>弧度</strong>是另一种角度单位（<code>180° = π ≈ 3.1416</code>，<code>1° ≈ 0.01745</code>）。</div>
+              <div class="g-ex">fov = 90° → 一半 45° ≈ 0.785 弧度</div>
+            </div>
+            <div class="gloss-item">
+              <svg viewBox="0 0 220 76">
+                <rect x="44" y="14" width="108" height="48" fill="var(--accent-soft)" stroke="var(--accent-hi)" stroke-width="1.8" />
+                <text x="98" y="42" text-anchor="middle" fill="var(--ink)" font-size="12">宽 3 ÷ 高 2</text>
+                <text x="176" y="42" fill="var(--cyan)" font-size="12" font-weight="700">= 1.5</text>
+              </svg>
+              <div class="g-term">aspect（宽高比）</div>
+              <div>屏幕有多“扁”（宽度 ÷ 高度）。算出半高后乘以 <code>aspect</code> 就得到半宽。</div>
+              <div class="g-ex">本节 aspect = 1.5（6 m 宽 × 4 m 高）</div>
+            </div>
+            <div class="gloss-item">
+              <svg viewBox="0 0 220 76">
+                <polygon points="36,60 156,60 156,16" fill="var(--ok-soft)" stroke="var(--ok)" stroke-width="1.8" />
+                <rect x="146" y="50" width="10" height="10" fill="none" stroke="var(--ink)" />
+                <text x="64" y="55" fill="var(--amber)" font-size="11">θ</text>
+                <text x="96" y="72" text-anchor="middle" fill="var(--ink)" font-size="10.5">邻边</text>
+                <text x="164" y="42" fill="var(--ok)" font-size="10.5">对边</text>
+              </svg>
+              <div class="g-term">tan(角度)</div>
+              <div>直角三角形里“正对着角的直角边 ÷ 挨着角的直角边”。</div>
+              <div class="g-ex">tan(45°) = 1（45° 时两直角边等长）</div>
+            </div>
+            <div class="gloss-item">
+              <svg viewBox="0 0 220 76">
+                <line x1="28" y1="22" x2="112" y2="22" stroke="var(--cyan)" stroke-width="2.2" />
+                <line x1="112" y1="22" x2="112" y2="62" stroke="var(--ok)" stroke-width="2.2" />
+                <line x1="28" y1="22" x2="112" y2="62" stroke="var(--amber)" stroke-width="2.2" stroke-dasharray="4 3" />
+                <text x="70" y="16" text-anchor="middle" fill="var(--cyan)" font-size="10">(0,0,2)</text>
+                <text x="144" y="46" fill="var(--ok)" font-size="10">-(0,2,0)</text>
+                <text x="54" y="58" fill="var(--amber)" font-size="10">(0,-2,2)</text>
+              </svg>
+              <div class="g-term">3D 坐标与向量加减 / 数乘</div>
+              <div>用 <code>(左右, 上下, 前后)</code> 记；<strong>加减</strong>是对应分量相加减；<strong>数乘</strong>是每个分量同乘该数。</div>
+              <div class="g-ex">(0,0,2)-(0,2,0)=(0,-2,2)</div>
+            </div>
+            <div class="gloss-item">
+              <svg viewBox="0 0 220 76">
+                <line x1="28" y1="18" x2="168" y2="60" stroke="var(--muted)" stroke-width="2" stroke-dasharray="4 3" />
+                <line x1="28" y1="18" x2="78" y2="33" stroke="var(--amber)" stroke-width="3" />
+                <text x="128" y="38" fill="var(--muted)" font-size="10.5">原长 2.828</text>
+                <text x="46" y="48" fill="var(--amber)" font-size="10.5">剪成 1.0</text>
+              </svg>
+              <div class="g-term">勾股定理 · |v| · Normalize()</div>
+              <div><code>a² + b² = c²</code>；三维长度通式 <code>|(x,y,z)| = √(x²+y²+z²)</code>；<code>Normalize()</code> 除以原长，剪成刚好 1 m。</div>
+              <div class="g-ex">|(0,-2,2)| = √(0+4+4) = √8 ≈ 2.828</div>
+            </div>
+            <div class="gloss-item">
+              <svg viewBox="0 0 220 76">
+                <circle cx="24" cy="20" r="4" fill="var(--ink)" />
+                <line x1="168" y1="8" x2="168" y2="68" stroke="var(--ink)" stroke-width="2.5" />
+                <line x1="24" y1="20" x2="168" y2="20" stroke="var(--cyan)" stroke-width="2" />
+                <line x1="24" y1="20" x2="168" y2="62" stroke="var(--amber)" stroke-width="2" />
+                <text x="96" y="15" text-anchor="middle" fill="var(--cyan)" font-size="10.5">垂直 3 m</text>
+                <text x="86" y="54" fill="var(--amber)" font-size="10">45° 斜线 4.243 m</text>
+                <text x="174" y="42" fill="var(--ink)" font-size="11">墙</text>
+              </svg>
+              <div class="g-term">linearDepth 与非线性深度</div>
+              <div>深度图原始 <code>0~1</code> 近密远疏（非线性）；还原出的 <code>linearDepth</code> 是到墙的<strong>垂直距离（直角边）</strong>，不是斜线！</div>
+              <div class="g-ex">同一堵竖直墙上所有点都是 3 m</div>
+            </div>
+            <div class="gloss-item">
+              <svg viewBox="0 0 220 76">
+                <polygon points="34,62 110,12 186,62" fill="var(--accent-soft)" stroke="var(--accent-hi)" stroke-width="1.5" />
+                <circle cx="110" cy="40" r="3" fill="var(--ok)" />
+                <circle cx="88" cy="52" r="3" fill="var(--ok)" />
+                <circle cx="132" cy="52" r="3" fill="var(--ok)" />
+                <text x="110" y="72" text-anchor="middle" fill="var(--muted)" font-size="10.5">切成像素并插值顶点数据</text>
+              </svg>
+              <div class="g-term">光栅化</div>
+              <div>显卡把三角形内部切成无数个屏幕像素、并对顶点数据做线性插值的过程。</div>
+              <div class="g-ex">第 11 步 4 角插值依赖它</div>
+            </div>
+            <div class="gloss-item">
+              <svg viewBox="0 0 220 76">
+                <line x1="20" y1="42" x2="200" y2="42" stroke="var(--line-strong)" stroke-width="2" />
+                <line x1="72" y1="42" x2="148" y2="42" stroke="var(--ok)" stroke-width="5" />
+                <text x="44" y="32" text-anchor="middle" fill="var(--danger-hi)" font-size="10">&lt;0→0</text>
+                <text x="110" y="32" text-anchor="middle" fill="var(--ok)" font-size="10.5">0 ~ 1 不变</text>
+                <text x="176" y="32" text-anchor="middle" fill="var(--danger-hi)" font-size="10">&gt;1→1</text>
+                <text x="72" y="60" text-anchor="middle" fill="var(--ink)" font-size="11">0</text>
+                <text x="148" y="60" text-anchor="middle" fill="var(--ink)" font-size="11">1</text>
+              </svg>
+              <div class="g-term">saturate(x) 与 max(a, b)</div>
+              <div><code>saturate(x)</code> 是上下限夹子，等价于 <code>clamp(x, 0, 1)</code>；<code>max(a, b)</code> 返回两个数里较大的那个。</div>
+              <div class="g-ex">saturate(-0.25)=0 · max(-1,1e-5)=0.00001</div>
+            </div>
+          </div>
+        </details>
+
+        <div id="paramsBar">
+          <span class="p-label">当前核心前提：</span>
+          <span>C = (0, 5, 0)</span>
+          <span>forward = (0, 0, 1)</span>
+          <span>up = (0, 1, 0)</span>
+          <span>right = (1, 0, 0)</span>
+          <span class="v-ray">near = <span id="pb_near">2.0</span> m</span>
+          <span class="v-ray">fov = <span id="pb_fov">90</span>°</span>
+          <span class="v-depth">linearDepth = <span id="pb_d">3.0</span> m</span>
+          <span>aspect = 1.5</span>
+        </div>
+      </div>
+
+      <!-- Step 5 -->
+      <div class="prose">
+        <h3>2.1 手电筒照竖直墙：为什么不能用长度 1 的方向直接乘深度？</h3>
+        <p>先看下面侧视图：相机在 <code>C</code>，前方 <code>3 m</code> 有一堵竖直墙 <code>z = 3</code>。正中央光线垂直打过去，走的是直角边 <code>3 m</code>；朝下 <code>45°</code> 斜着照过去的光线走的是斜边。</p>
+        <p><code>45°</code> 斜向下光线、水平前向线与竖直墙构成等腰直角三角形（两个锐角都是 <code>45°</code>，两条直角边等长：水平 <code>3 m</code>，竖直向下也是 <code>3 m</code>）。按勾股定理 <code>c = √(a² + b²)</code>，斜边长度 = <code>√(3² + 3²) = √18 ≈ 4.243 m</code>。</p>
+        <p>如果拿长度为 <code>1</code> 的方向箭头只走 <span class="v-depth">linearDepth = 3 m</span>：先算每走 <code>1 m</code> 斜边能前进多少水平深度：<code>3 ÷ 4.243 ≈ 0.707 m</code>；所以只走 <code>3 m</code> 斜边时，水平前进了 <code>3 × 0.707 ≈ 2.121 m</code>（离 <code>z = 3 m</code> 的墙还差 <code>0.879 m</code>！）。因此，我们需要一根专门校准过的斜向步子，让它<strong>每往前跨出 1 m 垂直深度，斜边刚好拉长到对应倍数</strong>。</p>
+
+        <svg class="fig-svg" viewBox="0 0 680 180" aria-label="手电筒照竖直墙：直角边与斜边">
+          <line x1="520" y1="16" x2="520" y2="164" stroke="var(--ink)" stroke-width="2.5" />
+          <text x="528" y="34" fill="var(--ink)" font-size="12" font-weight="700">竖直墙 z = 3 m</text>
+          <circle cx="80" cy="40" r="5" fill="var(--ink)" />
+          <text x="64" y="44" fill="var(--ink)" font-size="12.5" font-weight="700">C</text>
+          <!-- Horizontal leg -->
+          <line x1="80" y1="40" x2="520" y2="40" stroke="var(--cyan)" stroke-width="2.2" />
+          <text x="300" y="30" text-anchor="middle" fill="var(--cyan)" font-size="12" font-weight="600">水平直角边 linearDepth = 3.000 m</text>
+          <!-- Vertical leg -->
+          <line x1="520" y1="40" x2="520" y2="152" stroke="var(--muted)" stroke-dasharray="4 3" />
+          <text x="530" y="102" fill="var(--muted)" font-size="11.5">向下 3.000 m</text>
+          <!-- Full hypotenuse -->
+          <line x1="80" y1="40" x2="520" y2="152" stroke="var(--ok)" stroke-width="2.4" />
+          <circle cx="520" cy="152" r="4.5" fill="var(--ok)" />
+          <text x="415" y="148" fill="var(--ok)" font-size="11.5" font-weight="600">完整斜边 4.243 m</text>
+          <!-- Short hypotenuse -->
+          <line x1="80" y1="40" x2="391" y2="119" stroke="var(--danger-hi)" stroke-width="2.8" stroke-dasharray="6 4" />
+          <circle cx="391" cy="119" r="4.5" fill="var(--danger-hi)" />
+          <line x1="391" y1="119" x2="391" y2="40" stroke="var(--danger-hi)" stroke-width="1" stroke-dasharray="3 3" />
+          <text x="230" y="108" fill="var(--danger-hi)" font-size="11.5" font-weight="600">只走 3 m → 停在 z = 2.121 m（差 0.879 m！）</text>
+          <text x="128" y="64" fill="var(--amber)" font-size="11.5">45°</text>
+        </svg>
+
+        <div class="quiz" data-ans="C">
+          <div class="quiz-q">先猜再揭晓：斜向下 45° 的光线要碰到前方 3 m 的竖直墙，斜边一共要走几米？</div>
+          <div class="quiz-opts">
+            <button class="btn" data-opt="A">A. 刚好 3 m</button>
+            <button class="btn" data-opt="B">B. 小于 3 m</button>
+            <button class="btn" data-opt="C">C. 大于 3 m（约 4.243 m）</button>
+          </div>
+          <div class="quiz-fb" data-ok="答对了！直角三角形里斜边永远比直角边长，3 × √2 ≈ 4.243 m。" data-bad="记住：斜边永远长于直角边，3 m 只是垂直距离，斜边需要 √(3²+3²) ≈ 4.243 m。"></div>
+        </div>
+
+        <h3>2.2 构造 4 角射线法（第 6 ~ 10 步联动推导）</h3>
+        <p>我们故意把 <code>near = 2 m</code> 而不是 <code>1 m</code>，让 <code>z = 1</code>（基准面）、<code>z = 2</code>（近平面）、<code>z = 3</code>（目标墙）在左图里<strong>三面错开</strong>。改右边代码框里的蓝色数字，左边侧视图和下方 3D 山谷会同步更新。</p>
+      </div>
+
+      <div class="lab-wrap">
+        <div class="lab" id="lab4">
+          <div class="lab-head">
+            <div>
+              <div class="lab-title">实验 4｜interpolatedRay × linearDepth：三面错开侧视图 + 真实代码 + 3D 对照</div>
+              <div class="lab-sub">所有小数统一保留 3 位；先完成构造与边界验算，再代入试算点</div>
+            </div>
+            <label class="slider-field">
+              <span class="v-depth">linearDepth（连走几步）</span>
+              <input type="range" id="l4_d" min="0.5" max="4.0" step="0.1" value="3.0" />
+              <output id="l4_dOut">3.0 m</output>
+            </label>
+          </div>
+
+          <div class="deriv-layout">
+            <div class="sticky-stage">
+              <div class="stage-panel">
+                <canvas id="l4_side" width="420" height="310"></canvas>
+                <div class="stage-cap">侧视图（横轴 <code>+Z</code> 垂直深度，纵轴 <code>+Y</code> 世界海拔）。虚线为 <code>corner</code>，琥珀色实线为 1 步 <span class="v-ray">interpolatedRay</span>，首尾相接重复箭头直戳 <span class="v-world">W</span>。</div>
+              </div>
+              <div class="stage-panel">
+                <div class="dual-3d">
+                  <div>
+                    <canvas id="l4_3dOk" width="200" height="132"></canvas>
+                    <div class="stage-cap">基准：开启 <code>*= scale</code></div>
+                  </div>
+                  <div>
+                    <canvas id="l4_3dCur" width="200" height="132"></canvas>
+                    <div class="stage-cap" id="l4_3dCurCap">当前：开启 <code>*= scale</code></div>
+                  </div>
+                </div>
               </div>
             </div>
 
-            <!-- 2. near & far -->
-            <div class="pq-card">
-              <svg viewBox="0 0 112 78" aria-hidden="true">
-                <polygon points="16,39 98,12 98,66" fill="rgba(59,130,246,0.12)" stroke="var(--line-strong)" stroke-dasharray="3,2" />
-                <line x1="42" y1="30" x2="42" y2="48" stroke="var(--ink)" stroke-width="2.6" />
-                <line x1="98" y1="12" x2="98" y2="66" stroke="var(--muted)" stroke-width="1.5" />
-                <circle cx="16" cy="39" r="3.5" fill="var(--ink)" />
-                <line x1="16" y1="58" x2="42" y2="58" stroke="var(--amber)" stroke-width="1.6" />
-                <text x="18" y="71" font-size="9" fill="var(--amber)" font-family="monospace">near</text>
-                <text x="82" y="74" font-size="9" fill="var(--muted)" font-family="monospace">far</text>
-                <text x="54" y="42" font-size="8.5" fill="var(--ink-2)" font-family="sans-serif">只画中间</text>
-              </svg>
-              <div>
-                <div class="pq-term">near（近平面）与 far</div>
-                太贴近镜片的东西会被切掉不画，那块最近开始画画的透明“玻璃框”离镜头的距离就是 <code>near</code>；太远切掉的地方叫 <code>far</code>。
-                <div class="pq-ex">例：Unity 默认 <code>near = 0.3m</code>，本节为了好算设 <code>1.0m</code>。</div>
+            <div class="deriv-stack">
+              <!-- Step 6 -->
+              <div class="deriv-item">
+                <div class="deriv-head">
+                  <span class="deriv-title">第 6 步 · 求近平面半高 halfHeight</span>
+                  <span class="deriv-ref">FogWithDepthTexture.cs · L65</span>
+                </div>
+                <p><strong>先找直角三角形</strong>：从相机正侧面看，整片视野是顶角为 <code>fov</code> 的等腰三角形（不是直角三角形）。沿正前方 <code>forward</code> 中轴线劈成上下对称两半，上半边是直角三角形 <code>C-M-T</code>（<code>C</code> 相机、<code>M</code> 近平面中心、<code>T</code> 近平面顶边，直角在 <code>M</code>）。</p>
+                <svg class="mini-svg" id="svg_s6" viewBox="0 0 380 128" aria-label="直角三角形 C-M-T"></svg>
+                <p><strong>认清三边一角并移项</strong>：<code>C</code> 处夹角为 <code>fov / 2</code>；邻边 <code>C→M = near</code>；对边 <code>M→T = halfHeight</code>。按正切定义 <code>tan(fov / 2) = halfHeight ÷ near</code>，两边同时乘以 <code>near</code> 消掉右边分母：</p>
+                <div class="formula-line">halfHeight = near × tan(fov / 2)</div>
+                <div class="di-code">
+                  <span>halfHeight =</span>
+                  <input type="number" class="inline-num" id="in_near" value="2" min="0.4" max="3.5" step="0.2" />
+                  <span>* Mathf.Tan(</span>
+                  <input type="number" class="inline-num" id="in_fov" value="90" min="30" max="120" step="5" />
+                  <span>* 0.5f * Mathf.Deg2Rad);</span>
+                </div>
+                <p style="font-size:12.5px; color:var(--muted);">代码说明：<code>0.5f</code> 即除以 <code>2</code>；<code>Mathf.Tan</code> 只认弧度，故乘 <code>Deg2Rad = π / 180 ≈ 0.01745</code>（<code>45° ≈ 0.785</code> 弧度）。</p>
+                <div class="live-readout" id="out_s6"></div>
+              </div>
+
+              <!-- Step 7a -->
+              <div class="deriv-item">
+                <div class="deriv-head">
+                  <span class="deriv-title">第 7a 步 · 拼出 2D 侧视图下沿向量 corner</span>
+                  <span class="deriv-ref">FogWithDepthTexture.cs · L67</span>
+                </div>
+                <p>从相机 <code>C</code> 出发，先沿 <code>forward</code> 往前走 <code>near</code> 米（位移 <code>forward × near</code>），再沿 <code>up</code> 向下退 <code>halfHeight</code> 米（减去 <code>up × halfHeight</code>）：</p>
+                <div class="formula-line">corner = forward × near − up × halfHeight</div>
+                <div class="live-readout" id="out_s7a"></div>
+              </div>
+
+              <!-- Step 7b -->
+              <div class="deriv-item">
+                <div class="deriv-head">
+                  <span class="deriv-title">第 7b 步 · 扩展到 3D 四个角（加上 toRight）</span>
+                  <span class="deriv-ref">FogWithDepthTexture.cs · L66, L69, L75, L79, L83</span>
+                </div>
+                <p>把上一步的 <code>up × halfHeight</code> 记作 <code>toTop</code>。对于水平方向，<code>aspect = 宽 ÷ 高</code>，分子分母同除以 <code>2</code> 得 <code>aspect = 半宽 ÷ halfHeight</code>，两边同乘 <code>halfHeight</code> 得 <code>半宽 = halfHeight × aspect</code>；再乘 <code>right = (1, 0, 0)</code> 得 <code>toRight = right × 半宽</code>。</p>
+                <svg class="mini-svg" id="svg_s7b" viewBox="0 0 380 120" aria-label="近平面 3D 四角矩形"></svg>
+                <div class="live-readout" id="out_s7b"></div>
+                <p style="font-size:12.5px; color:var(--muted);">后续 Layer 3 末尾「选读彩蛋」复查 L89 Bug 会直接复用这里的 <code>topRight</code>。第 8 ~ 10 步回到 2D 侧视图 <code>corner</code> 继续跟踪。</p>
+              </div>
+
+              <!-- Step 8 -->
+              <div class="deriv-item">
+                <div class="deriv-head">
+                  <span class="deriv-title">第 8 步 · 相似三角形求目标斜边长度 scale</span>
+                  <span class="deriv-ref">FogWithDepthTexture.cs · L70</span>
+                </div>
+                <p>我们要造一根与 <code>corner</code> 同方向、但前向只跨出 <code>z = 1 m</code> 的斜向步子。大直角三角形（底边 <code>near</code>、斜边 <code>|corner|</code>）与小直角三角形（底边 <code>1</code>、斜边 <code>scale</code>）共享 <code>C</code> 处夹角且各有 <code>90°</code>，对应边成比例：<code>scale ÷ 1 = |corner| ÷ near</code>，两边化简得：</p>
+                <svg class="mini-svg" id="svg_s8" viewBox="0 0 380 128" aria-label="大小相似直角三角形"></svg>
+                <div class="formula-line">scale = |corner| ÷ near</div>
+                <div class="di-code">float scale = topLeft.magnitude / near;</div>
+                <div class="live-readout" id="out_s8"></div>
+              </div>
+
+              <!-- Step 9 -->
+              <div class="deriv-item">
+                <div class="deriv-head">
+                  <span class="deriv-title">第 9 步 · 合成基准步子 interpolatedRay</span>
+                  <span class="deriv-ref">FogWithDepthTexture.cs · L72–L73</span>
+                </div>
+                <p>先 <code>Normalize()</code> 除以原长得到长度 <code>1 m</code> 的单位方向 <code>corner / |corner|</code>，再 <code>*= scale</code>（把自身乘以 <code>scale</code>）。代入 <code>scale = |corner| / near</code>，前项分母与后项分子的 <code>|corner|</code> 约去：</p>
+                <div class="formula-line"><span class="v-ray">interpolatedRay</span> = (corner / |corner|) × (|corner| / near) = corner / near</div>
+                <p><strong>一般证明（为什么前向分量恒为 1）</strong>：因为 <code>corner</code> 落在距相机 <code>near</code> 的近平面上，它的前向分量本身就是 <code>near</code>（本例 <code>corner.z = near</code>）。当 <code>near ≠ 0</code> 时，<code>corner.z ÷ near = near ÷ near = 1</code>——与 <code>near</code> 取 <code>0.5</code>、<code>2</code> 还是 <code>4</code> 无关。<em>（若相机转动使 <code>forward ≠ (0, 0, 1)</code>，恒为 <code>1</code> 的是沿 <code>forward</code> 方向的分量，而非世界 <code>z</code> 分量。）</em></p>
+                <div class="di-code">
+                  <span>topLeft.Normalize();</span>
+                  <label class="inline-chk"><input type="checkbox" id="in_scaleOn" checked /> topLeft *= scale;</label>
+                </div>
+                <div class="live-readout" id="out_s9"></div>
+              </div>
+
+              <!-- Step 10 -->
+              <div class="deriv-item">
+                <div class="deriv-head">
+                  <span class="deriv-title">第 10 步 · 连走 linearDepth 步求 W（及上翘成碗原因）</span>
+                  <span class="deriv-ref">原书 worldPos = _WorldSpaceCameraPos + linearDepth * i.interpolatedRay.xyz</span>
+                </div>
+                <p>每走 1 步 <span class="v-ray">interpolatedRay</span> 沿 <code>forward</code> 前进 <code>1 m</code>，到前方 <span class="v-depth">linearDepth</span> 米的墙需连走 <code>linearDepth ÷ 1 = linearDepth</code> 步。总位移（终点减起点）为 <code>W − C = linearDepth × interpolatedRay</code>，两边同加 <code>C</code>：</p>
+                <div class="formula-line"><span class="v-world">W</span> = C + <span class="v-depth">linearDepth</span> × <span class="v-ray">interpolatedRay</span></div>
+                <p style="font-size:12.5px; color:var(--muted);">注：原书代码中 <code>worldPos</code> 即 <code>W</code>，<code>_WorldSpaceCameraPos</code> 即 <code>C</code>（不加它则是以相机眼睛为 <code>0 m</code>），<code>i.</code> 是片元输入包，<code>.xyz</code> 取前 3 个分量。<strong>边界验算</strong>：<code>linearDepth = 0</code> → <code>W = C</code>；<code>linearDepth = 1</code> → 相对相机前进 <code>0 + 1 = 1 m</code>。</p>
+                <div class="live-readout" id="out_s10"></div>
+
+                <div class="callout warn" style="margin-top:10px;">
+                  <strong>为什么漏乘 scale 会让雾面像碗一样上翘？（平坦地面 <code>y = 2 m</code>，固定基准 <code>near=2, fov=90°, aspect=1.5</code>）</strong><br/>
+                  真实下沉是 <code>5 - 2 = 3 m</code>；漏乘 <code>scale</code> 后下沉被缩小 <code>scale</code> 倍，即 <code>W_bad.y = 5 - 3 ÷ scale</code>（<code>scale</code> 越大，海拔越虚高、雾越薄）：
+                  <table class="mini-tbl">
+                    <thead><tr><th>屏幕位置与射线</th><th>scale 大小</th><th>漏乘后 W_bad.y（雾浓）</th></tr></thead>
+                    <tbody>
+                      <tr><td>正中水平线（<code>0°</code>）</td><td><code>1.000</code></td><td>无误差</td></tr>
+                      <tr><td>底边正中 <code>(0, -2, 2)</code></td><td><code>1.414</code></td><td><code>2.879 m</code>（约 <code>53%</code>）</td></tr>
+                      <tr><td>左下角 <strong><code>bottomLeft (-3, -2, 2)</code></strong></td><td><code>√17÷2 ≈ 2.062</code></td><td><code>3.545 m</code>（约 <code>36%</code>，虚高 +1.545 m）</td></tr>
+                    </tbody>
+                  </table>
+                  往左看时，同一高度行上越靠边 <code>scale</code> 越大、雾越薄；要想保持和底边正中一样的 <code>53%</code> 雾浓（<code>scale = 1.414</code>），视线必须<strong>往上抬向地平线</strong>以减小斜度（例如基准步子 <code>(-0.6, -0.8, 1)</code> 的 <code>scale = √(0.36 + 0.64 + 1) = √2 ≈ 1.414</code>，比底边 <code>y = -1</code> 更高）。因此，原本水平的等雾浓线在屏幕两侧被迫<strong>向上弯成碗状</strong>。
+                </div>
               </div>
             </div>
+          </div>
 
-            <!-- 3. fov -->
-            <div class="pq-card">
-              <svg viewBox="0 0 112 78" aria-hidden="true">
-                <circle cx="18" cy="39" r="3.5" fill="var(--ink)" />
-                <line x1="18" y1="39" x2="98" y2="10" stroke="var(--amber)" stroke-width="2" />
-                <line x1="18" y1="39" x2="98" y2="68" stroke="var(--amber)" stroke-width="2" />
-                <line x1="18" y1="39" x2="98" y2="39" stroke="var(--line-strong)" stroke-dasharray="3,2" />
-                <path d="M 48,28 A 32,32 0 0 1 48,50" fill="none" stroke="var(--accent-hi)" stroke-width="1.8" />
-                <text x="54" y="42" font-size="9.5" fill="var(--accent-hi)" font-family="monospace">fov</text>
-                <text x="64" y="29" font-size="8.5" fill="var(--muted)" font-family="monospace">fov/2</text>
-              </svg>
-              <div>
-                <div class="pq-term">fov（竖直视野角）</div>
-                像手机拍照的广角/长焦，表示镜头<strong>上下能张开看多宽的角度</strong>。<code>90°</code> 像广角，<code>30°</code> 像望远镜。<code>fov / 2</code> 就是从正中往上抬的一半角度。
+          <div class="try-box">
+            <strong>试试这样做 →</strong> ① 把第 6 步的 <code>near</code> 从 <code>2</code> 改成 <code>1.2</code>——白色近平面左移，但琥珀色 <code>1×ray</code> 仍锁在 <code>z = 1</code>，绿点 <code>W</code> 纹丝不动；② 把 <code>fov</code> 调到 <code>110°</code> 并取消勾选第 9 步的 <code>*= scale</code>——看右边 3D 山谷边缘的雾面立刻上翘成碗！
+          </div>
+        </div>
+      </div>
+
+      <!-- Step 11 -->
+      <div class="prose">
+        <h3>2.3 为什么只算 4 个角，中间几百万像素也全对？</h3>
+        <p>经过第 9 步，4 条角射线的 <code>z</code> 分量全为 <code>1</code>（终点全部贴在 <code>z = 1</code> 平面）。显卡光栅化插值时，给 4 个角分配 4 个权重 <code>a0, a1, a2, a3</code>（避开与透视 <code>w</code>、世界点 <code>W</code> 重名），且权重之和恒为 <code>a0 + a1 + a2 + a3 = 1</code>。</p>
+        <p><strong>一般证明</strong>：插值结果的 <code>z</code> 分量 = <code>a0 × 1 + a1 × 1 + a2 × 1 + a3 × 1 = (a0 + a1 + a2 + a3) × 1 = 1 × 1 = 1</code>。以屏幕中心为例（各 <code>0.25</code>）：<code>0.25 × 1 × 4 = 1.000</code>。</p>
+        <svg class="fig-svg" viewBox="0 0 680 120" aria-label="z=1 平面 4 角权重插值">
+          <rect x="210" y="20" width="260" height="80" fill="var(--accent-soft)" stroke="var(--amber)" stroke-width="1.8" />
+          <circle cx="210" cy="20" r="4" fill="var(--amber)" /><text x="150" y="24" fill="var(--ink)" font-size="11">a3 · z=1</text>
+          <circle cx="470" cy="20" r="4" fill="var(--amber)" /><text x="480" y="24" fill="var(--ink)" font-size="11">a2 · z=1</text>
+          <circle cx="210" cy="100" r="4" fill="var(--amber)" /><text x="150" y="104" fill="var(--ink)" font-size="11">a0 · z=1</text>
+          <circle cx="470" cy="100" r="4" fill="var(--amber)" /><text x="480" y="104" fill="var(--ink)" font-size="11">a1 · z=1</text>
+          <circle cx="340" cy="60" r="5" fill="var(--ok)" />
+          <text x="340" y="50" text-anchor="middle" fill="var(--ok)" font-size="11.5" font-weight="700">中心：a0=a1=a2=a3=0.25</text>
+          <text x="340" y="79" text-anchor="middle" fill="var(--ink)" font-size="11">(0.25+0.25+0.25+0.25) × 1 = 1</text>
+        </svg>
+
+        <!-- Step 12 -->
+        <h3>2.4 用海拔 W.y 算出 fogFactor 并 lerp 混色</h3>
+        <p>沿用前文：雾底 <code>fogStart = 1 m</code>、雾顶 <code>fogEnd = 5 m</code>、倍率 <code>fogDensity = 1</code>；<code>fogFactor</code> 就是第 3 步“雾浓度百分比”的 <code>0 ~ 1</code> 小数写法（如 <code>75% = 0.75</code>）。</p>
+        <p>分母（总厚度）写成 <code>span = max(fogEnd - fogStart, 1e-5)</code>（<code>1e-5 = 0.00001</code>），防止 <code>fogEnd = fogStart</code> 时除以 <code>0</code>；若误把 <code>fogEnd</code> 设得比 <code>fogStart</code> 还小，<code>span</code> 被锁在 <code>0.00001</code>，会在 <code>fogEnd</code> 处硬切，不会变成“越高越浓”。分子（下沉深度）写成 <code>fogEnd - W.y</code>，越低分子越大。<strong>边界验算</strong>：<code>W.y = 5</code> → <code>0</code>；<code>W.y = 1</code> → <code>4 ÷ 4 = 1</code>。</p>
+      </div>
+
+      <div class="lab-wrap">
+        <div class="deriv-item" style="max-width:760px; margin:0 auto;">
+          <div class="deriv-head">
+            <span class="deriv-title">第 12 步 · 海拔映射与 RGB 混色口算</span>
+            <span class="deriv-ref">Chapter13-FogWithDepthTexture.shader · L54–L57</span>
+          </div>
+          <div class="formula-line"><span class="v-fog">fogFactor</span> = saturate( ((fogEnd − <span class="v-world">W.y</span>) ÷ span) × fogDensity )</div>
+          <div class="di-code">
+            <span>fogStart =</span><input type="number" class="inline-num" id="in_fs" value="1" step="0.5" />
+            <span>fogEnd =</span><input type="number" class="inline-num" id="in_fe" value="5" step="0.5" />
+            <span>fogDensity =</span><input type="number" class="inline-num" id="in_fd" value="1" min="0" max="3" step="0.1" />
+          </div>
+          <div class="two-col" style="margin-top:10px; align-items:center;">
+            <svg class="mini-svg" id="svg_s12" viewBox="0 0 320 140" style="max-height:140px;"></svg>
+            <div style="font-size:13px;">
+              <div class="live-readout" id="out_s12" style="margin-top:0;"></div>
+              <p style="margin:6px 0; color:var(--muted);">按红 R / 绿 G / 蓝 B（<code>0~255</code>）逐通道算 <code>lerp(a, b, t) = a + (b − a) × t</code>：</p>
+              <div class="mono" style="font-size:12px; line-height:1.7;" id="out_s12rgb"></div>
+              <div class="swatch-strip" id="out_s12sw"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Step 13 -->
+      <div class="prose">
+        <h3>2.5 为什么本仓库 URP 14 改用逆矩阵法而非 4 角射线法？</h3>
+        <div class="callout info">
+          <strong>本步前置小卡（逆矩阵倒带黑盒）</strong><br/>
+          <strong>矩阵</strong>是把一个坐标变成另一个坐标的数字表格；为方便矩阵运算，3D 点会临时补成 4 个数 <code>(x, y, z, w)</code>（<code>w</code> 记录远近缩放）。<code>VP</code> 矩阵由“视图 <code>V</code>（转到相机视角）+ 投影 <code>P</code>（拍扁到屏幕）”合成，先把 3D 点压进<strong>裁剪空间</strong>（裁掉屏幕外部分），再除以 <code>w</code>（<strong>透视除法</strong>）落进<strong>归一化设备坐标 <code>NDC</code></strong>（横纵都在 <code>[-1, 1]</code>；Z 轴因图形接口而异：<code>DX11</code> 为 <code>[0, 1]</code>，<code>OpenGL</code> 为 <code>[-1, 1]</code>）。<strong>视图投影逆矩阵 <code>VP⁻¹</code></strong> 就是倒带黑盒，把屏幕点重新拉回 3D 世界。
+        </div>
+        <p>4 角射线法依赖 <strong>4 顶点</strong> 全屏四边形，才能在顶点阶段给 4 个角分别塞入 4 条射线。但在 <strong>URP 14</strong>（Unity 通用渲染管线第 14 版）中，内置全屏绘制工具 <code>Blitter.BlitCameraTexture</code> 画的是 <strong>3 顶点全屏大三角形</strong>；按 <code>OpenGL</code> 约定（UV 原点 <code>(0, 0)</code> 在左下角、<code>(1, 1)</code> 在右上角），三个顶点 UV 为 <code>(0, 0)</code>、<code>(2, 0)</code>、<code>(0, 2)</code>。因为 <code>(1, 1)</code> 正好是 <code>(2, 0)</code> 与 <code>(0, 2)</code> 的中点，连接两者的斜边刚好穿过屏幕右上角，把整个 <code>[0, 1] × [0, 1]</code> 屏幕严严实实盖住——但只有 3 个顶点且 2 个在屏幕外，照搬 4 顶点判角会丢掉第 4 个角（见 <code>FogWithDepthTextureFeature.cs · L94</code>）。</p>
+        <p>因此本仓库 URP 14 改用<strong>逆矩阵法</strong>：在片元阶段只靠当前单个像素的<strong>视口坐标</strong>（严格落在 <code>[0, 1]</code> 的整屏坐标）与深度值，配合 C# 提前算好的视图投影逆矩阵 <code>VP⁻¹</code>，直接还原 <code>worldPos</code>，<strong>完全不依赖网格顶点数</strong>。</p>
+
+        <svg class="fig-svg" viewBox="0 0 680 185" aria-label="4顶点四边形 vs 3顶点全屏大三角形">
+          <!-- Left: Quad -->
+          <text x="165" y="24" text-anchor="middle" fill="var(--ink)" font-size="13" font-weight="700">旧版：4 顶点四边形</text>
+          <rect x="95" y="55" width="140" height="96" fill="var(--accent-soft)" stroke="var(--accent-hi)" stroke-width="2" />
+          <circle cx="95" cy="55" r="4.5" fill="var(--amber)" /><text x="64" y="52" fill="var(--ink)" font-size="11">(0,1)</text>
+          <circle cx="235" cy="55" r="4.5" fill="var(--amber)" /><text x="242" y="52" fill="var(--ink)" font-size="11">(1,1)</text>
+          <circle cx="95" cy="151" r="4.5" fill="var(--amber)" /><text x="64" y="162" fill="var(--ink)" font-size="11">(0,0)</text>
+          <circle cx="235" cy="151" r="4.5" fill="var(--amber)" /><text x="242" y="162" fill="var(--ink)" font-size="11">(1,0)</text>
+          <text x="165" y="108" text-anchor="middle" fill="var(--muted)" font-size="11">4 角都在屏幕上</text>
+          <!-- Right: Big triangle -->
+          <text x="495" y="24" text-anchor="middle" fill="var(--ink)" font-size="13" font-weight="700">URP 14：3 顶点全屏大三角形</text>
+          <polygon points="395,155 595,155 395,35" fill="var(--warn-soft)" stroke="var(--amber)" stroke-width="2" stroke-dasharray="5 3" />
+          <rect x="395" y="95" width="100" height="60" fill="var(--accent-soft)" stroke="var(--accent-hi)" stroke-width="2" />
+          <circle cx="395" cy="155" r="4.5" fill="var(--amber)" /><text x="364" y="166" fill="var(--ink)" font-size="11">(0,0)</text>
+          <circle cx="595" cy="155" r="4.5" fill="var(--amber)" /><text x="602" y="160" fill="var(--amber)" font-size="11">(2,0) 屏外</text>
+          <circle cx="395" cy="35" r="4.5" fill="var(--amber)" /><text x="404" y="40" fill="var(--amber)" font-size="11">(0,2) 屏外</text>
+          <circle cx="495" cy="95" r="4" fill="var(--ok)" /><text x="504" y="92" fill="var(--ok)" font-size="11">(1,1) 斜边中点</text>
+          <text x="445" y="130" text-anchor="middle" fill="var(--ink)" font-size="11">有效屏幕</text>
+        </svg>
+      </div>
+
+      <!-- Optional collapsible Step A: distance fog curves -->
+      <div class="lab-wrap">
+        <details class="glossary">
+          <summary>
+            <span>选读折叠：三种距离雾曲线对照（Linear / Exp / Exp2）</span>
+            <span class="hint">本仓库 URP 14 仅实现高度雾 · 点击展开</span>
+          </summary>
+          <div style="margin-top:14px; font-size:14px;">
+            <p style="margin-bottom:10px;">记距镜头距离为 <code>d</code>（m），衰减密度系数为 <span class="v-fog">k</span>，自然常数 <code>e ≈ 2.718</code>，负指数 <code>e^(-x) = 1 ÷ e^x</code>（任何非零数的 <code>0</code> 次方等于 <code>1</code>）。<code>Exp</code> 的直觉是光线每多穿 <code>1 m</code> 均匀雾气，剩下的原色光按固定比例打折（如剩 <code>0.9 ≈ e^(-0.105)</code>）。以 <code>k = 0.1</code> 为例：<code>d = 0 m</code> 时 <code>Exp = 0.000</code>；<code>d = 5 m</code> 时 <code>Exp ≈ 0.393</code>、<code>Exp2 ≈ 0.221</code>（近处更通透）；<code>d = 10 m</code> 两者皆为 <code>0.632</code>；<code>d = 20 m</code> 时 <code>Exp ≈ 0.865</code>、<code>Exp2 ≈ 0.982</code>（远处更浓）。</p>
+            <div class="ctrl-row">
+              <label class="slider-field">
+                指数密度 k
+                <input type="range" id="l5_k" min="0.02" max="0.28" step="0.01" value="0.10" />
+                <output id="l5_kOut">0.10</output>
+              </label>
+              <span style="font-size:12.5px; color:var(--muted);">Linear 演示起止：4 m ~ 26 m</span>
+            </div>
+            <canvas id="l5_c" width="680" height="220" style="width:100%; max-width:740px; height:auto; display:block; background:var(--canvas); border:1px solid var(--line); border-radius:var(--r-sm);"></canvas>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <!-- ==================== LAYER 03 ==================== -->
+    <section id="layer3" class="layer">
+      <div class="prose">
+        <div class="layer-tag">Layer 03 · 源码对照与实战 · URP 14.0.12</div>
+        <h2>对照本仓库真实代码：点坏一行，看画面怎么崩</h2>
+        <p class="lead">下面全部对齐当前仓库已落地的 URP 14 源码（<code>FogWithDepthTextureFeature.cs</code> 与 <code>Chapter13-FogWithDepthTexture.shader</code>）。先展开扫一眼 Shader 里的内置符号白话。</p>
+      </div>
+
+      <div class="lab-wrap">
+        <details class="glossary gloss-compact" open>
+          <summary>
+            <span>Layer 3 隐式符号与 Shader 词汇速查（16 项白话）</span>
+            <span class="hint">点击代码行时右栏也会同步提示</span>
+          </summary>
+          <div class="gloss-grid">
+            <div class="gloss-item"><div class="g-term">Built-in / URP</div><div><code>Built-in</code> 是 Unity 旧版内置管线；<code>URP</code> 是本仓库使用的通用渲染管线。</div></div>
+            <div class="gloss-item"><div class="g-term">RGBA / .rgb / .xyz</div><div>红绿蓝 + 透明度 A。Shader 把 <code>0~255</code> 除以 <code>255</code> 写成 <code>0~1</code>（如 <code>178 → 0.698</code>）；<code>.rgb/.xyz</code> 只取前 3 个分量。</div></div>
+            <div class="gloss-item"><div class="g-term">float / half4 / Matrix4x4</div><div><code>float2/3</code> 打包 2/3 个小数；<code>half4</code> 省显存的 4 个半精度小数；<code>Matrix4x4</code> 是 4×4 数字表格。</div></div>
+            <div class="gloss-item"><div class="g-term">1e-5</div><div>科学计数法 <code>0.00001</code>，用于防除零与浮点误差容差。</div></div>
+            <div class="gloss-item"><div class="g-term">Blit.hlsl / Varyings</div><div>URP 内置全屏绘制头文件，提供默认 <code>Vert()</code> 与顶点→片元数据打包体 <code>Varyings</code>（常写为 <code>input</code>）。</div></div>
+            <div class="gloss-item"><div class="g-term">cameraData</div><div>URP 传给通道的当前相机数据包，存着投影矩阵、视图矩阵与目标画布。</div></div>
+            <div class="gloss-item"><div class="g-term">_BlitTexture</div><div>这一遍后处理读取的“上一张画好的场景原画贴图”（即 <code>cameraColor</code>）。</div></div>
+            <div class="gloss-item"><div class="g-term">_BlitScaleBias</div><div>URP 自动填入的 4 个数，<code>.xy</code> 是有效画面占整张显存贴图的宽高比例（因贴图池只扩不缩；80% 时为 <code>0.8, 0.8</code>）。</div></div>
+            <div class="gloss-item"><div class="g-term">input.texcoord</div><div>已乘过 <code>_BlitScaleBias.xy</code> 的采样坐标，用于读 <code>_BlitTexture</code> 防采到边缘留白。</div></div>
+            <div class="gloss-item"><div class="g-term">positionCS.xy / _ScaledScreenParams</div><div>前者是当前像素屏幕编号；后者是当前有效画面总像素宽高（如 <code>1000×500</code>）。</div></div>
+            <div class="gloss-item"><div class="g-term">_CameraDepthTexture / SampleSceneDepth</div><div>按像素存原始深度的灰度图（<code>L60</code> 调 <code>ConfigureInput(Depth)</code> 生成）；<code>SampleSceneDepth(uv)</code> 按 <code>[0,1]</code> 坐标读 <code>.r</code> 通道（含双目 VR 适配）。</div></div>
+            <div class="gloss-item"><div class="g-term">UNITY_REVERSED_Z / NEAR_CLIP_VALUE</div><div>前者区分反转深度（DX11 近 1 远 0，OpenGL 近 0 远 1）；后者是裁剪空间近平面 Z（OpenGL 为 <code>-1</code>）。</div></div>
+            <div class="gloss-item"><div class="g-term">STEREO_EYE / SAMPLE_TEXTURE2D_X</div><div>双目 VR 区分左右眼的配套宏；普通单屏上 <code>SAMPLE_TEXTURE2D_X</code> 就是按坐标读取贴图颜色。</div></div>
+            <div class="gloss-item"><div class="g-term">sampler_LinearClamp</div><div>采样规则：<code>Linear</code> 平滑混合相邻 4 像素；<code>Clamp</code> 越界时取最边缘像素不回绕。</div></div>
+            <div class="gloss-item"><div class="g-term">ComputeWorldSpacePosition</div><div>把 <code>[0,1]</code> 视口坐标 + 裁剪空间深度 + 逆矩阵还原成 3D 世界坐标的 URP 函数（把 <code>0.5, 0.5</code> 当中心）。</div></div>
+            <div class="gloss-item"><div class="g-term">cmd / m_Temp / Pass 0 / SV_Target</div><div><code>cmd</code> 是按顺序排队的渲染指令清单；<code>m_Temp</code> 是中转临时画布；<code>Pass 0</code> 是第 1 个绘制通道；<code>: SV_Target</code> 写进当前目标画布。</div></div>
+          </div>
+        </details>
+      </div>
+
+      <!-- Step 14 -->
+      <div class="prose">
+        <h3>3.1 URP 14 一帧数据流（C# → Blit.hlsl → Frag）</h3>
+        <svg class="fig-svg" viewBox="0 0 680 118" aria-label="URP 14 一帧数据流">
+          <rect x="14" y="18" width="184" height="82" rx="8" fill="var(--surface)" stroke="var(--accent-hi)" stroke-width="1.2" />
+          <text x="28" y="40" fill="var(--accent-hi)" font-size="11" font-family="var(--mono)" font-weight="700">1. C# (每帧 1 次)</text>
+          <text x="28" y="60" fill="var(--ink)" font-size="12.5" font-weight="700">FogWithDepthTextureFeature</text>
+          <text x="28" y="79" fill="var(--muted)" font-size="11">算逆矩阵 + 录 5 行 SetGlobal*</text>
+          <line x1="202" y1="59" x2="250" y2="59" stroke="var(--accent-hi)" stroke-width="1.6" marker-end="url(#arrB)" />
+          <text x="226" y="49" text-anchor="middle" fill="var(--muted)" font-size="10">SetGlobal 传入</text>
+          <rect x="256" y="18" width="184" height="82" rx="8" fill="var(--surface)" stroke="var(--amber)" stroke-width="1.2" />
+          <text x="270" y="40" fill="var(--amber)" font-size="11" font-family="var(--mono)" font-weight="700">2. Pass 0 混雾</text>
+          <text x="270" y="60" fill="var(--ink)" font-size="12.5" font-weight="700">cameraColor → m_Temp</text>
+          <text x="270" y="79" fill="var(--muted)" font-size="11">Vert(3顶点) + Frag 算雾写入</text>
+          <line x1="444" y1="59" x2="492" y2="59" stroke="var(--accent-hi)" stroke-width="1.6" marker-end="url(#arrB)" />
+          <text x="468" y="49" text-anchor="middle" fill="var(--muted)" font-size="10">纯拷贝回写</text>
+          <rect x="498" y="18" width="168" height="82" rx="8" fill="var(--surface)" stroke="var(--ok)" stroke-width="1.2" />
+          <text x="512" y="40" fill="var(--ok)" font-size="11" font-family="var(--mono)" font-weight="700">3. 回写上屏</text>
+          <text x="512" y="60" fill="var(--ink)" font-size="12.5" font-weight="700">m_Temp → cameraColor</text>
+          <text x="512" y="79" fill="var(--muted)" font-size="11">避免同一通道同时读写</text>
+        </svg>
+
+        <pre class="diff"><span class="d-ctx">// FogWithDepthTextureFeature.cs · L95–L111（Id 在 L42–L46 预注册）</span>
+<span class="d-ctx">Matrix4x4 gpuProj = GL.GetGPUProjectionMatrix(cameraData.GetProjectionMatrix(), true); // true=渲染到纹理，补齐反转深度与 Y 翻转</span>
+<span class="d-ctx">Matrix4x4 vpInverse = (gpuProj * cameraData.GetViewMatrix()).inverse;                  // 从右到左先 V 后 P，再求逆倒带</span>
+<span class="d-ctx">cmd.SetGlobalMatrix(VPInverseId, vpInverse);                    // → _Chapter13FogVPInverse</span>
+<span class="d-ctx">cmd.SetGlobalFloat(FogDensityId, m_Volume.fogDensity.value);    // → _Chapter13FogDensity</span>
+<span class="d-ctx">cmd.SetGlobalColor(FogColorId, m_Volume.fogColor.value);        // → _Chapter13FogColor</span>
+<span class="d-ctx">cmd.SetGlobalFloat(FogStartId, m_Volume.fogStart.value);        // → _Chapter13FogStart</span>
+<span class="d-ctx">cmd.SetGlobalFloat(FogEndId, m_Volume.fogEnd.value);            // → _Chapter13FogEnd</span>
+<span class="d-ctx">Blitter.BlitCameraTexture(cmd, cameraColor, m_Temp, m_Material, 0); // 跑 Pass 0 写入中转画布 m_Temp</span>
+<span class="d-ctx">Blitter.BlitCameraTexture(cmd, m_Temp, cameraColor);                // 不传材质，纯拷贝回写上屏</span></pre>
+        <p style="font-size:13.5px; color:var(--muted);">注：用 <code>cmd.SetGlobal*</code> 录进命令流按顺序排队执行；若直接改共享材质属性，同帧连续画游戏画面窗口（<code>Game</code>）与场景编辑窗口（<code>SceneView</code>）时后者会覆盖前者。</p>
+
+        <!-- Step 15 -->
+        <h3>3.2 URP 14 Frag() 逐行源码实验室</h3>
+        <div class="callout info">
+          <strong>关键对比：为什么 L28 用 <code>input.texcoord</code>，而 L33 / L50 要重新算 <code>viewportUV</code>？</strong><br/>
+          · <strong>L28 采原画 <code>_BlitTexture</code></strong>：因底层贴图池只扩不缩，动态分辨率 80%（<code>_BlitScaleBias.xy = (0.8, 0.8)</code>）下有效画面只占 <code>[0, 0.8]</code> 内框，必须传已缩放的 <code>input.texcoord</code>（中心 <code>(0.4, 0.4)</code>）才不会采到右侧/上侧留白区。<br/>
+          · <strong>L33 / L50 采深度与反推坐标</strong>：<code>ComputeWorldSpacePosition</code> 要求<strong>严格 <code>[0, 1]</code> 整屏视口坐标</strong>，把 <code>(0.5, 0.5)</code> 当屏幕正中心（NDC <code>(0, 0)</code>）；<code>SampleSceneDepth</code> 按 URP 14 契约同样接收 <code>[0, 1]</code> 视口坐标。若误传 <code>(0.4, 0.4)</code>，深度采样与世界坐标反推会<strong>整体偏左下</strong>。
+        </div>
+      </div>
+
+      <div class="lab-wrap">
+        <div class="lab" id="lab6">
+          <div class="lab-head">
+            <div>
+              <div class="lab-title">实验 6｜Chapter13-FogWithDepthTexture.shader · L24–L59 逐行对照与破坏现场</div>
+              <div class="lab-sub">点击左边任意一行查看实时值；点顶部“坏掉”按钮看右边 3D 山谷如何崩坏</div>
+            </div>
+            <div class="btn-group">
+              <button class="btn is-active" id="l6_preScene">Scene_13_3 默认 (-1.5 / 3.0)</button>
+              <button class="btn" id="l6_preTeach">教学试算 (1.0 / 5.0)</button>
+            </div>
+          </div>
+          <div class="ctrl-row">
+            <div class="btn-group">
+              <button class="btn is-active" id="l6_mOk">正常代码</button>
+              <button class="btn is-danger" id="l6_mUv">坏掉 L32：错用 input.texcoord (80%)</button>
+              <button class="btn is-danger" id="l6_mSky">坏掉 L37：删掉天空盒跳过</button>
+              <button class="btn is-danger" id="l6_mClamp">坏掉 L55：删掉 saturate</button>
+            </div>
+          </div>
+          <div class="two-col">
+            <div>
+              <div class="code-panel" id="l6_code"></div>
+              <div class="code-explain" id="l6_exp"></div>
+            </div>
+            <div>
+              <div class="stage-panel">
+                <canvas id="l6_c" width="380" height="236"></canvas>
+                <div class="stage-cap" id="l6_cap"></div>
+              </div>
+              <label class="slider-field" style="margin-top:12px;">
+                观察点海拔 <span class="v-world">worldPos.y</span>
+                <input type="range" id="l6_y" min="-2.0" max="6.0" step="0.05" value="0.75" />
+                <output id="l6_yOut">0.75 m</output>
+              </label>
+              <div class="swatch-strip" id="l6_sw"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Optional Easter Egg: L89 Bug -->
+      <div class="lab-wrap">
+        <details class="glossary" open>
+          <summary>
+            <span>选读彩蛋：仓库遗留 Built-in 脚本的真实 Bug（FogWithDepthTexture.cs · L89）</span>
+            <span class="hint">URP 14 不再调用此脚本 · 仅作原理对照</span>
+          </summary>
+          <div style="margin-top:14px;">
+            <p style="font-size:14px; margin-bottom:10px;">仓库保留的原书 Built-in 脚本里，<code>frustumCorners</code> 是打包 4 条角射线的 <code>Matrix4x4</code>，<code>SetRow(行号, 向量)</code> 把一条向量写进对应行。第 89 行少写了字母 <code>p</code>——把 <code>topRight</code> 写成了 <code>toRight</code>。沿用 Layer 2 数字（<code>near = 2</code>），正确 <code>topRight</code> 校准后是 <code>(3, 2, 2) ÷ 2 = (1.5, 1, 1)</code>；错写成的 <code>toRight</code> 是 <code>(3, 0, 0)</code>——前向 <code>z = 0</code>（完全不往前推进）、<code>y = 0</code>（失去向上偏移）、且未除以 <code>near</code> 做基准缩放，导致<strong>右上象限塌陷最严重（并随权重 <code>a2</code> 向其余内部衰减波及）</strong>。</p>
+            <pre class="diff"><span class="d-ctx">L87  frustumCorners.SetRow(0, bottomLeft);   // (-1.5, -1, 1)</span>
+<span class="d-ctx">L88  frustumCorners.SetRow(1, bottomRight);  // ( 1.5, -1, 1)</span>
+<span class="d-del">L89  frustumCorners.SetRow(2, toRight);      // Bug：(3, 0, 0)，z=0 且少 p！</span>
+<span class="d-add">L89  frustumCorners.SetRow(2, topRight);     // 修复：(1.5, 1, 1)</span>
+<span class="d-ctx">L90  frustumCorners.SetRow(3, topLeft);      // (-1.5,  1, 1)</span></pre>
+            <div class="ctrl-row" style="margin-top:12px;">
+              <div class="btn-group">
+                <button class="btn is-active" id="l7_fix">修复后：SetRow(2, topRight)</button>
+                <button class="btn is-danger" id="l7_bug">当前代码：SetRow(2, toRight)</button>
               </div>
             </div>
-
-            <!-- 4. aspect -->
-            <div class="pq-card">
-              <svg viewBox="0 0 112 78" aria-hidden="true">
-                <rect x="14" y="20" width="60" height="34" fill="rgba(59,130,246,0.14)" stroke="var(--accent-hi)" stroke-width="1.8" />
-                <text x="34" y="40" font-size="10" fill="var(--ink)" font-family="monospace">16:9</text>
-                <text x="34" y="15" font-size="8.5" fill="var(--muted)" font-family="sans-serif">宽</text>
-                <text x="78" y="40" font-size="8.5" fill="var(--muted)" font-family="sans-serif">高</text>
-                <text x="16" y="68" font-size="8.5" fill="var(--muted)" font-family="monospace">aspect = 宽÷高</text>
-              </svg>
-              <div>
-                <div class="pq-term">aspect（画面宽高比）</div>
-                就是屏幕有多“扁”（宽度 ÷ 高度）。算出半高后，乘以 <code>aspect</code> 就立刻得到半宽。
-                <div class="pq-ex">例：1920×1080 屏幕 <code>aspect ≈ 1.78</code>；正方形 <code>1.0</code>。</div>
+            <div class="two-col">
+              <div class="stage-panel">
+                <canvas id="l7_grid" width="320" height="200"></canvas>
+                <div class="stage-cap">4 角射线插值网格（0=左下 · 1=右下 · 2=右上 · 3=左上）</div>
               </div>
-            </div>
-
-            <!-- 5. tan & halfHeight -->
-            <div class="pq-card">
-              <svg viewBox="0 0 112 78" aria-hidden="true">
-                <!-- 下半边视野（虚线，说明整片视野被劈成上下两半） -->
-                <polygon points="14,40 66,40 66,68" fill="none" stroke="var(--line-strong)" stroke-width="1.2" stroke-dasharray="3,2" />
-                <!-- 上半边直角三角形 C-M-T -->
-                <polygon points="14,40 66,40 66,12" fill="rgba(52,211,153,0.14)" stroke="var(--ok)" stroke-width="1.8" />
-                <rect x="60" y="34" width="6" height="6" fill="none" stroke="var(--ok)" stroke-width="1.2" />
-                <circle cx="14" cy="40" r="2.2" fill="var(--ink)" />
-                <text x="4" y="43" font-size="8.5" fill="var(--ink)" font-family="monospace">C</text>
-                <text x="69" y="43" font-size="8.5" fill="var(--muted)" font-family="monospace">M</text>
-                <text x="69" y="14" font-size="8.5" fill="var(--ok)" font-family="monospace">T</text>
-                <text x="30" y="50" font-size="7.2" fill="var(--muted)" font-family="monospace">near(邻)</text>
-                <text x="69" y="29" font-size="7.5" fill="var(--ok)" font-family="monospace">半高(对)</text>
-                <text x="31" y="36" font-size="7.2" fill="var(--amber)" font-family="monospace">fov/2</text>
-              </svg>
-              <div>
-                <div class="pq-term">tan(角度) 与 halfHeight</div>
-                从侧面看，整片视野是顶角 <code>fov</code> 的等腰三角形，<strong>沿中轴线劈成上下两半</strong>才得到直角三角形 <code>C-M-T</code>（顶角只剩 <code>fov/2</code>）。<code>tan</code> 是直角三角形的<strong>对边 ÷ 邻边</strong>，即 <code>tan(fov/2) = halfHeight ÷ near</code>。
-                <div class="pq-ex">两边同乘 <code>near</code> 移项 → <code>halfHeight = near × tan(fov/2)</code>。</div>
-              </div>
-            </div>
-
-            <!-- 6. linearDepth vs diagonal -->
-            <div class="pq-card">
-              <svg viewBox="0 0 112 78" aria-hidden="true">
-                <line x1="88" y1="10" x2="88" y2="68" stroke="var(--cyan)" stroke-width="2.6" />
-                <circle cx="20" cy="54" r="3.5" fill="var(--ink)" />
-                <line x1="20" y1="54" x2="88" y2="54" stroke="var(--cyan)" stroke-width="2" />
-                <line x1="20" y1="54" x2="88" y2="18" stroke="var(--amber)" stroke-width="1.8" stroke-dasharray="3,2" />
-                <text x="38" y="66" font-size="8.5" fill="var(--cyan)" font-family="monospace">垂直 2m</text>
-                <text x="30" y="28" font-size="8.5" fill="var(--amber)" font-family="monospace">斜线 2.8m</text>
-                <text x="92" y="42" font-size="8.5" fill="var(--cyan)" font-family="sans-serif">墙</text>
-              </svg>
-              <div>
-                <div class="pq-term">linearDepth（线性垂直深度）</div>
-                深度图原始数字像被压扁的弹簧，<code>LinearEyeDepth</code> 把它拉直成米数。<strong>注意</strong>：它是到平行墙的<strong>垂直距离（直角边）</strong>，不是斜着拉卷尺的距离！
-              </div>
-            </div>
-
-            <!-- 7. |corner| & Normalize -->
-            <div class="pq-card">
-              <svg viewBox="0 0 112 78" aria-hidden="true">
-                <line x1="18" y1="58" x2="94" y2="18" stroke="var(--line-strong)" stroke-width="2.2" stroke-dasharray="3,2" />
-                <line x1="18" y1="58" x2="62" y2="35" stroke="var(--amber)" stroke-width="3" />
-                <polygon points="66,33 57,33 61,40" fill="var(--amber)" />
-                <text x="64" y="22" font-size="8.5" fill="var(--muted)" font-family="monospace">原长 1.41</text>
-                <text x="26" y="42" font-size="8.5" fill="var(--amber)" font-family="monospace">剪成 1.0</text>
-              </svg>
-              <div>
-                <div class="pq-term">|v|（模长）与 Normalize()</div>
-                <code>|corner|</code> 就是用勾股定理量这根箭头的<strong>实际长度</strong>。<code>Normalize()</code> 是<strong>方向不变、把长度强行剪成刚好 1 米</strong>（每个分量都除以原长）。
-              </div>
-            </div>
-
-            <!-- 8. W, v, saturate -->
-            <div class="pq-card">
-              <svg viewBox="0 0 112 78" aria-hidden="true">
-                <line x1="14" y1="42" x2="98" y2="42" stroke="var(--line-strong)" stroke-width="1.5" />
-                <rect x="34" y="34" width="44" height="16" fill="rgba(52,211,153,0.18)" stroke="var(--ok)" stroke-width="1.5" />
-                <text x="32" y="62" font-size="9" fill="var(--ok)" font-family="monospace">0</text>
-                <text x="74" y="62" font-size="9" fill="var(--ok)" font-family="monospace">1</text>
-                <text x="14" y="26" font-size="8.5" fill="var(--danger-hi)" font-family="monospace">&lt;0→0</text>
-                <text x="76" y="26" font-size="8.5" fill="var(--danger-hi)" font-family="monospace">&gt;1→1</text>
-                <text x="34" y="20" font-size="8.5" fill="var(--ink-2)" font-family="monospace">saturate</text>
-              </svg>
-              <div>
-                <div class="pq-term">W、v 与 saturate()</div>
-                <code>W</code> 是要找的 3D 世界坐标点，<code>W.y</code> 是它的海拔高度。<code>v</code> 是像素在屏幕上的上下位置（<code>0</code>=底边，<code>1</code>=顶边）。<code>saturate()</code> 是上下限夹子，把数硬夹在 <code>0~1</code> 之间。
+              <div class="stage-panel">
+                <canvas id="l7_3d" width="320" height="200"></canvas>
+                <div class="stage-cap" id="l7_cap">修复后：4 条角射线构成对称矩形，左右山坡与两座塔雾线水平对齐。</div>
               </div>
             </div>
           </div>
         </details>
       </div>
 
-      <div class="prose">
-
-        <h3>2.1 手电筒照竖直墙：直角边 vs 斜边</h3>
-        <p>
-          想象你站在黑暗里，拿一把手电筒照向前方 <strong>2 米</strong>处的一堵竖直平墙。正中央的光线垂直打过去，走的是<strong>2 米直角边</strong>；而照向墙面右上角的光线是斜着过去的，走的是<strong>斜边</strong>，天然比 2 米更长。
-        </p>
-        <p>
-          偏偏深度图还原出来的 <span class="t-depth">linearDepth</span>，记录的是每个点到相机所在竖直平面的<strong>垂直距离（直角边）</strong>——不管正中央还是右上角，只要在同一堵竖直墙上，它们的 <span class="t-depth">linearDepth</span> 全都是 2 米。
-        </p>
-        <p>
-          如果直接拿“长度为 1 的方向向量”去乘 2 米，右上角只会沿斜边走 2 米就停下，根本摸不到那堵墙！因此，我们要先构造一条<strong>“被拉长过的角射线”</strong> <span class="t-ray">interpolatedRay</span>，让它满足：每往前跨出 1 米垂直深度，斜边刚好拉长到对应倍数。
-        </p>
-
-        <h3>2.2 两个核心变量的分工 + 相似三角形推导</h3>
-        <p>
-          为了同时看清“方向”和“海拔”，下面用<strong>侧视图</strong>（横轴是距镜头前向深度 <code>+Z</code>，纵轴是 3D 世界海拔 <code>+Y</code>）。设相机站在 <code>C = (0, 3.0, 0)</code>（和第三层代码一致），目标墙面上待求的点记作 <span class="t-world">W</span>，默认视野角 <code>fov = 90°</code>、近平面 <code>near = 1.0 m</code>（有任何英文词卡壳，随时抬头对照上方词典小图）：
-        </p>
+      <div class="prose" style="margin-top:24px;">
+        <p style="font-size:14px; color:var(--muted);">如需查看 URP 14 完整迁移差异、避坑表与 Inspector 手动配置清单，请阅读配套笔记：<a href="Chapter13-FogWithDepthTexture.md">Chapter13-FogWithDepthTexture.md</a>。</p>
       </div>
-
-      <!-- LAB D: Side-view showing interpolatedRay (1-step direction) × linearDepth (repeat count) + live 3D -->
-      <div class="lab-wrap">
-        <div class="lab">
-          <div class="lab-head">
-            <div>
-              <div class="lab-title">实验 4｜<code class="t-ray">interpolatedRay</code> × <code class="t-depth">linearDepth</code>：公式、真实代码与 3D 联动</div>
-              <div class="lab-sub">右边每步公式都贴着仓库真实代码；直接改代码里的数字或滑块，看左边几何图与 3D 画面实时变化</div>
-            </div>
-            <div class="btn-row">
-              <button class="pill" id="labD_ok" aria-pressed="true">正常：步子校准到 z=1</button>
-              <button class="pill danger" id="labD_bad" aria-pressed="false">反例：漏乘 scale（步子太短）</button>
-            </div>
-          </div>
-
-          <div class="role-grid">
-            <div class="role-card">
-              <strong class="t-ray">interpolatedRay · 管「往哪儿伸」</strong><br />
-              每个像素自带一根专属“1 米基准步子”：决定瞄准屏幕哪一行（塔尖还是谷底），且校准为每步前向刚好走 1 m。<strong>只有它，定不住远近</strong>（只是一根无限长的线）。
-            </div>
-            <div class="role-card is-depth">
-              <strong class="t-depth">linearDepth · 管「伸多远停」</strong><br />
-              深度图读出的前向米数，决定把上面那根 1 米步子<strong>首尾相接重复几倍</strong>。<strong>只有它，不知道哪一格</strong>（只知道在几米那堵竖直墙上）。
-            </div>
-          </div>
-
-          <div class="btn-row" style="justify-content:space-between; gap:14px 24px; margin-bottom:14px; padding:10px 14px; background:var(--code-bg); border:1px solid var(--line-soft); border-radius:var(--r-sm);">
-            <label class="inline-slider" style="flex:1; min-width:220px;">
-              <span><strong class="t-ray">瞄准像素 v</strong>（下沿→上沿）</span>
-              <input id="labD_v" type="range" min="0.0" max="1.0" step="0.1" value="0.0" style="flex:1;" />
-              <output id="labD_vOut" class="t-ray">0.0 (下沿)</output>
-            </label>
-            <label class="inline-slider" style="flex:1; min-width:220px;">
-              <span><strong class="t-depth">linearDepth</strong>（连走几步）</span>
-              <input id="labD_z" type="range" min="1.0" max="3.0" step="0.2" value="2.0" style="flex:1;" />
-              <output id="labD_zOut" class="t-depth">2.0 步</output>
-            </label>
-          </div>
-
-          <div class="split-2">
-            <div>
-              <div class="c-frame" style="margin-bottom:12px;">
-                <canvas id="rayCv" width="560" height="350"></canvas>
-              </div>
-              <div class="c-frame">
-                <canvas id="ray3dCv" width="560" height="190"></canvas>
-              </div>
-              <div id="ray3dCap" class="note-text" style="font-size:12.5px; color:var(--muted); margin-top:6px;">
-                3D 山谷对照（左：乘 scale 基准，右：当前设置，随下方 <code>fov</code> 实时变焦），琥珀色横线标出瞄准的屏幕高度 <code>v</code>。
-              </div>
-            </div>
-
-            <div class="deriv-list">
-              <div class="deriv-item">
-                <div class="di-tag">推导 1 · 算出近平面上的瞄准点 corner（定方向）</div>
-                <div class="di-sym">halfHeight = near × tan(fov / 2)</div>
-                <div class="di-code">
-                  <span class="di-loc">FogWithDepthTexture.cs · L65, L69（可直接改蓝色框数字）</span>
-                  near = <input id="codeNear" class="inline-num" type="number" min="0.4" max="1.8" step="0.2" value="1.0" />;
-                  fov = <input id="codeFov" class="inline-num" type="number" min="45" max="110" step="5" value="90" />;
-                  <br />halfHeight = near * Mathf.Tan(fov * 0.5f * Deg2Rad);
-                </div>
-                <div id="diCornerVal" class="di-val"></div>
-                <details class="di-how" open>
-                  <summary>这一步怎么来的？把视野从侧面劈一半（3 步）</summary>
-                  <svg id="halfHsvg" viewBox="0 0 310 120" aria-label="相机侧面直角三角形 C-M-T 示意图"></svg>
-                  <ol>
-                    <li><strong>找直角三角形：</strong>站到相机正侧面，整片视野是个顶角为 <code>fov</code> 的等腰三角形（不是直角的）。沿正前方 <code>forward</code> 中轴线<strong>劈成上下对称两半</strong>，上半边就是直角三角形 <code>C-M-T</code>（<code>C</code> 相机、<code>M</code> 近平面中心、<code>T</code> 近平面顶边，直角在 <code>M</code>）。</li>
-                    <li><strong>认清三样东西：</strong>劈半后 <code>C</code> 处的角只剩 <strong><code>fov / 2</code></strong>；挨着它的水平边（<strong>邻边</strong>）<code>C→M = near</code>（已知）；正对着它的竖直边（<strong>对边</strong>）<code>M→T = halfHeight</code>（待求）。</li>
-                    <li><strong>套定义并移项：</strong><code>tan(fov / 2) = 对边 ÷ 邻边 = halfHeight ÷ near</code>，两边同时乘以 <code>near</code> 消掉分母，就得到 <strong><code>halfHeight = near × tan(fov / 2)</code></strong>。<span style="color:var(--muted);">（代码里乘 <code>Deg2Rad</code> 只是因为 <code>fov</code> 单位是度 <code>°</code>，而 <code>Mathf.Tan</code> 只认弧度。）</span></li>
-                  </ol>
-                </details>
-                <div class="di-why"><strong>实际作用：</strong>根据相机视野把屏幕 4 个角换算成米数偏移。试着把 <code>near</code> 改成 <code>0.4</code> 或 <code>1.6</code>，看白线左右移动而最终落点 <code>W</code> 纹丝不动；把 <code>fov</code> 拉到 <code>110°</code>，漏乘 <code>scale</code> 的畸变会剧烈放大！</div>
-              </div>
-              <div class="deriv-item">
-                <div class="di-tag">推导 2 · 相似三角形校准“1 步步长” scale</div>
-                <div class="di-sym"><span class="t-ray">interpolatedRay</span> = (corner / |corner|) × (|corner| / near) = corner / near</div>
-                <div class="di-code">
-                  <span class="di-loc">FogWithDepthTexture.cs · L70–L73</span>
-                  float scale = topLeft.magnitude / near;<br />
-                  topLeft.Normalize();&nbsp;
-                  <label class="inline-chk">
-                    <input id="chkScale" type="checkbox" checked />
-                    <span id="codeScaleLine">topLeft *= scale;</span>
-                  </label>
-                </div>
-                <div id="diRayVal" class="di-val"></div>
-                <details class="di-how" open>
-                  <summary>这一步怎么来的？相似三角形 + 分子分母约分（4 步）</summary>
-                  <svg id="raySimSvg" viewBox="0 0 336 96" aria-label="相似三角形校准 scale 示意图"></svg>
-                  <ol>
-                    <li><strong>先定目标：</strong>已知 <code>corner</code> 指向<strong>近平面</strong>（<code>z = near</code>）。我们要造一根同方向的“基准步子” <code>interpolatedRay</code>，要求它<strong>往前跨出的水平深度 <code>z</code> 刚好等于 <code>1</code> 米</strong>（这样后面才能直接乘深度图给的米数 <code>linearDepth</code>）。</li>
-                    <li><strong>找相似三角形求长度 <code>scale</code>：</strong>“相机 → <code>corner</code>”构成一个直角三角形（底边 <code>near</code>，斜边 <code>|corner|</code>）；“相机 → <code>z=1</code> 基准点”构成另一个直角三角形（底边 <code>1</code>，斜边就是待求的 <code>scale</code>）。两者共享相机处夹角且都有 <code>90°</code>，所以相似、对应边成比例：<br /><code>scale ÷ 1 = |corner| ÷ near</code> → <strong><code>scale = |corner| / near</code></strong>。</li>
-                    <li><strong>拼成「方向 × 长度」：</strong><code>corner / |corner|</code> 把箭头剪成长度 1（只留方向，即 <code>Normalize()</code>），再乘上刚求出的目标长度 <code>|corner| / near</code>（即 <code>*= scale</code>），就得到原书写法：<code>(corner / |corner|) × (|corner| / near)</code>。</li>
-                    <li><strong>为什么最后等于 <code>corner / near</code>？</strong>前一项分母的 <code>|corner|</code> 和后一项分子的 <code>|corner|</code> <strong>直接约掉</strong>！例：<code>near = 2</code>、<code>corner = (0, -2, 2)</code>，直接除以 <code>2</code> 得 <code>(0, -1, 1)</code>——方向不变，<code>z</code> 刚好缩成 <code>1</code>。</li>
-                  </ol>
-                </details>
-                <div class="di-why"><strong>实际作用：</strong>抵消 <code>near</code> 和斜边长度，让第 1 步箭头的水平跨度<strong>恒等于 1 m</strong>。取消勾选 <code>*= scale</code> 立刻看后果。</div>
-              </div>
-              <div class="deriv-item">
-                <div class="di-tag">推导 3 · 把 1 步射线连走 <span class="t-depth">linearDepth</span> 次，钉死 W</div>
-                <div class="di-sym"><span class="t-world">W</span> = C + <span class="t-depth">linearDepth</span> × <span class="t-ray">interpolatedRay</span></div>
-                <div class="di-code">
-                  <span class="di-loc">原 Built-in Shader · L76（与 FogWithDepthTexture.cs 配套）</span>
-                  worldPos = _WorldSpaceCameraPos + linearDepth * i.interpolatedRay.xyz;
-                </div>
-                <div id="diWorldVal" class="di-val"></div>
-                <details class="di-how" open>
-                  <summary>这一步怎么来的？起点 + 步数 × 每步位移（3 步）</summary>
-                  <svg id="worldAddSvg" viewBox="0 0 320 82" aria-label="起点 C 加上多步位移得到 W 示意图"></svg>
-                  <ol>
-                    <li><strong>算要走几步：</strong>经过推导 2，每走 <strong>1 步</strong> <code>interpolatedRay</code>，前向深度 <code>z</code> 刚好增加 <strong><code>1 m</code></strong>。目标墙在前方 <code>linearDepth</code> 米处，所以一共要连走 <strong><code>linearDepth ÷ 1 = linearDepth</code> 步</strong>。</li>
-                    <li><strong>写总位移（相似放大）：</strong>“从相机 <code>C</code> 指向目标点 <code>W</code> 的总箭头”记作 <code>W − C</code>。因为大三角形（底边 <code>linearDepth</code>）是基准步子（底边 <code>1</code>）的 <code>linearDepth</code> 倍，所以：<br /><code>W − C = linearDepth × interpolatedRay</code>。</li>
-                    <li><strong>把 <code>− C</code> 移到右边：</strong>两边同时加上起点 <code>C</code>，得到 <strong><code>W = C + linearDepth × interpolatedRay</code></strong>。<span style="color:var(--muted);">（若不加 <code>C</code>，算出的海拔是以相机眼睛为 0 米，不是以世界地面为 0 米。）</span></li>
-                  </ol>
-                  <div id="diWorldSplit" style="margin-top:4px; color:var(--muted); font-family:var(--mono); font-size:11.5px;"></div>
-                </details>
-                <div id="diWorldWhy" class="di-why"></div>
-              </div>
-              <div class="deriv-item">
-                <div class="di-tag">推导 4 · 读出海拔 W.y，查雾浓度（接回实战）</div>
-                <div id="diFogSym" class="di-sym"></div>
-                <div class="di-code">
-                  <span class="di-loc">原 Built-in · L79–L80（URP 见 Chapter13-FogWithDepthTexture.shader · L54–L55）</span>
-                  fogEnd = <input id="codeFogEnd" class="inline-num" type="number" min="2.0" max="6.0" step="0.2" value="4.2" />;
-                  fogStart = <input id="codeFogStart" class="inline-num" type="number" min="0.0" max="3.0" step="0.2" value="0.8" />;
-                  <br />fogDensity = saturate((_FogEnd - worldPos.y) / (_FogEnd - _FogStart));
-                </div>
-                <div id="diFogVal" class="di-val"></div>
-                <details class="di-how" open>
-                  <summary>这一步怎么来的？把雾层当尺子算“淹进去了几成”（3 步）</summary>
-                  <svg id="fogRulerSvg" viewBox="0 0 320 96" aria-label="高度雾标尺比例示意图"></svg>
-                  <ol>
-                    <li><strong>分母是谁（雾层总厚度）：</strong><code>_FogEnd</code> 是雾顶（散尽 = 0%），<code>_FogStart</code> 是雾底（纯雾 = 100%）。两者相减 <strong><code>_FogEnd − _FogStart</code></strong> 就是整层雾有多厚（如 <code>4.2 − 0.8 = 3.4 m</code>）。</li>
-                    <li><strong>分子为什么是 <code>_FogEnd − W.y</code>：</strong>我们要<strong>越低越浓</strong>，所以量的是“点 <code>W</code> 从雾顶<strong>往下沉</strong>了多少米”。相除就是百分比：<strong><code>淹没深度 ÷ 总厚度 = (_FogEnd − W.y) ÷ (_FogEnd − _FogStart)</code></strong>。<span style="color:var(--muted);">（若写反成 <code>W.y − _FogStart</code>，会变成越高越浓！）</span></li>
-                    <li><strong>为什么套 <code>saturate(...)</code>：</strong>点高出雾顶时分子为负（算出来 <code>&lt; 0</code>），点低于雾底时分子大于分母（算出来 <code>&gt; 1</code>）。<code>saturate()</code> 是把夹子，硬把 <code>&lt; 0</code> 夹成 <code>0</code>（0%），把 <code>&gt; 1</code> 夹成 <code>1</code>（100%）。</li>
-                  </ol>
-                  <div id="diFogExplain" style="margin-top:4px; color:var(--muted); font-family:var(--mono); font-size:11.5px;"></div>
-                </details>
-                <div class="di-why"><strong>实际作用：</strong>拿到真实海拔 <code>worldPos.y</code> 后，算出这个像素落在雾层的哪一高度（0%=清晰，100%=纯雾）。</div>
-              </div>
-            </div>
-          </div>
-
-          <div class="try-box">
-            <strong>试试这样做：</strong>① 在<strong>推导 1 代码框</strong>里把 <code>near</code> 从 <code>1.0</code> 改成 <code>1.6</code>——左图白色近平面跟着右移，但琥珀色 <code>1×ray</code> 仍稳稳锁在 <code>z=1</code>，最终绿点 <code>W</code> 纹丝不动（证明“除以 near”消掉了近平面影响）；② 把 <code>fov</code> 调到 <code>110°</code> 并取消勾选<strong>推导 2</strong> 里的 <code>topLeft *= scale</code>——看广角下 3D 边角雾面畸变有多夸张；③ 改<strong>推导 4</strong> 的 <code>fogEnd</code>，看蓝色雾顶线和 3D 画面同步升降！
-          </div>
-        </div>
-      </div>
-
-      <div class="prose">
-        <div class="callout">
-          <strong>为什么只算 4 个角，中间几百万个像素也全对？</strong><br />
-          因为 4 条角射线除以 <code>near</code> 之后，它们的终点<strong>全部落在 <code>z = 1</code> 这同一张竖直平面上</strong>，组成一个完整矩形。显卡光栅化对全屏四边形的 4 个顶点做线性插值时，四个权重之和恒为 1，所以中间任意像素插值出来的 <code>interpolatedRay</code>，其前向 <code>z</code> 分量也永远等于 1；再乘该像素的 <code>linearDepth</code>，就精准停在 <code>z = linearDepth</code> 这堵墙上。
-        </div>
-
-        <h3>2.3 高度雾公式，以及 3 种距离雾曲线的身世</h3>
-        <p>
-          把第一层的 7 格切片写成一行公式，就是线性高度雾：<code>f = saturate((_FogEnd − W.y) / (_FogEnd − _FogStart) × _FogDensity)</code>。先验算两个边界：当 <code>W.y = _FogEnd</code> 时分子为 0（雾顶散尽）；当 <code>W.y = _FogStart</code> 时分子等于分母、结果为 1（雾底纯白）。
-        </p>
-        <p>
-          而如果改做<strong>距离雾</strong>（记距镜头距离为 <code>d</code>，密度为 <code>k</code>），除了匀速变白的线性雾，引擎还常提供指数雾（<code>Exp</code>）和指数平方雾（<code>Exp2</code>）。它们的动机来自真实光学的<strong>比尔-朗伯定律</strong>：光线每多穿过 1 米均匀雾气，剩下的原色光就按固定比例打折（比如每次乘 0.9），所以远处永远平滑渐隐，不会出现生硬的“雾墙截断线”。
-        </p>
-      </div>
-
-      <!-- LAB E: Distance fog curves -->
-      <div class="lab-wrap">
-        <div class="lab">
-          <div class="lab-head">
-            <div>
-              <div class="lab-title">实验 5｜三种距离雾曲线对照（Linear / Exp / Exp2）</div>
-              <div class="lab-sub">横轴为距镜头米数，纵轴为雾浓度 f（0 = 原色，1 = 纯雾）</div>
-            </div>
-            <label class="inline-slider">
-              <span>指数密度 k</span>
-              <input id="labE_k" type="range" min="0.03" max="0.28" step="0.01" value="0.11" />
-              <output id="labE_kOut">0.11</output>
-            </label>
-          </div>
-          <div class="split-2">
-            <div class="c-frame">
-              <canvas id="curveCv" width="540" height="230"></canvas>
-            </div>
-            <div class="ctrl-stack" style="font-size:13.5px;">
-              <div><strong class="t-depth">Linear（线性）</strong>：<code>saturate((d − 4) / (26 − 4))</code><br /><span style="color:var(--muted)">4m 前完全清晰，26m 后突然变成纯白，边界最直觉。</span></div>
-              <div><strong class="t-ray">Exp（指数）</strong>：<code>1 − e^(−k × d)</code><br /><span style="color:var(--muted)">每多穿 1 米按固定比例衰减，远景自然过渡，无硬边。</span></div>
-              <div><strong class="t-world">Exp2（指数平方）</strong>：<code>1 − e^(−(k × d)²)</code><br /><span style="color:var(--muted)">近处比 Exp 更通透，远处骤然变浓，是 Unity 内置雾效的默认曲线。</span></div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div class="prose">
-        <h3>2.4 对比上一章（13.2）的 <code>VP⁻¹</code> 逆矩阵法</h3>
-        <div class="tbl-wrap">
-          <table class="cmp">
-            <thead>
-              <tr><th>方案</th><th>每像素核心开销</th><th>工程取舍</th></tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td><strong>13.3 4 角射线插值法</strong></td>
-                <td>1 次乘法 + 1 次加法</td>
-                <td>省去 4×4 矩阵乘和透视除法（见 13.2 章：逆矩阵乘出的 4 维向量 <code>D</code> 须再除以 <code>D.w</code> 消去透视缩放）；但依赖 <strong>4 顶点全屏四边形</strong>，URP 改用 3 顶点大三角形后不能直接照搬 <code>vert</code> 判角。</td>
-              </tr>
-              <tr>
-                <td><strong>13.2 <code>VP⁻¹</code> 逆矩阵法</strong></td>
-                <td>1 次 4×4 矩阵乘 + 1 次除 <code>D.w</code></td>
-                <td>不依赖网格顶点数；但手写 <code>d * 2 - 1</code> 在 DX11 反转深度（近 1 远 0）下会算错。</td>
-              </tr>
-              <tr>
-                <td><strong>URP 14 内置封装（推荐）</strong></td>
-                <td>同逆矩阵法（现代 GPU 极轻量）</td>
-                <td>直接调用 <code>SampleSceneDepth</code> + <code>ComputeWorldSpacePosition</code>，自动处理全平台深度范围与 Y 翻转。</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-
-    <!-- ==================== LAYER 3 ==================== -->
-    <section id="layer3" class="layer-section">
-      <div class="prose">
-        <div class="layer-badge">LAYER 03 <span class="tag">源码对照与实战</span></div>
-        <h2>把原理落到代码：点坏一行，亲眼看画面怎么崩</h2>
-        <p class="layer-lead">现在把前两层的直觉和数学直接对齐到本仓库真实代码（<code>FogWithDepthTexture.cs</code> 与 <code>Chapter13-FogWithDepthTexture.shader</code>），看清每一行在算什么。</p>
-
-        <h3>3.1 数据怎么跑完一帧？C# → <code>vert()</code> → <code>frag()</code></h3>
-        <p>在《入门精要》的 Built-in 写法里，三段代码分工非常明确，只有一条主线：</p>
-      </div>
-
-      <div class="lab-wrap">
-        <div class="flow-strip">
-          <div class="flow-node">
-            <div class="fn-step">1. C#（每帧 1 次）</div>
-            <strong>FogWithDepthTexture.cs</strong>
-            算出 4 条前探 1 米的角射线（<code>0=左下, 1=右下, 2=右上, 3=左上</code>），塞进 4×4 矩阵 <code>_FrustumCornersRay</code>。
-          </div>
-          <div class="flow-arrow">SetMatrix 传入 →</div>
-          <div class="flow-node">
-            <div class="fn-step">2. vert()（每帧 4 次）</div>
-            <strong>给 4 个角分配射线</strong>
-            根据顶点 <code>uv</code>（0/1 与 0.5 比较）分配行号；DX 贴图上下翻转时用 <code>3 - index</code>（<code>0↔3</code>、<code>1↔2</code>）正好把上下两行对调，再交给显卡硬件插值。
-          </div>
-          <div class="flow-arrow">插值 interpolatedRay →</div>
-          <div class="flow-node">
-            <div class="fn-step">3. frag()（每像素 1 次）</div>
-            <strong>还原海拔并混雾</strong>
-            读 <code>_CameraDepthTexture</code> → 还原 <code>worldPos</code> → 算 <code>fogDensity</code> → <code>lerp</code> 混色输出。
-          </div>
-        </div>
-      </div>
-
-      <div class="prose">
-        <h3>3.2 可交互源码实验室：删掉一行代码会怎样？</h3>
-        <p>
-          下面左栏是 <code>Chapter13-FogWithDepthTexture.shader</code> 中 <code>frag()</code> 的<strong>完整可执行行（L68–L86，仅省略原注释与空行）</strong>。先记住这几个常用内置名字：<code>_MainTex</code> 是未加雾的原画贴图，<code>_CameraDepthTexture</code> 是自动生成的深度图；<code>i.uv</code> 和 <code>i.uv_depth</code> 分别是当前像素采原画、采深度图的 0~1 坐标；<code>_WorldSpaceCameraPos</code> 是相机世界坐标（本例设在 <code>(0, 3.0, 0)</code>）；<code>LinearEyeDepth</code> 把压缩后的 0~1 深度还原成垂直米数；<code>saturate</code> 把数硬压回 0~1；<code>lerp(a, b, t)</code> 按比例 <code>t</code> 混合两色。
-        </p>
-        <p>
-          点击左边任意一行可查看该行在当前观察点（默认塔腰 <code>2.0 m</code>）的实时数值；更推荐点上方的<strong>“破坏代码”按钮</strong>，直接看右边 3D 山谷怎么坏掉：
-        </p>
-      </div>
-
-      <!-- LAB F: Interactive Code Lab connected to LIVE 3D canvas! -->
-      <div class="lab-wrap">
-        <div class="lab">
-          <div class="lab-head">
-            <div>
-              <div class="lab-title">实验 6｜<code>frag()</code> 源码 × 真实 3D 破坏现场</div>
-              <div class="lab-sub">左边点行看原理，顶部一键破坏代码看右边 3D 画面</div>
-            </div>
-            <div class="btn-row">
-              <button class="pill" data-break="ok" aria-pressed="true">正常代码</button>
-              <button class="pill danger" data-break="rawDepth" aria-pressed="false">坏掉 L74：漏掉 LinearEyeDepth</button>
-              <button class="pill danger" data-break="noScale" aria-pressed="false">坏掉 L76：漏乘 scale</button>
-              <button class="pill danger" data-break="noClamp" aria-pressed="false">坏掉 L80：删掉 saturate</button>
-            </div>
-          </div>
-
-          <div class="split-code">
-            <div>
-              <div class="code-panel">
-                <div class="code-panel-bar">
-                  <span>Chapter13-FogWithDepthTexture.shader · L68–L86</span>
-                  <span>点击任意行查看对应实时值</span>
-                </div>
-                <div id="codeLines" class="code-lines"></div>
-              </div>
-              <div id="lineInspector" class="line-inspector"></div>
-            </div>
-
-            <div>
-              <div class="c-frame">
-                <canvas id="code3dCv" width="460" height="260"></canvas>
-              </div>
-              <div id="code3dTry" class="try-box" style="margin-top:10px;"></div>
-              <div style="margin-top:12px;">
-                <label class="inline-slider" style="justify-content:space-between; width:100%;">
-                  <span>拖动观察点海拔 <code class="t-world">worldPos.y</code></span>
-                  <input id="labF_y" type="range" min="-0.5" max="6.5" step="0.5" value="2.0" style="width:180px;" />
-                  <output id="labF_yOut" class="t-world">2.0 m</output>
-                </label>
-              </div>
-              <div class="mix-strip">
-                <div class="mix-cell"><div id="fOrigDot" class="mix-dot"></div><div><strong>原色</strong><div id="fOrigTxt" class="mono" style="color:var(--muted)"></div></div></div>
-                <div class="mix-cell"><div id="fFogDot" class="mix-dot"></div><div><strong>雾色</strong><div id="fFogTxt" class="mono" style="color:var(--muted)"></div></div></div>
-                <div class="mix-cell"><div id="fOutDot" class="mix-dot"></div><div><strong>输出</strong><div id="fOutTxt" class="mono" style="color:var(--muted)"></div></div></div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div class="prose">
-        <h3>3.3 现场抓包：本仓库现有代码的 1 处真实 Bug</h3>
-        <p>
-          打开本仓库的 <code>Assets/Scripts/Chapter13/FogWithDepthTexture.cs</code>，第 87–90 行把 4 条角射线塞进矩阵。按照约定，<strong>第 2 行对应右上角</strong>，但第 89 行少写了一个字母 <code>p</code>——把 <code>topRight</code> 错写成了 <code>toRight</code>（只有水平向右偏移，少了前向 <code>forward * near</code> 与向上偏移向量 <code>toTop</code>，也没有乘 <code>scale</code>）：
-        </p>
-        <pre class="diff-pre"><code>frustumCorners.SetRow(0, bottomLeft);
-frustumCorners.SetRow(1, bottomRight);</code><span class="diff-del">- frustumCorners.SetRow(2, toRight);   // L89 当前代码：少了 p，右上角射线塌陷！</span><span class="diff-add">+ frustumCorners.SetRow(2, topRight);  // 修复：填入已拉伸的右上角射线</span><code>frustumCorners.SetRow(3, topLeft);</code></pre>
-        <p style="margin-top:14px;">
-          此外，<code>Chapter13-FogWithDepthTexture.shader</code> 第 70 行把深度图采样值 <code>d</code> 注释为“NDC 空间深度值”；严格来说它是经过投影与视口映射的<strong>非线性深度缓冲值</strong>（OpenGL 下 NDC 为 <code>[-1, 1]</code>、纹理存 <code>[0, 1]</code>；DX11 反转深度下近 <code>1</code> 远 <code>0</code>）。
-        </p>
-      </div>
-
-      <!-- LAB G: Real 3D bug preview of FogWithDepthTexture.cs L89! -->
-      <div class="lab-wrap">
-        <div class="lab">
-          <div class="lab-head">
-            <div>
-              <div class="lab-title">实验 7｜L89 拼写 Bug 的真实后果（网格 + 3D 画面同步看）</div>
-              <div class="lab-sub">左图看 4 角插值射线网格，右图看同一个 3D 山谷（微俯视 −8°）的雾效变化</div>
-            </div>
-            <div class="btn-row">
-              <button class="pill" id="labG_ok" aria-pressed="true">修复后：SetRow(2, topRight)</button>
-              <button class="pill danger" id="labG_bad" aria-pressed="false">当前代码：SetRow(2, toRight)</button>
-            </div>
-          </div>
-          <div class="split-eq">
-            <div>
-              <div class="c-frame"><canvas id="bugQuadCv" width="440" height="250"></canvas></div>
-              <div class="tri-cap"><strong>4 角插值射线网格</strong><span>0=左下 · 1=右下 · 2=右上 · 3=左上</span></div>
-            </div>
-            <div>
-              <div class="c-frame"><canvas id="bug3dCv" width="440" height="250"></canvas></div>
-              <div class="tri-cap"><strong>3D 山谷实际渲染结果</strong><span>盯住画面右上象限与右侧塔身</span></div>
-            </div>
-          </div>
-          <div id="labG_try" class="try-box">
-            <strong>切到「当前代码：SetRow(2, toRight)」：</strong>右上角射线丢掉了向上和前向分量，整片右上象限的插值高度被强行拉偏，导致右侧塔身与山坡的雾线向上严重爬升畸变，与左侧完全不对称。
-          </div>
-        </div>
-      </div>
-
-      <div class="prose">
-        <h3>3.4 对应到 URP 14 的核心片元代码</h3>
-        <p>前面 3.2 节是原书 Built-in 写法；在本仓库的 URP 14 中，同样的三步（采深度 → 还原 3D 世界坐标 → 按海拔 <code>lerp</code> 混雾）可直接写成下面这段片元代码（如需版本迁移差异与避坑清单，见<a href="Chapter13-FogWithDepthTexture.md">配套文字笔记</a>）：</p>
-      </div>
-
-      <div class="lab-wrap">
-        <div class="code-panel">
-          <div class="code-panel-bar">
-            <span>URP 14.0.12 · Frag() 核心参考片段</span>
-            <button id="btnCopyUrp" class="pill" style="padding:3px 10px; font-size:12px;">复制代码</button>
-          </div>
-          <pre id="urpCodePre" class="urp-code"><span class="cl-com">// 需引入 Core.hlsl、DeclareDepthTexture.hlsl 与 Blit.hlsl</span>
-<span class="cl-com">// input.positionCS.xy = 当前像素屏幕坐标，_ScaledScreenParams.xy = 当前画面像素宽高</span>
-<span class="cl-kw">float2</span> viewportUV = input.positionCS.xy / _ScaledScreenParams.xy;
-<span class="cl-kw">float</span> rawDepth = <span class="cl-fn">SampleSceneDepth</span>(viewportUV);
-
-<span class="cl-com">// 1. 跳过天空盒像素（SAMPLE_TEXTURE2D_X 为兼容 VR 的采样宏，sampler_LinearClamp 防止越界）</span>
-<span class="cl-kw">#if</span> UNITY_REVERSED_Z
-    <span class="cl-com">// DX11/Metal/Vulkan 反转深度：纹理与裁剪空间 Z 均为 [0, 1]（远平面≈0），无需重映射</span>
-    <span class="cl-kw">if</span> (rawDepth &lt;= 1e-5) <span class="cl-kw">return</span> <span class="cl-fn">SAMPLE_TEXTURE2D_X</span>(_BlitTexture, sampler_LinearClamp, input.texcoord);
-<span class="cl-kw">#else</span>
-    <span class="cl-kw">if</span> (rawDepth &gt;= 1.0 - 1e-5) <span class="cl-kw">return</span> <span class="cl-fn">SAMPLE_TEXTURE2D_X</span>(_BlitTexture, sampler_LinearClamp, input.texcoord);
-    <span class="cl-com">// OpenGL 纹理存 [0, 1]，但 ComputeWorldSpacePosition 需要裁剪空间 Z（[-1, 1]），</span>
-    <span class="cl-com">// 其中 UNITY_NEAR_CLIP_VALUE 在 OpenGL 下为 -1，须用 lerp 映射过去</span>
-    rawDepth = <span class="cl-fn">lerp</span>(UNITY_NEAR_CLIP_VALUE, 1.0, rawDepth);
-<span class="cl-kw">#endif</span>
-
-<span class="cl-com">// 2. UNITY_MATRIX_I_VP = 当前帧视图投影矩阵的逆矩阵，一步还原 3D 世界坐标（自动处理 Y 翻转）</span>
-<span class="cl-kw">float3</span> worldPos = <span class="cl-fn">ComputeWorldSpacePosition</span>(viewportUV, rawDepth, UNITY_MATRIX_I_VP);
-
-<span class="cl-com">// 3. 计算高度雾浓度（要求 _FogEnd &gt; _FogStart，防除零且避免设反时意外倒置）</span>
-<span class="cl-kw">float</span> span = <span class="cl-fn">max</span>(_FogEnd - _FogStart, 1e-5);
-<span class="cl-kw">float</span> fogFactor = <span class="cl-fn">saturate</span>(((_FogEnd - worldPos.y) / span) * _FogDensity);
-
-<span class="cl-com">// 4. 采样原画并按比例混入雾色</span>
-<span class="cl-kw">half4</span> col = <span class="cl-fn">SAMPLE_TEXTURE2D_X</span>(_BlitTexture, sampler_LinearClamp, input.texcoord);
-col.rgb = <span class="cl-fn">lerp</span>(col.rgb, _FogColor.rgb, fogFactor);
-<span class="cl-kw">return</span> col;</pre>
-        </div>
-      </div>
-
     </section>
   </main>
 
@@ -1694,960 +1485,6 @@ col.rgb = <span class="cl-fn">lerp</span>(col.rgb, _FogColor.rgb, fogFactor);
     <span><a href="Chapter13-FogWithDepthTexture.md">配套 Markdown 笔记</a> · <a href="README.md">返回索引</a></span>
   </footer>
 
-  <script>
-    (function () {
-      const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-      const clamp = (v, lo, hi) => (v < lo ? lo : (v > hi ? hi : v));
-      const clamp01 = (v) => clamp(v, 0, 1);
-
-      // ==================== SHARED 3D VALLEY G-BUFFER ENGINE ====================
-      const gbufCache = new Map();
-
-      function terrainH(x, z) {
-        const valley = 0.7 + 0.14 * x * x;
-        const ridge = 3.6 * Math.exp(-Math.pow((z - 22) / 5.5, 2)) * (0.65 + 0.35 * Math.sin(x * 0.45 + 0.6));
-        const bump = 0.55 * Math.sin(x * 0.55) * Math.cos(z * 0.35) + 0.25 * Math.cos(x * 1.1 - z * 0.6);
-        const midHill = 2.1 * Math.exp(-Math.pow((z - 12) / 3.8, 2)) * Math.exp(-Math.pow((x + 4.2) / 3.2, 2));
-        return Math.max(0.2, valley + ridge + bump + midHill);
-      }
-
-      function intersectBox(roX, roY, roZ, rdX, rdY, rdZ, minX, minY, minZ, maxX, maxY, maxZ) {
-        const invX = rdX !== 0 ? 1 / rdX : 1e9;
-        const invY = rdY !== 0 ? 1 / rdY : 1e9;
-        const invZ = rdZ !== 0 ? 1 / rdZ : 1e9;
-        let t1 = (minX - roX) * invX, t2 = (maxX - roX) * invX;
-        let tmin = Math.min(t1, t2), tmax = Math.max(t1, t2);
-        let nx = t1 < t2 ? -1 : 1, ny = 0, nz = 0;
-        t1 = (minY - roY) * invY; t2 = (maxY - roY) * invY;
-        const tymin = Math.min(t1, t2), tymax = Math.max(t1, t2);
-        if (tymin > tmin) { tmin = tymin; nx = 0; ny = t1 < t2 ? -1 : 1; nz = 0; }
-        tmax = Math.min(tmax, tymax);
-        t1 = (minZ - roZ) * invZ; t2 = (maxZ - roZ) * invZ;
-        const tzmin = Math.min(t1, t2), tzmax = Math.max(t1, t2);
-        if (tzmin > tmin) { tmin = tzmin; nx = 0; ny = 0; nz = t1 < t2 ? -1 : 1; }
-        tmax = Math.min(tmax, tzmax);
-        return (tmax >= Math.max(tmin, 0.1)) ? { t: tmin, nx, ny, nz } : null;
-      }
-
-      function getGBuffer(W, H, pitchDeg, camY = 5.4, fovDeg = 60) {
-        const key = `${W}x${H}_${pitchDeg}_${camY}_${fovDeg}`;
-        if (gbufCache.has(key)) return gbufCache.get(key);
-
-        const n = W * H;
-        const rArr = new Uint8Array(n);
-        const gArr = new Uint8Array(n);
-        const bArr = new Uint8Array(n);
-        const wyArr = new Float32Array(n);
-        const linZArr = new Float32Array(n);
-        const rdYArr = new Float32Array(n);
-        const skyArr = new Uint8Array(n);
-
-        const pitch = pitchDeg * Math.PI / 180;
-        const cp = Math.cos(pitch), sp = Math.sin(pitch);
-        const camX = 0, camZ = 0;
-        const fovTan = Math.tan(fovDeg * 0.5 * Math.PI / 180);
-        const aspect = W / H;
-        const lx = -0.55, ly = 0.72, lz = -0.42;
-
-        for (let py = 0; py < H; py++) {
-          const v = 1 - (py + 0.5) / H;
-          const sy = (v * 2 - 1) * fovTan;
-          for (let px = 0; px < W; px++) {
-            const u = (px + 0.5) / W;
-            const sx = (u * 2 - 1) * fovTan * aspect;
-            const lyR = sy * cp + sp;
-            const lzR = -sy * sp + cp;
-            const invLen = 1 / Math.hypot(sx, lyR, lzR);
-            const rdX = sx * invLen, rdY = lyR * invLen, rdZ = lzR * invLen;
-
-            let hitT = 40;
-            let r = 0, g = 0, b = 0;
-            let isSky = 1;
-            let wy = camY + 30 * rdY;
-
-            const tNear = intersectBox(camX, camY, camZ, rdX, rdY, rdZ, 1.3, 0, 7.6, 2.7, 7.2, 9.0);
-            const tFar = intersectBox(camX, camY, camZ, rdX, rdY, rdZ, -2.5, 0, 14.8, -0.9, 8.6, 16.4);
-            let boxHit = null, boxTone = 0;
-            if (tNear && tNear.t < hitT) { hitT = tNear.t; boxHit = tNear; boxTone = 1; }
-            if (tFar && tFar.t < hitT) { hitT = tFar.t; boxHit = tFar; boxTone = 2; }
-
-            let prevT = 0.8;
-            let prevDiff = camY - terrainH(camX, camZ);
-            let terrHit = false;
-            for (let i = 1; i <= 36; i++) {
-              const t = 0.8 + (i / 36) * (i / 36) * 32;
-              if (t >= hitT) break;
-              const wx = camX + rdX * t, y = camY + rdY * t, wz = camZ + rdZ * t;
-              const diff = y - terrainH(wx, wz);
-              if (diff <= 0) {
-                hitT = prevT + (prevDiff / (prevDiff - diff + 1e-6)) * (t - prevT);
-                terrHit = true;
-                break;
-              }
-              prevT = t; prevDiff = diff;
-            }
-
-            if (terrHit) {
-              isSky = 0;
-              const wx = camX + rdX * hitT, wz = camZ + rdZ * hitT;
-              wy = camY + rdY * hitT;
-              const eps = 0.25;
-              const hx = terrainH(wx + eps, wz) - terrainH(wx - eps, wz);
-              const hz = terrainH(wx, wz + eps) - terrainH(wx, wz - eps);
-              const nl = 1 / Math.hypot(-hx, 2 * eps, -hz);
-              const ndl = Math.max(0.2, (-hx * lx + 2 * eps * ly - hz * lz) * nl);
-              const grass = clamp01((3.8 - wy) / 2.2);
-              r = (88 * (1 - grass) + 52 * grass) * ndl + 18;
-              g = (96 * (1 - grass) + 112 * grass) * ndl + 22;
-              b = (110 * (1 - grass) + 74 * grass) * ndl + 28;
-            } else if (boxHit) {
-              isSky = 0;
-              wy = camY + rdY * hitT;
-              const ndl = Math.max(0.28, boxHit.nx * lx + boxHit.ny * ly + boxHit.nz * lz);
-              const stripe = (Math.floor(wy * 1.4) % 2 === 0) ? 1.0 : 0.86;
-              const base = boxTone === 1 ? [214, 152, 92] : [188, 114, 96];
-              r = base[0] * ndl * stripe;
-              g = base[1] * ndl * stripe;
-              b = base[2] * ndl * stripe;
-            } else {
-              const tSky = clamp01(rdY * 1.9 + 0.22);
-              r = 104 * (1 - tSky) + 28 * tSky;
-              g = 148 * (1 - tSky) + 58 * tSky;
-              b = 198 * (1 - tSky) + 112 * tSky;
-            }
-
-            const i = py * W + px;
-            rArr[i] = clamp(r, 0, 255);
-            gArr[i] = clamp(g, 0, 255);
-            bArr[i] = clamp(b, 0, 255);
-            wyArr[i] = wy;
-            linZArr[i] = hitT * invLen;
-            rdYArr[i] = rdY;
-            skyArr[i] = isSky;
-          }
-        }
-
-        const gb = { W, H, pitchDeg, camY, rArr, gArr, bArr, wyArr, linZArr, rdYArr, skyArr, fovTan, cp, sp };
-        if (gbufCache.size > 40) gbufCache.clear();
-        gbufCache.set(key, gb);
-        return gb;
-      }
-
-      function shadeFog(gb, opts) {
-        const { mode, fogStart = 0.8, fogEnd = 4.2, dens = 1.0 } = opts;
-        const { W, H, camY, rArr, gArr, bArr, wyArr, linZArr, rdYArr, skyArr, fovTan, cp, sp } = gb;
-        const span = Math.max(fogEnd - fogStart, 0.05);
-        const fogR = 208, fogG = 224, fogB = 242;
-        const outColor = new Uint8ClampedArray(W * H * 4);
-        const outMask = opts.needMask ? new Uint8ClampedArray(W * H * 4) : null;
-        const outBase = opts.needBase ? new Uint8ClampedArray(W * H * 4) : null;
-
-        for (let py = 0; py < H; py++) {
-          const v = 1 - (py + 0.5) / H;
-          for (let px = 0; px < W; px++) {
-            const u = (px + 0.5) / W;
-            const i = py * W + px;
-            const r = rArr[i], g = gArr[i], b = bArr[i];
-            const isSky = skyArr[i] === 1;
-            const wy = wyArr[i];
-            const linZ = linZArr[i];
-
-            let f = 0;
-            if (mode === 'height') {
-              f = isSky ? 0 : clamp01(((fogEnd - wy) / span) * dens);
-            } else if (mode === 'screenY') {
-              const cut = (fogEnd - 0.8) / 7.5;
-              f = clamp01(((cut - v) / Math.max(cut, 0.08)) * dens);
-            } else if (mode === 'noScale') {
-              const wrongY = camY + linZ * rdYArr[i];
-              f = isSky ? 0 : clamp01(((fogEnd - wrongY) / span) * dens);
-            } else if (mode === 'noClamp') {
-              f = isSky ? 0 : ((fogEnd - wy) / span) * dens;
-            } else if (mode === 'rawDepth') {
-              // Forget LinearEyeDepth: uses compressed OpenGL [0,1] depth d ≈ 1 - 0.3/linZ instead of meters!
-              const rawD = clamp01(1 - 0.3 / Math.max(linZ, 0.3));
-              const sy = (v * 2 - 1) * fovTan;
-              const rayYWorld = sy * cp + sp;
-              const wrongY = camY + rawD * rayYWorld;
-              f = isSky ? 0 : clamp01(((fogEnd - wrongY) / span) * dens);
-            } else if (mode === 'bugL89') {
-              // SetRow(2, toRight): TR_bad has local y=0, z=0 instead of (+fovTan, 1)
-              const blY = -fovTan, brY = -fovTan, tlY = fovTan, trY = 0;
-              const interpY = (1 - u) * (1 - v) * blY + u * (1 - v) * brY + u * v * trY + (1 - u) * v * tlY;
-              const interpZ = 1 - u * v; // z=0 at TR
-              const rayYWorld = interpY * cp + interpZ * sp;
-              const wrongY = camY + linZ * rayYWorld;
-              f = isSky ? 0 : clamp01(((fogEnd - wrongY) / span) * dens);
-            } else if (mode === 'dist') {
-              const dStart = 4.0, dEnd = 8.0 + fogEnd * 3.0;
-              f = isSky ? clamp01(0.92 * dens) : clamp01(((linZ - dStart) / Math.max(dEnd - dStart, 1)) * dens);
-            }
-
-            const p4 = i * 4;
-            if (outBase) { outBase[p4] = r; outBase[p4 + 1] = g; outBase[p4 + 2] = b; outBase[p4 + 3] = 255; }
-            if (outMask) {
-              if (mode === 'noClamp' && (f < 0 || f > 1)) {
-                outMask[p4] = f < 0 ? 175 : 245;
-                outMask[p4 + 1] = f < 0 ? 48 : 185;
-                outMask[p4 + 2] = f < 0 ? 64 : 56;
-              } else {
-                const mv = Math.round(clamp01(f) * 255);
-                outMask[p4] = mv; outMask[p4 + 1] = mv; outMask[p4 + 2] = mv;
-              }
-              outMask[p4 + 3] = 255;
-            }
-            outColor[p4] = clamp(r * (1 - f) + fogR * f, 0, 255);
-            outColor[p4 + 1] = clamp(g * (1 - f) + fogG * f, 0, 255);
-            outColor[p4 + 2] = clamp(b * (1 - f) + fogB * f, 0, 255);
-            outColor[p4 + 3] = 255;
-          }
-        }
-        return { outColor, outMask, outBase };
-      }
-
-      function putBuf(canvas, data) {
-        const ctx = canvas.getContext('2d');
-        const img = new ImageData(data, canvas.width, canvas.height);
-        ctx.putImageData(img, 0, 0);
-      }
-
-      // ==================== LAB A: Triptych (mode + pitch) ====================
-      const labA = { mode: 'height', pitch: 0 };
-      const labA_b = document.getElementById('labA_b');
-      const labA_m = document.getElementById('labA_m');
-      const labA_a = document.getElementById('labA_a');
-      const labA_pitch = document.getElementById('labA_pitch');
-      const labA_pitchOut = document.getElementById('labA_pitchOut');
-      const labA_try = document.getElementById('labA_try');
-      const labA_height = document.getElementById('labA_height');
-      const labA_screen = document.getElementById('labA_screen');
-
-      function renderLabA() {
-        const gb = getGBuffer(320, 210, labA.pitch);
-        const res = shadeFog(gb, { mode: labA.mode, needBase: true, needMask: true });
-        putBuf(labA_b, res.outBase);
-        putBuf(labA_m, res.outMask);
-        putBuf(labA_a, res.outColor);
-        labA_try.classList.toggle('is-err', labA.mode === 'screenY');
-        labA_try.innerHTML = labA.mode === 'height'
-          ? '<strong>试试这样做：</strong>把「镜头仰俯」往右拖到 <strong>+16°（抬头）</strong>，盯住橙色近塔的腰部——雾线始终稳稳钉在同一高度；再点上方红色按钮切到「反例：只看屏幕上下」对比。'
-          : '<strong>反例观察中：</strong>现在不读深度、只让画面下半部分变白。来回拖动「镜头仰俯」，你会看到雾像贴在眼镜片上的磨砂膜，跟着镜头在塔身上乱滑！';
-      }
-
-      labA_height.addEventListener('click', () => { labA.mode = 'height'; labA_height.setAttribute('aria-pressed', 'true'); labA_screen.setAttribute('aria-pressed', 'false'); renderLabA(); });
-      labA_screen.addEventListener('click', () => { labA.mode = 'screenY'; labA_height.setAttribute('aria-pressed', 'false'); labA_screen.setAttribute('aria-pressed', 'true'); renderLabA(); });
-      labA_pitch.addEventListener('input', () => {
-        labA.pitch = parseInt(labA_pitch.value, 10);
-        labA_pitchOut.textContent = (labA.pitch > 0 ? '+' : '') + labA.pitch + '°';
-        renderLabA();
-      });
-
-      const quizAns = document.getElementById('quizAns');
-      document.querySelectorAll('.quiz-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-          document.querySelectorAll('.quiz-btn').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
-          quizAns.hidden = false;
-          const a = btn.dataset.ans;
-          quizAns.textContent = a === 'A'
-            ? '答对了！因为先还原出了真实 3D 世界海拔，抬头只改变塔在屏幕上的位置，不改变塔腰的海拔，所以雾线稳稳留在塔腰（上方已帮你自动切回真实高度雾并抬头到 +16°）。'
-            : (a === 'B'
-              ? '那是「反例：只看屏幕上下」才会出现的穿帮。真实高度雾无论怎么抬头，雾线始终钉在塔腰（上方已帮你自动切回真实高度雾并抬头到 +16°）。'
-              : '不会变浓。抬头不改变塔身的世界海拔，雾浓度完全不变（上方已帮你自动切回真实高度雾并抬头到 +16°）。');
-          labA.mode = 'height'; labA.pitch = 16;
-          labA_height.setAttribute('aria-pressed', 'true'); labA_screen.setAttribute('aria-pressed', 'false');
-          labA_pitch.value = 16; labA_pitchOut.textContent = '+16°';
-          renderLabA();
-        });
-      });
-
-      // ==================== LAB B: Vertical 7-row tower slice ====================
-      const labB = { clamp: true, selectedY: 2.0 };
-      const towerSlice = document.getElementById('towerSlice');
-      const labB_clampOn = document.getElementById('labB_clampOn');
-      const labB_clampOff = document.getElementById('labB_clampOff');
-      const labB_try = document.getElementById('labB_try');
-      const origRGB = [196, 130, 72], fogRGB = [208, 224, 242];
-
-      function renderLabB() {
-        towerSlice.innerHTML = '';
-        const heights = [6, 5, 4, 3, 2, 1, 0];
-        const start = 0.8, end = 4.2, span = end - start;
-        heights.forEach(h => {
-          const raw = (end - h) / span;
-          const used = labB.clamp ? clamp01(raw) : raw;
-          const rr = Math.round(clamp(origRGB[0] * (1 - used) + fogRGB[0] * used, 0, 255));
-          const gg = Math.round(clamp(origRGB[1] * (1 - used) + fogRGB[1] * used, 0, 255));
-          const bb = Math.round(clamp(origRGB[2] * (1 - used) + fogRGB[2] * used, 0, 255));
-          const isOut = raw < 0 || raw > 1;
-          const desc = raw > 1 ? (labB.clamp ? '纯雾（已压回上限）' : '过曝失真')
-            : raw < 0 ? (labB.clamp ? '全清（已压回下限）' : '负数反色压暗')
-            : raw > 0.8 ? '几乎全白' : raw > 0.5 ? '明显发白' : raw > 0.2 ? '薄雾轻笼' : '接近清晰';
-
-          const btn = document.createElement('button');
-          btn.className = 'ts-row';
-          btn.setAttribute('aria-pressed', String(Math.abs(labB.selectedY - h) < 0.05));
-          btn.innerHTML = `
-            <span class="ts-h">海拔 ${h} m</span>
-            <div class="ts-swatch" style="background:rgb(${rr},${gg},${bb})"></div>
-            <span class="ts-math">(4.2 − ${h}.0) ÷ 3.4 = ${(raw * 100).toFixed(0)}%</span>
-            <span class="ts-pct ${isOut && !labB.clamp ? 'is-out' : ''}">${(used * 100).toFixed(0)}%</span>
-            <span class="ts-desc">${desc}</span>
-          `;
-          btn.addEventListener('click', () => {
-            labB.selectedY = h;
-            labF.y = h;
-            document.getElementById('labF_y').value = h;
-            document.getElementById('labF_yOut').textContent = h.toFixed(1) + ' m';
-            renderLabB();
-            renderLabF();
-          });
-          towerSlice.appendChild(btn);
-        });
-        labB_try.classList.toggle('is-err', !labB.clamp);
-      }
-      labB_clampOn.addEventListener('click', () => { labB.clamp = true; labB_clampOn.setAttribute('aria-pressed', 'true'); labB_clampOff.setAttribute('aria-pressed', 'false'); renderLabB(); });
-      labB_clampOff.addEventListener('click', () => { labB.clamp = false; labB_clampOn.setAttribute('aria-pressed', 'false'); labB_clampOff.setAttribute('aria-pressed', 'true'); renderLabB(); });
-
-      // ==================== LAB C: Params sandbox ====================
-      const labC = { mode: 'height', start: 0.8, end: 4.2, dens: 1.0 };
-      const labC_cv = document.getElementById('labC_cv');
-      function renderLabC() {
-        const gb = getGBuffer(240, 150, -4);
-        const res = shadeFog(gb, { mode: labC.mode, fogStart: labC.start, fogEnd: labC.end, dens: labC.dens });
-        const tmp = document.createElement('canvas');
-        tmp.width = 240; tmp.height = 150;
-        putBuf(tmp, res.outColor);
-        const ctx = labC_cv.getContext('2d');
-        ctx.imageSmoothingEnabled = true;
-        ctx.drawImage(tmp, 0, 0, labC_cv.width, labC_cv.height);
-      }
-      document.getElementById('labC_h').addEventListener('click', (e) => { labC.mode = 'height'; e.target.setAttribute('aria-pressed', 'true'); document.getElementById('labC_d').setAttribute('aria-pressed', 'false'); renderLabC(); });
-      document.getElementById('labC_d').addEventListener('click', (e) => { labC.mode = 'dist'; e.target.setAttribute('aria-pressed', 'true'); document.getElementById('labC_h').setAttribute('aria-pressed', 'false'); renderLabC(); });
-      document.getElementById('labC_start').addEventListener('input', (e) => { labC.start = parseFloat(e.target.value); document.getElementById('labC_startOut').textContent = labC.start.toFixed(1) + ' m'; renderLabC(); });
-      document.getElementById('labC_end').addEventListener('input', (e) => { labC.end = parseFloat(e.target.value); document.getElementById('labC_endOut').textContent = labC.end.toFixed(1) + ' m'; renderLabC(); });
-      document.getElementById('labC_dens').addEventListener('input', (e) => { labC.dens = parseFloat(e.target.value); document.getElementById('labC_densOut').textContent = labC.dens.toFixed(2); renderLabC(); });
-
-      // ==================== LAB D: Side-view ray stepping + editable real code + live 3D ====================
-      const labD = { bad: false, v: 0.0, z: 2.0, near: 1.0, fov: 90, fogStart: 0.8, fogEnd: 4.2 };
-      const rayCv = document.getElementById('rayCv');
-      const ray3dCv = document.getElementById('ray3dCv');
-      const rctx = rayCv.getContext('2d');
-
-      function drawArrow(ctx, x1, y1, x2, y2, color, width, headLen = 9) {
-        const dx = x2 - x1, dy = y2 - y1;
-        const len = Math.hypot(dx, dy);
-        if (len < 2) return;
-        const ux = dx / len, uy = dy / len;
-        ctx.strokeStyle = color; ctx.lineWidth = width;
-        ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2 - ux * (headLen * 0.6), y2 - uy * (headLen * 0.6)); ctx.stroke();
-        ctx.fillStyle = color;
-        ctx.beginPath();
-        ctx.moveTo(x2, y2);
-        ctx.lineTo(x2 - ux * headLen - uy * (headLen * 0.48), y2 - uy * headLen + ux * (headLen * 0.48));
-        ctx.lineTo(x2 - ux * headLen + uy * (headLen * 0.48), y2 - uy * headLen - ux * (headLen * 0.48));
-        ctx.closePath(); ctx.fill();
-      }
-
-      function renderLabD() {
-        const W = rayCv.width, H = rayCv.height;
-        rctx.clearRect(0, 0, W, H);
-        const camY = 3.0;
-        const near = clamp(labD.near, 0.4, 1.8);
-        const fov = clamp(labD.fov, 45, 110);
-        const fogStart = clamp(labD.fogStart, 0.0, 5.5);
-        const fogEnd = Math.max(fogStart + 0.1, clamp(labD.fogEnd, 0.2, 6.0));
-        const tanHalf = Math.tan(fov * 0.5 * Math.PI / 180);
-        const halfH = near * tanHalf;
-        const slope = (2 * labD.v - 1) * tanHalf; // dy/dz
-        const ryOnNear = slope * near;
-        const cLen = Math.hypot(ryOnNear, near);
-        const scale = cLen / near;
-        const z = labD.z;
-
-        // 1-step vector: interpolatedRay (calibrated so rz=1) vs unit vector (missing scale)
-        const stepY = labD.bad ? (ryOnNear / cLen) : slope;
-        const stepZ = labD.bad ? (near / cLen) : 1.0;
-
-        const wz = z * stepZ;
-        const wy = camY + z * stepY;
-        const trueWy = camY + z * slope;
-
-        // Coordinate mapping: z in [0, 3.5] -> x in [58, 468], y in [0, 6.0] -> y in [292, 40]
-        const ox = 58, oy = 292, pxZ = 117, pxY = 42;
-        const toX = (mz) => ox + mz * pxZ;
-        const toY = (my) => oy - my * pxY;
-
-        // Translucent fog band (0.8m dense -> 4.2m clear)
-        const fgGrad = rctx.createLinearGradient(0, toY(fogStart), 0, toY(fogEnd));
-        fgGrad.addColorStop(0, 'rgba(96, 165, 250, 0.30)');
-        fgGrad.addColorStop(1, 'rgba(96, 165, 250, 0.02)');
-        rctx.fillStyle = fgGrad;
-        rctx.fillRect(ox, toY(fogEnd), toX(3.5) - ox, toY(0) - toY(fogEnd));
-        rctx.strokeStyle = 'rgba(96, 165, 250, 0.55)';
-        rctx.setLineDash([4, 4]); rctx.lineWidth = 1;
-        rctx.beginPath(); rctx.moveTo(ox, toY(fogEnd)); rctx.lineTo(toX(3.5), toY(fogEnd)); rctx.stroke();
-        rctx.setLineDash([]);
-        rctx.fillStyle = css('--c-fog'); rctx.font = '12px sans-serif';
-        rctx.fillText(`雾顶 ${fogEnd.toFixed(1)}m`, toX(3.5) + 6, clamp(toY(fogEnd) + 4, 42, oy - 4));
-
-        // Grid & axes
-        rctx.strokeStyle = css('--line-soft'); rctx.lineWidth = 1;
-        for (let mz = 1; mz <= 3; mz++) {
-          rctx.beginPath(); rctx.moveTo(toX(mz), toY(6)); rctx.lineTo(toX(mz), oy); rctx.stroke();
-        }
-        for (let my = 1; my <= 6; my++) {
-          rctx.beginPath(); rctx.moveTo(ox, toY(my)); rctx.lineTo(toX(3.5), toY(my)); rctx.stroke();
-        }
-        rctx.strokeStyle = css('--line-strong'); rctx.lineWidth = 1.5;
-        rctx.beginPath(); rctx.moveTo(ox, toY(6)); rctx.lineTo(ox, oy); rctx.lineTo(toX(3.5), oy); rctx.stroke();
-
-        // Axis ticks
-        rctx.fillStyle = css('--muted'); rctx.font = '12px monospace';
-        for (let my = 0; my <= 6; my++) { rctx.fillText(`${my}m`, 22, toY(my) + 4); }
-        for (let mz = 0; mz <= 3; mz++) { rctx.fillText(`${mz}m`, toX(mz) - 8, oy + 14); }
-        rctx.font = '12px sans-serif';
-        rctx.fillText('海拔 +Y', 12, 26);
-
-        // Top title
-        rctx.fillStyle = css('--muted');
-        rctx.fillText('侧视图：每走 1 步 = interpolatedRay，共走 linearDepth 步', 82, 20);
-
-        // Optional z = 1 normalized plane marker when near != 1
-        if (Math.abs(near - 1.0) > 0.05) {
-          rctx.strokeStyle = 'rgba(245, 158, 11, 0.45)'; rctx.setLineDash([3, 3]); rctx.lineWidth = 1.5;
-          rctx.beginPath(); rctx.moveTo(toX(1), toY(0)); rctx.lineTo(toX(1), toY(6)); rctx.stroke();
-          rctx.setLineDash([]);
-          rctx.fillStyle = css('--c-ray'); rctx.font = '11px monospace';
-          rctx.fillText('z=1 基准面', toX(1) - 28, oy - 6);
-        }
-
-        // Clipped plot region for FOV cone, near bar, and stepping rays (safe even at fov=110°)
-        rctx.save();
-        rctx.beginPath();
-        rctx.rect(ox, toY(6.15), toX(3.5) - ox + 2, toY(-0.15) - toY(6.15));
-        rctx.clip();
-
-        // Near-plane screen bar at z = near
-        rctx.strokeStyle = css('--ink-2'); rctx.lineWidth = 3;
-        rctx.beginPath(); rctx.moveTo(toX(near), toY(camY - halfH)); rctx.lineTo(toX(near), toY(camY + halfH)); rctx.stroke();
-
-        // Faint FOV cone lines
-        rctx.strokeStyle = css('--line-strong'); rctx.setLineDash([3, 3]); rctx.lineWidth = 1;
-        rctx.beginPath();
-        rctx.moveTo(ox, toY(camY)); rctx.lineTo(toX(3.5), toY(camY + 3.5 * tanHalf));
-        rctx.moveTo(ox, toY(camY)); rctx.lineTo(toX(3.5), toY(camY - 3.5 * tanHalf));
-        rctx.stroke(); rctx.setLineDash([]);
-
-        // Reference dashed full true ray + hollow true W when bad
-        if (labD.bad) {
-          rctx.strokeStyle = css('--line-strong'); rctx.setLineDash([5, 4]); rctx.lineWidth = 1.5;
-          rctx.beginPath(); rctx.moveTo(ox, toY(camY)); rctx.lineTo(toX(z), toY(trueWy)); rctx.stroke();
-          rctx.strokeStyle = 'rgba(248, 113, 113, 0.45)';
-          rctx.beginPath();
-          for (let a = -1; a <= 1.001; a += 0.08) {
-            const s = a * tanHalf;
-            const al = Math.hypot(s, 1);
-            const px = toX(z / al), py = toY(camY + z * s / al);
-            a === -1 ? rctx.moveTo(px, py) : rctx.lineTo(px, py);
-          }
-          rctx.stroke(); rctx.setLineDash([]);
-        }
-
-        // Draw segmented stepping arrows: Step 1 (interpolatedRay), Step 2, Step 3...
-        const stepCol = labD.bad ? css('--c-err') : css('--c-ray');
-        let rem = z, curZ = 0, curY = camY, segIdx = 1;
-        while (rem > 1e-4) {
-          const frac = Math.min(1, rem);
-          const nextZ = curZ + stepZ * frac;
-          const nextY = curY + stepY * frac;
-          drawArrow(rctx, toX(curZ), toY(curY), toX(nextZ), toY(nextY), stepCol, segIdx === 1 ? 3.2 : 2.4, segIdx === 1 ? 10 : 8);
-          if (segIdx === 1) {
-            rctx.fillStyle = stepCol; rctx.font = 'bold 12px monospace';
-            const mx = (toX(curZ) + toX(nextZ)) / 2;
-            const my = (toY(curY) + toY(nextY)) / 2;
-            rctx.fillText(labD.bad ? '1步(过短)' : '1×ray', clamp(mx - 24, 62, W - 110), clamp(slope >= 0 ? my - 12 : my + 18, 50, oy - 8));
-          } else if (frac > 0.35) {
-            rctx.fillStyle = stepCol; rctx.font = '12px monospace';
-            const mx = (toX(curZ) + toX(nextZ)) / 2;
-            const my = (toY(curY) + toY(nextY)) / 2;
-            rctx.fillText(`第${segIdx}步`, mx - 16, clamp(slope >= 0 ? my - 10 : my + 16, 50, oy - 8));
-          }
-          if (rem > 1 + 1e-4) {
-            rctx.fillStyle = css('--ink');
-            rctx.beginPath(); rctx.arc(toX(nextZ), toY(nextY), 3, 0, Math.PI * 2); rctx.fill();
-          }
-          curZ = nextZ; curY = nextY; rem -= frac; segIdx++;
-        }
-
-        // Corner dot on near plane (moves when near changes!)
-        rctx.fillStyle = css('--ink');
-        rctx.beginPath(); rctx.arc(toX(near), toY(camY + ryOnNear), 4.5, 0, Math.PI * 2); rctx.fill();
-        rctx.strokeStyle = css('--c-ray'); rctx.lineWidth = 1.8; rctx.stroke();
-
-        // Horizontal dashed readout line from W to Y axis (altitude!)
-        const wCol = labD.bad && Math.abs(slope) > 0.01 ? css('--c-err') : css('--c-world');
-        rctx.strokeStyle = wCol; rctx.setLineDash([4, 4]); rctx.lineWidth = 1.2;
-        rctx.beginPath(); rctx.moveTo(ox, toY(wy)); rctx.lineTo(toX(wz), toY(wy)); rctx.stroke();
-        rctx.setLineDash([]);
-        rctx.restore();
-
-        // Near-plane label (unclipped)
-        rctx.fillStyle = css('--ink-2'); rctx.font = '12px sans-serif';
-        const npLabelY = slope < 0 ? clamp(toY(camY + halfH) - 8, 46, oy - 12) : clamp(toY(camY - halfH) + 16, 46, oy - 8);
-        rctx.fillText(`近平面 z=${near.toFixed(1)}`, clamp(toX(near) - 34, 62, W - 120), npLabelY);
-
-        // Target vertical wall at z = linearDepth
-        rctx.strokeStyle = css('--c-depth'); rctx.lineWidth = 2;
-        rctx.beginPath(); rctx.moveTo(toX(z), toY(0)); rctx.lineTo(toX(z), toY(6)); rctx.stroke();
-        rctx.fillStyle = css('--c-depth'); rctx.font = 'bold 12px monospace';
-        rctx.fillText(`目标墙 z=${z.toFixed(1)}m`, clamp(toX(z) - 44, 68, W - 110), 34);
-
-        // linearDepth double-headed horizontal bracket below +Z axis
-        const by = oy + 28;
-        rctx.strokeStyle = css('--c-depth'); rctx.lineWidth = 2;
-        rctx.beginPath(); rctx.moveTo(ox, by - 4); rctx.lineTo(ox, by + 4); rctx.moveTo(toX(z), by - 4); rctx.lineTo(toX(z), by + 4); rctx.stroke();
-        drawArrow(rctx, (ox + toX(z)) / 2, by, ox + 1, by, css('--c-depth'), 2, 7);
-        drawArrow(rctx, (ox + toX(z)) / 2, by, toX(z) - 1, by, css('--c-depth'), 2, 7);
-        rctx.fillStyle = css('--c-depth'); rctx.font = 'bold 12px monospace';
-        rctx.fillText(`linearDepth = ${z.toFixed(1)} (连走 ${z.toFixed(1)} 步)`, clamp((ox + toX(z)) / 2 - 96, 56, W - 210), oy + 47);
-
-        // Hollow true W marker when bad
-        if (labD.bad) {
-          const twyPx = clamp(toY(trueWy), toY(6), oy);
-          rctx.beginPath(); rctx.arc(toX(z), twyPx, 6, 0, Math.PI * 2);
-          rctx.strokeStyle = css('--c-world'); rctx.lineWidth = 2; rctx.stroke();
-          rctx.fillStyle = css('--c-world'); rctx.font = '12px monospace';
-          rctx.fillText(`真实 y=${trueWy.toFixed(1)}m`, clamp(toX(z) + 9, 60, W - 92), clamp(twyPx + 4, 48, oy - 6));
-        }
-
-        // Final point W
-        const wyPx = clamp(toY(wy), toY(6), oy);
-        rctx.fillStyle = wCol;
-        rctx.beginPath(); rctx.arc(toX(wz), wyPx, 6.5, 0, Math.PI * 2); rctx.fill();
-        const fogPct = Math.round(clamp01((fogEnd - wy) / (fogEnd - fogStart)) * 100);
-        rctx.font = 'bold 12px monospace';
-        const wLabel = `W.y=${wy.toFixed(2)}m (雾${fogPct}%)`;
-        const wlx = (labD.bad && Math.abs(slope) > 0.05) ? clamp(toX(wz) - 110, 62, W - 140) : clamp(toX(wz) + 10, 62, W - 138);
-        const wly = (labD.bad && Math.abs(slope) > 0.05) ? clamp(wyPx + (slope < 0 ? 18 : -12), 48, oy - 6) : clamp(wyPx + 4, 48, oy - 6);
-        rctx.fillText(wLabel, wlx, wly);
-
-        // Camera dot
-        rctx.fillStyle = css('--ink');
-        rctx.beginPath(); rctx.arc(ox, toY(camY), 5.5, 0, Math.PI * 2); rctx.fill();
-        rctx.font = '12px sans-serif';
-        rctx.fillText('相机 C(0,3,0)', ox + 6, slope < 0 ? toY(camY) - 10 : toY(camY) + 18);
-
-        // 4 Derivation readouts
-        const halfFovDeg = (fov * 0.5).toFixed(1).replace(/\.0$/, '');
-        document.getElementById('diCornerVal').textContent =
-          `fov/2 = ${halfFovDeg}° → tan(${halfFovDeg}°) = ${tanHalf.toFixed(2)} → halfHeight = ${near.toFixed(1)} × ${tanHalf.toFixed(2)} = ${halfH.toFixed(2)} m → corner = (0, ${ryOnNear.toFixed(2)}, ${near.toFixed(2)})，|corner| = ${cLen.toFixed(3)}`;
-
-        // Mini C-M-T right-triangle SVG synced to near & fov (true aspect angle)
-        const hhSvg = document.getElementById('halfHsvg');
-        if (hhSvg) {
-          const cx0 = 26, cy0 = 60;
-          const scalePx = Math.min(96 / Math.max(near, 0.01), 46 / Math.max(halfH, 0.01));
-          const dx = Math.max(30, near * scalePx);
-          const dy = Math.max(18, halfH * scalePx);
-          const mx = cx0 + dx, ty = cy0 - dy, by = cy0 + dy;
-          const angR = Math.min(18, dx * 0.42);
-          const angRad = fov * 0.5 * Math.PI / 180;
-          const ax = cx0 + angR * Math.cos(angRad), ay = cy0 - angR * Math.sin(angRad);
-          hhSvg.innerHTML =
-            `<polygon points="${cx0},${cy0} ${mx},${cy0} ${mx},${by}" fill="none" stroke="var(--line-strong)" stroke-width="1.2" stroke-dasharray="3,2"/>` +
-            `<polygon points="${cx0},${cy0} ${mx},${cy0} ${mx},${ty}" fill="rgba(52,211,153,0.14)" stroke="var(--ok)" stroke-width="1.8"/>` +
-            `<path d="M ${cx0 + angR},${cy0} A ${angR},${angR} 0 0,0 ${ax.toFixed(1)},${ay.toFixed(1)}" fill="none" stroke="var(--amber)" stroke-width="1.4"/>` +
-            `<rect x="${mx - 7}" y="${cy0 - 7}" width="7" height="7" fill="none" stroke="var(--ok)" stroke-width="1.2"/>` +
-            `<circle cx="${cx0}" cy="${cy0}" r="2.8" fill="var(--ink)"/>` +
-            `<text x="${cx0 - 15}" y="${cy0 + 4}" font-size="11" fill="var(--ink)" font-family="monospace">C</text>` +
-            `<text x="${cx0 + angR + 3}" y="${cy0 - 4}" font-size="9.5" fill="var(--amber)" font-family="monospace">${halfFovDeg}°</text>` +
-            `<text x="${mx + 6}" y="${ty + 3}" font-size="10.5" fill="var(--ok)" font-family="monospace">T (近平面顶边)</text>` +
-            `<text x="${mx + 6}" y="${(cy0 + ty) * 0.5 + 4}" font-size="10.5" fill="var(--ok)" font-family="monospace">对边 halfHeight=${halfH.toFixed(2)}</text>` +
-            `<text x="${mx + 6}" y="${cy0 + 4}" font-size="10.5" fill="var(--muted)" font-family="monospace">M (直角90°) · 邻边 near=${near.toFixed(1)}</text>` +
-            `<text x="${mx + 6}" y="${(cy0 + by) * 0.5 + 4}" font-size="9.5" fill="var(--muted)" font-family="monospace">下半视野 (对称 ${halfFovDeg}°)</text>`;
-        }
-        document.getElementById('diRayVal').textContent = labD.bad
-          ? `未乘 scale：ray = (0, ${stepY.toFixed(3)}, ${stepZ.toFixed(3)})（每步前向只有 ${stepZ.toFixed(3)} < 1 m！）`
-          : `scale = ${cLen.toFixed(3)} / ${near.toFixed(1)} = ${scale.toFixed(3)} → ray = (0, ${stepY.toFixed(3)}, 1.000)`;
-
-        // Mini SVG for Deriv 2: similar triangles (near, |corner|) vs (1, scale) — strictly collinear!
-        const rsSvg = document.getElementById('raySimSvg');
-        if (rsSvg) {
-          const cx0 = 24, cy0 = 70;
-          const maxZ = Math.max(1.0, near);
-          const pxPerM = 88 / maxZ;
-          const xNear = cx0 + near * pxPerM;
-          const xOne = cx0 + 1.0 * pxPerM;
-          const visSlope = 0.56; // single shared slope so both hypotenuses are strictly collinear
-          const yNear = cy0 - near * pxPerM * visSlope;
-          const yOne = cy0 - 1.0 * pxPerM * visSlope;
-          const rightX = Math.max(xNear, xOne) + 18;
-          const maxHypX = Math.max(xNear, xOne), maxHypY = Math.min(yNear, yOne);
-          rsSvg.innerHTML =
-            `<line x1="${cx0}" y1="${cy0}" x2="${rightX - 6}" y2="${cy0}" stroke="var(--line-strong)" stroke-width="1.4"/>` +
-            `<polygon points="${cx0},${cy0} ${xNear.toFixed(1)},${cy0} ${xNear.toFixed(1)},${yNear.toFixed(1)}" fill="rgba(148,163,184,0.10)" stroke="var(--ink-2)" stroke-width="1.6" stroke-dasharray="4,2"/>` +
-            `<polygon points="${cx0},${cy0} ${xOne.toFixed(1)},${cy0} ${xOne.toFixed(1)},${yOne.toFixed(1)}" fill="rgba(245,158,11,0.14)" stroke="var(--amber)" stroke-width="2"/>` +
-            `<line x1="${cx0}" y1="${cy0}" x2="${maxHypX.toFixed(1)}" y2="${maxHypY.toFixed(1)}" stroke="var(--line-strong)" stroke-width="0.8"/>` +
-            `<rect x="${(xOne - 6).toFixed(1)}" y="${cy0 - 6}" width="6" height="6" fill="none" stroke="var(--amber)" stroke-width="1.2"/>` +
-            `<circle cx="${cx0}" cy="${cy0}" r="2.6" fill="var(--ink)"/>` +
-            `<text x="${cx0 - 13}" y="${cy0 + 4}" font-size="10.5" fill="var(--ink)" font-family="monospace">C</text>` +
-            `<text x="${cx0 + 2}" y="${cy0 + 14}" font-size="9.5" fill="var(--amber)" font-family="monospace">底=1</text>` +
-            `<text x="${(xNear + 2).toFixed(1)}" y="${cy0 + 14}" text-anchor="end" font-size="9.5" fill="var(--ink-2)" font-family="monospace">near=${near.toFixed(1)}</text>` +
-            `<text x="${rightX.toFixed(1)}" y="24" font-size="10" fill="var(--ink-2)" font-family="monospace">虚线: 斜边 |corner|=${cLen.toFixed(2)}</text>` +
-            `<text x="${rightX.toFixed(1)}" y="42" font-size="10" fill="var(--amber)" font-family="monospace">实线: 斜边 scale=${scale.toFixed(2)}</text>` +
-            `<text x="${rightX.toFixed(1)}" y="60" font-size="10" fill="var(--muted)" font-family="monospace">${scale.toFixed(2)}/1 = ${cLen.toFixed(2)}/${near.toFixed(1)}</text>` +
-            `<text x="${rightX.toFixed(1)}" y="78" font-size="9.5" fill="var(--ok)" font-family="monospace">约掉 |corner| → corner/${near.toFixed(1)}</text>`;
-        }
-
-        document.getElementById('diWorldVal').textContent =
-          `W = (0, 3.0, 0) + ${z.toFixed(1)} × (0, ${stepY.toFixed(2)}, ${stepZ.toFixed(2)}) = (0, ${wy.toFixed(2)}, ${wz.toFixed(2)})`;
-        const wSplit = document.getElementById('diWorldSplit');
-        if (wSplit) {
-          wSplit.textContent = `逐分量验算：y = 3.0 + ${z.toFixed(1)}×(${stepY.toFixed(2)}) = ${wy.toFixed(2)} m，z = 0 + ${z.toFixed(1)}×${stepZ.toFixed(2)} = ${wz.toFixed(2)} m`;
-        }
-
-        // Mini SVG for Deriv 3: C + z * ray = W
-        const waSvg = document.getElementById('worldAddSvg');
-        if (waSvg) {
-          const x0 = 26, y0 = 42, spanX = 160;
-          const xEnd = x0 + clamp((z / 3.0) * spanX, 42, spanX);
-          const steps = Math.max(1, Math.min(3, Math.ceil(z)));
-          let segs = '';
-          for (let s = 0; s < steps; s++) {
-            const f0 = s / z, f1 = Math.min(1, (s + 1) / z);
-            const sx0 = x0 + (xEnd - x0) * f0, sx1 = x0 + (xEnd - x0) * f1;
-            const col = s === 0 ? 'var(--amber)' : 'var(--cyan)';
-            segs += `<line x1="${sx0.toFixed(1)}" y1="${y0}" x2="${(sx1 - 3).toFixed(1)}" y2="${y0}" stroke="${col}" stroke-width="3"/>`;
-            segs += `<circle cx="${sx1.toFixed(1)}" cy="${y0}" r="2.2" fill="${col}"/>`;
-          }
-          waSvg.innerHTML =
-            `<line x1="${x0}" y1="${y0 + 18}" x2="${xEnd.toFixed(1)}" y2="${y0 + 18}" stroke="var(--line-strong)" stroke-width="1.2" stroke-dasharray="3,2"/>` +
-            segs +
-            `<circle cx="${x0}" cy="${y0}" r="4" fill="var(--ink)"/>` +
-            `<circle cx="${xEnd.toFixed(1)}" cy="${y0}" r="4.5" fill="var(--ok)"/>` +
-            `<text x="${x0 - 8}" y="${y0 - 11}" font-size="10.5" fill="var(--ink)" font-family="monospace">C (起点)</text>` +
-            `<text x="${xEnd + 6}" y="${y0 + 4}" font-size="10.5" fill="var(--ok)" font-family="monospace">W (y=${wy.toFixed(2)}, z=${wz.toFixed(2)})</text>` +
-            `<text x="${x0 + 4}" y="${y0 + 31}" font-size="9.5" fill="var(--muted)" font-family="monospace">总位移 W−C = ${z.toFixed(1)} × 1步射线</text>` +
-            `<text x="${x0 + 4}" y="${y0 - 25}" font-size="9.5" fill="var(--amber)" font-family="monospace">1步=(0, ${stepY.toFixed(2)}, ${stepZ.toFixed(2)})</text>`;
-        }
-
-        document.getElementById('diWorldWhy').innerHTML = (labD.bad && Math.abs(slope) > 0.01)
-          ? `<span class="t-err">漏乘 scale：同样连走 ${z.toFixed(1)} 步，却停在 z = ${wz.toFixed(2)} m，比目标墙短了 ${(z - wz).toFixed(2)} m！</span>`
-          : `<strong>实际作用：</strong>连走 ${z.toFixed(1)} 步后，前向 z = ${wz.toFixed(2)} m 恰好戳中目标墙，得到世界坐标 W。`;
-
-        const fogSpan = fogEnd - fogStart;
-        const fogRaw = (fogEnd - wy) / fogSpan;
-        const trueFogPct = Math.round(clamp01((fogEnd - trueWy) / fogSpan) * 100);
-        document.getElementById('diFogSym').textContent =
-          `f = saturate((${fogEnd.toFixed(1)} − ${wy.toFixed(2)}) ÷ ${fogSpan.toFixed(1)})`;
-        document.getElementById('diFogVal').innerHTML = (labD.bad && Math.abs(slope) > 0.01)
-          ? `<span class="t-err">错算雾浓度 ${fogPct}%（真实应为 ${trueFogPct}%，因为海拔从 ${trueWy.toFixed(2)} m 被拉偏到了 ${wy.toFixed(2)} m！）</span>`
-          : `海拔 W.y = ${wy.toFixed(2)} m → 最终雾浓度 <strong>${fogPct}%</strong>`;
-
-        const fExp = document.getElementById('diFogExplain');
-        if (fExp) {
-          const clampNote = fogRaw < 0 ? `（<0 被夹成 0）` : (fogRaw > 1 ? `（>1 被夹成 1）` : `（在 0~1 内不变）`);
-          fExp.textContent = `总厚度 = ${fogEnd.toFixed(1)}−${fogStart.toFixed(1)} = ${fogSpan.toFixed(1)} m；下沉 = ${fogEnd.toFixed(1)}−${wy.toFixed(2)} = ${(fogEnd - wy).toFixed(2)} m；相除 = ${fogRaw.toFixed(2)}${clampNote} → ${fogPct}%`;
-        }
-
-        // Mini SVG for Deriv 4: vertical fog ruler
-        const frSvg = document.getElementById('fogRulerSvg');
-        if (frSvg) {
-          const yTop = 18, yBot = 78, hPx = yBot - yTop;
-          const tClamped = clamp01(fogRaw);
-          const yPt = yTop + tClamped * hPx;
-          frSvg.innerHTML =
-            `<rect x="64" y="${yTop}" width="22" height="${hPx}" fill="rgba(96,165,250,0.22)" stroke="var(--c-fog)" stroke-width="1.4"/>` +
-            `<line x1="56" y1="${yTop}" x2="94" y2="${yTop}" stroke="var(--c-fog)" stroke-width="1.6"/>` +
-            `<line x1="56" y1="${yBot}" x2="94" y2="${yBot}" stroke="var(--c-fog)" stroke-width="1.6"/>` +
-            `<rect x="64" y="${yTop}" width="22" height="${(yPt - yTop).toFixed(1)}" fill="rgba(245,158,11,0.28)"/>` +
-            `<circle cx="75" cy="${yPt.toFixed(1)}" r="4" fill="var(--ok)"/>` +
-            `<text x="6" y="${yTop + 4}" font-size="9.5" fill="var(--muted)" font-family="monospace">顶 ${fogEnd.toFixed(1)}m</text>` +
-            `<text x="6" y="${yBot + 4}" font-size="9.5" fill="var(--muted)" font-family="monospace">底 ${fogStart.toFixed(1)}m</text>` +
-            `<text x="6" y="${(yTop + yBot) * 0.5 + 3}" font-size="9.5" fill="var(--c-fog)" font-family="monospace">厚${fogSpan.toFixed(1)}m</text>` +
-            `<text x="102" y="${yTop + 4}" font-size="10" fill="var(--muted)" font-family="monospace">0%（雾顶散尽，再高夹 0）</text>` +
-            `<text x="102" y="${clamp(yPt + 3, yTop + 16, yBot - 12).toFixed(1)}" font-size="10" fill="var(--ok)" font-family="monospace">← W.y=${wy.toFixed(2)}m（下沉 ${(fogEnd - wy).toFixed(2)}m → ${fogPct}%）</text>` +
-            `<text x="102" y="${yBot + 4}" font-size="10" fill="var(--muted)" font-family="monospace">100%（雾底纯白，再低夹 1）</text>`;
-        }
-
-        // Sync code checkbox & strikethrough
-        document.getElementById('chkScale').checked = !labD.bad;
-        document.getElementById('codeScaleLine').classList.toggle('is-strike', labD.bad);
-
-        // Live 3D side-by-side comparison (uses current fov & fogStart/fogEnd!) + amber scanline
-        const gb = getGBuffer(280, 190, 0, 5.4, Math.round(fov));
-        const left = shadeFog(gb, { mode: 'height', fogStart, fogEnd });
-        const right = shadeFog(gb, { mode: labD.bad ? 'noScale' : 'height', fogStart, fogEnd });
-        const ctx3 = ray3dCv.getContext('2d');
-        ctx3.putImageData(new ImageData(left.outColor, 280, 190), 0, 0);
-        ctx3.putImageData(new ImageData(right.outColor, 280, 190), 280, 0);
-        ctx3.strokeStyle = css('--line-strong'); ctx3.lineWidth = 2;
-        ctx3.beginPath(); ctx3.moveTo(280, 0); ctx3.lineTo(280, 190); ctx3.stroke();
-        // Scanline matching slider v (v=0 bottom -> y=184, v=1 top -> y=6)
-        const sy3 = clamp((1 - labD.v) * 190, 6, 184);
-        ctx3.strokeStyle = 'rgba(245, 158, 11, 0.78)'; ctx3.setLineDash([4, 3]); ctx3.lineWidth = 1.5;
-        ctx3.beginPath(); ctx3.moveTo(0, sy3); ctx3.lineTo(560, sy3); ctx3.stroke();
-        ctx3.setLineDash([]);
-        ctx3.fillStyle = css('--c-ray');
-        ctx3.beginPath(); ctx3.arc(140, sy3, 4, 0, Math.PI * 2); ctx3.arc(420, sy3, 4, 0, Math.PI * 2); ctx3.fill();
-
-        ctx3.fillStyle = 'rgba(12,14,18,0.72)';
-        ctx3.fillRect(8, 8, 92, 22);
-        ctx3.fillRect(288, 8, labD.bad ? 132 : 92, 22);
-        ctx3.fillStyle = css('--ink'); ctx3.font = '12px sans-serif';
-        ctx3.fillText('基准：乘 scale', 14, 23);
-        ctx3.fillStyle = labD.bad ? css('--c-err') : css('--c-world');
-        ctx3.fillText(labD.bad ? '当前：漏乘（边角变薄）' : '当前：乘 scale', 294, 23);
-      }
-
-      document.getElementById('labD_ok').addEventListener('click', (e) => { labD.bad = false; e.target.setAttribute('aria-pressed', 'true'); document.getElementById('labD_bad').setAttribute('aria-pressed', 'false'); renderLabD(); });
-      document.getElementById('labD_bad').addEventListener('click', (e) => { labD.bad = true; e.target.setAttribute('aria-pressed', 'true'); document.getElementById('labD_ok').setAttribute('aria-pressed', 'false'); renderLabD(); });
-      document.getElementById('labD_v').addEventListener('input', (e) => {
-        labD.v = parseFloat(e.target.value);
-        const tag = labD.v <= 0.15 ? '下沿' : (labD.v >= 0.85 ? '上沿' : (Math.abs(labD.v - 0.5) < 0.08 ? '正中' : '中偏'));
-        document.getElementById('labD_vOut').textContent = `${labD.v.toFixed(1)} (${tag})`;
-        renderLabD();
-      });
-      document.getElementById('labD_z').addEventListener('input', (e) => { labD.z = parseFloat(e.target.value); document.getElementById('labD_zOut').textContent = `${labD.z.toFixed(1)} 步`; renderLabD(); });
-      document.getElementById('codeNear').addEventListener('input', (e) => { const v = parseFloat(e.target.value); if (!isNaN(v)) { labD.near = v; renderLabD(); } });
-      document.getElementById('codeFov').addEventListener('input', (e) => { const v = parseFloat(e.target.value); if (!isNaN(v)) { labD.fov = v; renderLabD(); } });
-      document.getElementById('codeFogEnd').addEventListener('input', (e) => { const v = parseFloat(e.target.value); if (!isNaN(v)) { labD.fogEnd = v; renderLabD(); } });
-      document.getElementById('codeFogStart').addEventListener('input', (e) => { const v = parseFloat(e.target.value); if (!isNaN(v)) { labD.fogStart = v; renderLabD(); } });
-      document.getElementById('chkScale').addEventListener('change', (e) => {
-        labD.bad = !e.target.checked;
-        document.getElementById('labD_ok').setAttribute('aria-pressed', String(!labD.bad));
-        document.getElementById('labD_bad').setAttribute('aria-pressed', String(labD.bad));
-        renderLabD();
-      });
-
-      // ==================== LAB E: Distance fog curves ====================
-      const curveCv = document.getElementById('curveCv');
-      const cctx = curveCv.getContext('2d');
-      function renderLabE(k) {
-        const W = curveCv.width, H = curveCv.height;
-        cctx.clearRect(0, 0, W, H);
-        const padL = 42, padR = 16, padT = 20, padB = 30;
-        const pw = W - padL - padR, ph = H - padT - padB, maxD = 30;
-        cctx.strokeStyle = css('--line-strong');
-        cctx.beginPath(); cctx.moveTo(padL, padT); cctx.lineTo(padL, padT + ph); cctx.lineTo(padL + pw, padT + ph); cctx.stroke();
-        cctx.fillStyle = css('--muted'); cctx.font = '12px monospace';
-        cctx.fillText('1.0', 12, padT + 4); cctx.fillText('0.0', 12, padT + ph + 4);
-        cctx.fillText('0m', padL - 6, H - 10); cctx.fillText('15m', padL + pw * 0.5 - 10, H - 10); cctx.fillText('30m', padL + pw - 20, H - 10);
-        const plot = (fn, col) => {
-          cctx.strokeStyle = col; cctx.lineWidth = 2.4; cctx.beginPath();
-          for (let i = 0; i <= 100; i++) {
-            const d = (i / 100) * maxD;
-            const x = padL + (i / 100) * pw, y = padT + (1 - clamp01(fn(d))) * ph;
-            if (i === 0) cctx.moveTo(x, y); else cctx.lineTo(x, y);
-          }
-          cctx.stroke();
-        };
-        plot(d => (d - 4) / 22, css('--c-depth'));
-        plot(d => 1 - Math.exp(-k * d), css('--c-ray'));
-        plot(d => 1 - Math.exp(-Math.pow(k * d, 2)), css('--c-world'));
-      }
-      document.getElementById('labE_k').addEventListener('input', (e) => {
-        const k = parseFloat(e.target.value);
-        document.getElementById('labE_kOut').textContent = k.toFixed(2);
-        renderLabE(k);
-      });
-
-      // ==================== LAB F: Interactive Code Lab + Live 3D ====================
-      const labF = { breakMode: 'ok', selLn: 76, y: 2.0 };
-      const codeLinesEl = document.getElementById('codeLines');
-      const lineInspector = document.getElementById('lineInspector');
-      const code3dCv = document.getElementById('code3dCv');
-      const code3dTry = document.getElementById('code3dTry');
-
-      function renderLabF() {
-        const y = labF.y, camY = 3.0, depth = 2.0;
-        const rawD = 1 - 0.3 / depth; // ≈ 0.850 (OpenGL, near=0.3, far=1000)
-        const rayY = (y - camY) / depth;
-        const usedDepth = labF.breakMode === 'rawDepth' ? rawD : depth;
-        const usedY = camY + usedDepth * (labF.breakMode === 'noScale' ? rayY * 0.72 : rayY);
-        const start = 0.8, end = 4.2, span = end - start;
-        const rawF = (end - usedY) / span;
-        const finalF = labF.breakMode === 'noClamp' ? rawF : clamp01(rawF);
-        const out = [
-          origRGB[0] * (1 - finalF) + fogRGB[0] * finalF,
-          origRGB[1] * (1 - finalF) + fogRGB[1] * finalF,
-          origRGB[2] * (1 - finalF) + fogRGB[2] * finalF
-        ];
-
-        const lines = [
-          { ln: 68, html: '<span class="cl-kw">fixed4</span> <span class="cl-fn">frag</span>(v2f i) :SV_Target{', val: '每个屏幕像素执行 1 次', why: '输入包含原画 UV、深度 UV，以及硬件插值好的射线 i.interpolatedRay。', link: '← 对应 3.1 节第 3 步' },
-          { ln: 71, html: '    <span class="cl-kw">float</span> d = <span class="cl-fn">SAMPLE_DEPTH_TEXTURE</span>(_CameraDepthTexture, i.uv_depth);', val: `d ≈ ${rawD.toFixed(3)}（按 near=0.3m、far=1000m 估算）`, why: '从深度图读出压缩后的 0~1 非线性原始深度。', link: '← 注意：这还不是米数！' },
-          { ln: 74, html: '    <span class="cl-kw">float</span> linearDepth = <span class="cl-fn">LinearEyeDepth</span>(d);', broken: labF.breakMode === 'rawDepth', val: labF.breakMode === 'rawDepth' ? `错误：直接拿 d = ${rawD.toFixed(3)} 当米数用！` : `linearDepth = ${depth.toFixed(2)} m`, why: '把非线性的 0~1 深度还原成沿相机正前方的真实垂直米数。漏掉它会导致整个世界被压扁在相机 1 米内！', link: '← 对应 2.1 节直角边 z' },
-          { ln: 76, html: '    <span class="cl-kw">float3</span> worldPos =_WorldSpaceCameraPos + linearDepth * i.interpolatedRay.xyz;', broken: labF.breakMode === 'noScale', val: `worldPos.y = 3.0 + ${usedDepth.toFixed(2)} × (${(labF.breakMode === 'noScale' ? rayY * 0.72 : rayY).toFixed(2)}) = ${usedY.toFixed(2)} m`, why: '从相机出发，沿插值射线走出 linearDepth 倍，还原 3D 世界坐标。', link: '← 对应 2.2 节相似三角形推导' },
-          { ln: 79, html: '    <span class="cl-kw">float</span> fogDensity = (_FogEnd - worldPos.y) / (_FogEnd - _FogStart);', val: `(4.2 − ${usedY.toFixed(2)}) / 3.4 = ${rawF.toFixed(3)}`, why: '看海拔比雾顶低了多少米，除以雾层总厚度 3.4 m。到雾顶为 0，沉到雾底为 1。', link: '← 对应 1.3 节 7 格切片' },
-          { ln: 80, html: '    fogDensity = <span class="cl-fn">saturate</span>(fogDensity * _FogDensity);', broken: labF.breakMode === 'noClamp', val: labF.breakMode === 'noClamp' ? `未截断！fogDensity = ${rawF.toFixed(3)}` : `saturate(${rawF.toFixed(3)} × 1.0) = ${finalF.toFixed(3)}`, why: '乘浓度倍率后硬压回 [0, 1]，防止高于雾顶变负数反色或低于雾底爆表过曝。', link: '← 对应 1.3 节截断开关' },
-          { ln: 82, html: '    <span class="cl-kw">fixed4</span> finalColor = <span class="cl-fn">tex2D</span>(_MainTex, i.uv);', val: `rgb(${origRGB.join(', ')})`, why: '读取当前像素原本的清晰画面颜色（未加雾）。', link: '' },
-          { ln: 83, html: '    finalColor.rgb = <span class="cl-fn">lerp</span>(finalColor.rgb, _FogColor.rgb, fogDensity);', val: `rgb(${out.map(v => v.toFixed(0)).join(', ')})`, why: `按 ${(finalF * 100).toFixed(0)}% 雾色 + ${((1 - finalF) * 100).toFixed(0)}% 原色混合。`, link: '← 对应 1.1 节第 3 步' },
-          { ln: 85, html: '    <span class="cl-kw">return</span> finalColor;', val: '输出 4 通道 RGBA', why: '把混完雾的颜色写回屏幕，保留原始 Alpha 通道。', link: '' },
-          { ln: 86, html: '}', val: '—', why: '函数结束。', link: '' }
-        ];
-
-        codeLinesEl.innerHTML = lines.map(l => `
-          <button class="cl-row ${l.ln === labF.selLn ? 'is-sel' : ''} ${l.broken ? 'is-broken' : ''}" data-ln="${l.ln}">
-            <span class="cl-ln">${l.ln}</span><span class="cl-src">${l.html}</span>
-          </button>
-        `).join('');
-        codeLinesEl.querySelectorAll('.cl-row').forEach(btn => {
-          btn.addEventListener('click', () => { labF.selLn = parseInt(btn.dataset.ln, 10); renderLabF(); });
-        });
-
-        const cur = lines.find(l => l.ln === labF.selLn) || lines[3];
-        lineInspector.innerHTML = `
-          <div class="li-val"><strong>L${cur.ln} 当前值：</strong>${cur.val}</div>
-          <div class="li-why">${cur.why}</div>
-          ${cur.link ? `<div class="li-link">${cur.link}</div>` : ''}
-        `;
-
-        // Color chips
-        document.getElementById('fOrigDot').style.background = `rgb(${origRGB.join(',')})`;
-        document.getElementById('fOrigTxt').textContent = origRGB.join(',');
-        document.getElementById('fFogDot').style.background = `rgb(${fogRGB.join(',')})`;
-        document.getElementById('fFogTxt').textContent = fogRGB.join(',');
-        const co = out.map(v => Math.round(clamp(v, 0, 255)));
-        document.getElementById('fOutDot').style.background = `rgb(${co.join(',')})`;
-        document.getElementById('fOutTxt').textContent = out.map(v => v.toFixed(0)).join(',');
-
-        // Live 3D canvas
-        const gb = getGBuffer(230, 130, 0);
-        const modeMap = { ok: 'height', rawDepth: 'rawDepth', noScale: 'noScale', noClamp: 'noClamp' };
-        const res = shadeFog(gb, { mode: modeMap[labF.breakMode], fogStart: 0.8, fogEnd: 4.2 });
-        const tmp = document.createElement('canvas'); tmp.width = 230; tmp.height = 130;
-        putBuf(tmp, res.outColor);
-        const ctx = code3dCv.getContext('2d');
-        ctx.imageSmoothingEnabled = true;
-        ctx.drawImage(tmp, 0, 0, code3dCv.width, code3dCv.height);
-
-        const msgs = {
-          ok: '<strong>正常状态：</strong>塔底泡在雾里、塔尖锐利清晰。试着点上面任意一个红色“坏掉”按钮！',
-          rawDepth: '<strong>漏掉 L74 LinearEyeDepth：</strong>所有像素都被错当成离相机不到 1 米，算出的世界高度全挤在相机 5.4 m 附近（高于雾顶 4.2 m），整片山谷的雾几乎彻底消失！',
-          noScale: '<strong>漏掉 L76 scale：</strong>斜角射线没拉长，画面左右边缘与谷底被算得更靠近相机高度，雾面明显变薄并弯成弧形碗状。',
-          noClamp: '<strong>删掉 L80 saturate：</strong>高于雾顶 4.2 m 的塔尖算出负数，把雾色倒扣出去导致反色发黑；低于雾底的谷底超过 100% 过曝。'
-        };
-        code3dTry.classList.toggle('is-err', labF.breakMode !== 'ok');
-        code3dTry.innerHTML = msgs[labF.breakMode];
-      }
-
-      document.querySelectorAll('[data-break]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          labF.breakMode = btn.dataset.break;
-          document.querySelectorAll('[data-break]').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
-          if (labF.breakMode === 'rawDepth') labF.selLn = 74;
-          else if (labF.breakMode === 'noScale') labF.selLn = 76;
-          else if (labF.breakMode === 'noClamp') { labF.selLn = 80; labF.y = 6.0; document.getElementById('labF_y').value = 6.0; document.getElementById('labF_yOut').textContent = '6.0 m'; }
-          renderLabF();
-        });
-      });
-      document.getElementById('labF_y').addEventListener('input', (e) => {
-        labF.y = parseFloat(e.target.value);
-        document.getElementById('labF_yOut').textContent = labF.y.toFixed(1) + ' m';
-        labB.selectedY = labF.y;
-        renderLabB();
-        renderLabF();
-      });
-
-      // ==================== LAB G: L89 Bug (Quad + REAL 3D scene!) ====================
-      const labG = { bad: false };
-      const bugQuadCv = document.getElementById('bugQuadCv');
-      const bug3dCv = document.getElementById('bug3dCv');
-      const labG_try = document.getElementById('labG_try');
-
-      function renderLabG() {
-        // 1. Quad diagram
-        const bctx = bugQuadCv.getContext('2d');
-        const W = bugQuadCv.width, H = bugQuadCv.height;
-        bctx.clearRect(0, 0, W, H);
-        const cx = W * 0.5, cy = H * 0.54, rx = 132, ry = 74;
-        const corners = [
-          { label: '0: bottomLeft', x: cx - rx, y: cy + ry },
-          { label: '1: bottomRight', x: cx + rx, y: cy + ry },
-          labG.bad ? { label: '2: toRight (错!)', x: cx + rx * 0.78, y: cy + 6, bad: true } : { label: '2: topRight', x: cx + rx, y: cy - ry },
-          { label: '3: topLeft', x: cx - rx, y: cy - ry }
-        ];
-        const bilerp = (u, v) => ({
-          x: (corners[0].x * (1 - u) + corners[1].x * u) * (1 - v) + (corners[3].x * (1 - u) + corners[2].x * u) * v,
-          y: (corners[0].y * (1 - u) + corners[1].y * u) * (1 - v) + (corners[3].y * (1 - u) + corners[2].y * u) * v
-        });
-        bctx.strokeStyle = labG.bad ? css('--c-err') : css('--c-ray');
-        bctx.globalAlpha = 0.55; bctx.lineWidth = 1.2;
-        for (let i = 0; i <= 8; i++) {
-          const t = i / 8;
-          bctx.beginPath();
-          for (let j = 0; j <= 8; j++) { const p = bilerp(t, j / 8); j === 0 ? bctx.moveTo(p.x, p.y) : bctx.lineTo(p.x, p.y); }
-          bctx.stroke();
-          bctx.beginPath();
-          for (let j = 0; j <= 8; j++) { const p = bilerp(j / 8, t); j === 0 ? bctx.moveTo(p.x, p.y) : bctx.lineTo(p.x, p.y); }
-          bctx.stroke();
-        }
-        bctx.globalAlpha = 1;
-        if (labG.bad) {
-          bctx.strokeStyle = css('--c-world'); bctx.setLineDash([4, 4]);
-          bctx.beginPath(); bctx.moveTo(corners[3].x, corners[3].y); bctx.lineTo(cx + rx, cy - ry); bctx.lineTo(corners[1].x, corners[1].y); bctx.stroke();
-          bctx.setLineDash([]);
-        }
-        bctx.font = '12px monospace';
-        corners.forEach((c, i) => {
-          bctx.fillStyle = c.bad ? css('--c-err') : css('--c-world');
-          bctx.beginPath(); bctx.arc(c.x, c.y, 5, 0, Math.PI * 2); bctx.fill();
-          bctx.fillText(c.label, clamp(c.x + (i === 0 || i === 3 ? -54 : -48), 8, W - 122), c.y + (i < 2 ? 18 : -10));
-        });
-
-        // 2. Real 3D scene (slight pitch -8° looking down into valley)
-        const gb = getGBuffer(220, 125, -8, 5.2);
-        const res = shadeFog(gb, { mode: labG.bad ? 'bugL89' : 'height', fogStart: 0.8, fogEnd: 4.8 });
-        const tmp = document.createElement('canvas'); tmp.width = 220; tmp.height = 125;
-        putBuf(tmp, res.outColor);
-        const ctx3 = bug3dCv.getContext('2d');
-        ctx3.imageSmoothingEnabled = true;
-        ctx3.drawImage(tmp, 0, 0, bug3dCv.width, bug3dCv.height);
-
-        labG_try.classList.toggle('is-err', labG.bad);
-        labG_try.innerHTML = labG.bad
-          ? '<strong>当前代码（Bug 现场）：</strong>右上角射线丢掉了向上和前向分量，整片右上象限的插值高度被拉低/扭曲——右侧橙色塔身和山坡被异常浓雾向上吞没，左右完全不对称！'
-          : '<strong>修复后：</strong>4 条角射线构成对称矩形，左右山坡与两座塔的雾线严格水平对齐。点红色按钮看当前代码的真实崩坏效果。';
-      }
-      document.getElementById('labG_ok').addEventListener('click', (e) => { labG.bad = false; e.target.setAttribute('aria-pressed', 'true'); document.getElementById('labG_bad').setAttribute('aria-pressed', 'false'); renderLabG(); });
-      document.getElementById('labG_bad').addEventListener('click', (e) => { labG.bad = true; e.target.setAttribute('aria-pressed', 'true'); document.getElementById('labG_ok').setAttribute('aria-pressed', 'false'); renderLabG(); });
-
-      // ==================== Copy URP code button ====================
-      const btnCopyUrp = document.getElementById('btnCopyUrp');
-      btnCopyUrp.addEventListener('click', async () => {
-        try {
-          await navigator.clipboard.writeText(document.getElementById('urpCodePre').innerText);
-          btnCopyUrp.textContent = '已复制';
-          setTimeout(() => { btnCopyUrp.textContent = '复制代码'; }, 1600);
-        } catch (_) {
-          btnCopyUrp.textContent = '请手动选中复制';
-        }
-      });
-
-      // ==================== Sticky nav active highlight ====================
-      const navLinks = Array.from(document.querySelectorAll('.layer-nav a'));
-      const sections = ['layer1', 'layer2', 'layer3'].map(id => document.getElementById(id));
-      if ('IntersectionObserver' in window) {
-        const obs = new IntersectionObserver((entries) => {
-          entries.forEach(en => {
-            if (en.isIntersecting) {
-              navLinks.forEach(a => a.classList.toggle('is-active', a.dataset.nav === en.target.id));
-            }
-          });
-        }, { rootMargin: '-25% 0px -60% 0px' });
-        sections.forEach(s => s && obs.observe(s));
-      }
-
-      // Initial render
-      renderLabA();
-      renderLabB();
-      renderLabC();
-      renderLabD();
-      renderLabE(0.11);
-      renderLabF();
-      renderLabG();
-    })();
-  </script>
+  <script src="assets/chapter13-fog-lab.js?v=2"></script>
 </body>
 </html>
