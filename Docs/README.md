@@ -26,6 +26,7 @@ Codex 在本仓库回答学习问题时，会依据 [自动整理规则](../AGEN
 - [Chapter 12.5：Bloom（泛光 / 辉光）底层原理与 URP 14 避坑](Chapter12-Bloom.md) · [前后效果交互对比（HTML）](Chapter12-Bloom.html)
 - [Chapter 12.6：运动模糊（帧累积法）原理与 URP 14 避坑](Chapter12-MotionBlur.md) · [前后对比与 1D 切片实验（HTML）](Chapter12-MotionBlur.html) · [URP 14 完整示例](Examples/Chapter12-MotionBlur/)
 - [Chapter 13.2：使用深度纹理实现运动模糊原理与 URP 14 避坑](Chapter13-MotionBlurWithDepthTexture.md) · [2D 前后对比实验（HTML）](Chapter13-MotionBlurWithDepthTexture.html) · [Frag() 3D 原理实验（Three.js）](Chapter13-MotionBlurWithDepthTexture-3D.html)
+- [Chapter 13.3：使用深度纹理实现全局雾效原理与 URP 14 避坑](Chapter13-FogWithDepthTexture.md) · [原理与交互实验（HTML）](Chapter13-FogWithDepthTexture.html)
 
 ## 我的理解
 

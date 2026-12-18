@@ -1,0 +1,211 @@
+# Chapter 13.3：使用深度纹理实现全局雾效原理与 URP 14 避坑
+
+一句话先给结论：**深度纹理雾效不给每个物体单独写雾，而是先读深度图把屏幕像素“拉回”3D 世界拿到真实海拔（高度雾）或距镜头距离（距离雾），再按 `0~100%` 的雾浓度把原画颜色与雾颜色混在一起。**
+
+```mermaid
+flowchart LR
+    Depth["1. 深度纹理<br/>(每像素非线性深度)"] -->|LinearEyeDepth| Lin["2. 垂直深度<br/>(沿镜头正前方几米)"]
+    Lin -->|乘 4 角插值射线| World["3. 还原 3D 世界坐标<br/>(拿到真实海拔 / 距离)"]
+    World -->|映射并截断到 0~1| Factor["4. 雾浓度系数<br/>(越低/越远越接近 1)"]
+    Color["原画颜色图"] -->|按系数混合| Out["5. 最终带雾画面"]
+    Factor -->|lerp| Out
+```
+
+---
+
+## 第一层：纯直觉与例子（零公式、零代码）
+
+![深度纹理雾效加之前、中间产物与加上后三联对比](assets/chapter13-fog-depth-compare.png)
+
+> 交互式前后对比演示：[深度纹理雾效原理与交互实验（HTML）](Chapter13-FogWithDepthTexture.html)（零外链离线可开，含三联实时对比、7 格切片、4 角射线几何图、逐行代码对照与源码 Bug 演示）。
+
+### 1. 物理心智模型：带“激光测距仪”的窗户 + 山谷里的冷雾
+
+传统做法是给场景里每一块石头、每一栋房子、每一棵树的材质都加上“算雾”的逻辑；只要漏改一个材质，那个物体就会在浓雾里显得格格不入。
+
+深度纹理雾效改在**整幅画面画完之后**统一处理，像把屏幕当成一扇附带“测距仪”的窗户：
+
+1. **先读距离，还原真位置**：屏幕上的每个像素原本只是平面的一个色点，但深度纹理记着“这个点离镜头所在竖直平面有几米”。沿着相机看向该像素的视线方向走出对应米数，就能在 3D 世界里找到它真正的落点——比如“塔底海拔 1 米”“塔尖海拔 6 米”。
+2. **把海拔（或距离）翻译成雾浓度**：像山谷里沉在底部的冷雾一样，约定一个**雾底**（这里及以下全是雾，100%）和一个**雾顶**（这里及以上彻底散尽，0%）。落点海拔越靠近雾底，雾浓度越高；越靠近雾顶，雾浓度越低。
+3. **只做一次颜料混合**：拿到雾浓度后，把原画颜色和雾颜色按比例调匀。浓度 0% 原样保留，浓度 100% 完全变成雾色，浓度 50% 各占一半。
+
+观察上方三联对比图时，盯住**两座塔的底部与塔尖**：中图雾浓度遮罩里，谷底与塔底发白（浓度高）、塔尖与天空纯黑（浓度为 0）；因此右图里只有塔底泡在雾里，塔尖依然清晰锐利。
+
+### 2. 最小 1D 切片：竖直方向 7 个海拔格子怎么变白？
+
+假设整座塔身原色都是同一块橙色，设定**雾底 = `0.8 m`**（最浓）、**雾顶 = `4.2 m`**（散尽）、**雾浓度倍率 = `1.0`**（跨度 `3.4 m`）。从塔底到塔尖取 7 个海拔格子，看看“离雾顶有多深”如何变成最终混合比例（与配套 HTML 默认参数完全一致）：
+
+| 格子海拔 | 相对雾顶的深度比例（原始值） | 截断到 `0% ~ 100%` | 最终画面表现 |
+| :---: | :---: | :---: | --- |
+| `0 m` | `124%`（低于雾底，超标） | **`100%`** | 纯雾色，完全被淹没 |
+| `1 m` | `94%` | **`94%`** | 几乎全白，极淡轮廓 |
+| `2 m` | `65%` | **`65%`** | 明显发白，塔身仍可辨 |
+| `3 m` | `35%` | **`35%`** | 笼罩一层柔和薄雾 |
+| `4 m` | `6%` | **`6%`** | 几乎完全清晰 |
+| `5 m` | `-24%`（高于雾顶，为负） | **`0%`** | 丝毫无雾，保持原色 |
+| `6 m` | `-53%`（高于雾顶，为负） | **`0%`** | 丝毫无雾，保持原色 |
+
+### 3. 反例与完整结构：缺了哪一步会穿帮？参数在控什么？
+
+- **反例 1：不读深度，直接“画面越靠下越雾”行不行？**
+  - 不行。如果不还原 3D 世界海拔，而是拿屏幕上下位置当雾的依据，当你**抬头或低头**时，雾线会像贴在眼镜片上的磨砂膜一样跟着镜头在塔身上乱滑。真实高度雾无论怎么抬头，雾线始终钉在塔腰对应的世界海拔上。
+- **反例 2：只看深度，不把斜角视线拉长行不行？**
+  - 想象拿一把手电筒照向前方一堵竖直平墙：正中央的光线垂直打过去（走直角边），画面四角的光线斜着打过去（走斜边），**斜边天然比直角边长**。而深度图只记录“垂直距离”（直角边长度）。如果不把边角射线按比例拉长，就会把屏幕四角的像素算得离镜头太近、更贴近相机高度，结果整片雾面在画面边缘弯成一只弧形碗。
+- **反例 3：不做 `0% ~ 100%` 截断行不行？**
+  - 不行。高于雾顶（如 `5 m`）算出的 `-24%` 会把雾色从原色里“倒扣”出去，让塔尖反色压暗；低于雾底（如 `0 m`）算出的 `124%` 会把颜色推超雾色本身，导致谷底过曝失真。
+- **高度雾 vs 距离雾**：如果只按“离镜头有多远”来混雾、不看海拔，就是**距离雾**——近塔整座清晰，远塔和远山整体变白，适合大雾天或藏起远处的加载边界；**高度雾**则适合山谷云海、水面晨雾、沼泽毒气。两者也常叠加使用。
+- **面板 4 个参数的大白话含义**：
+  - **雾底（`fogStart`）**：海拔降到这里及以下时，雾达到最浓（100%）。
+  - **雾顶（`fogEnd`）**：海拔升到这里及以上时，雾彻底散尽（0%）。两者距离越窄，雾的边界越像一刀切的云海；越宽，过渡越柔和。
+  - **雾浓度倍率（`fogDensity`）**：整体加浓或冲淡的旋钮。调 `0` 全屏无雾；调大（如 `2.0`）会让原本半透明的腰部也提前变纯白。
+  - **雾颜色（`fogColor`）**：最终混进去的颜料颜色（晨雾偏淡蓝白、黄昏偏暖橙、地牢偏暗灰绿）。
+
+### 4. 天然局限与演进方向
+
+顺着“全屏后处理只看深度图记录的表面终点”这一前提，它的 3 个天然短板很直观：
+
+1. **半透明物体穿帮**：玻璃、水面、烟雾粒子通常不会把自己的位置写进深度图。后处理雾效“看不见”它们，只能拿到它们背后墙面的深度，导致近处玻璃错误地吃进远山浓雾，或水面与雾交界异常。
+2. **天空盒容易被糊死**：天空没有真实几何体，深度永远停在最远平面。若高度雾或距离雾不做判断，仰头或远眺时整片天空会被直接盖成死白，工程上通常要跳过最远深度。
+3. **只有“终点”、没有“路径”与动态层次**：它只关心视线撞到的那个点有多高/多远，不管中间穿过了几朵飘动的云或一束穿过树林的阳光，因此无法做出翻滚的浓雾团和丁达尔光束。
+
+**演进方向**：想让雾有流动感，可在第 15.3 章引入**噪声纹理扰动高度雾**；想做出真实受光与丁达尔光束，现代管线会使用**体积雾（Volumetric Fog / Froxel）**，把视锥切成一个个 3D 小体素格逐层累积散射光。
+
+---
+
+## 第二层：数学与常数身世（进阶选读）
+
+本节先完成 4 角射线的**构造**，再用极简数值**试算**，集中拆解三个容易卡壳的问题：**`scale` 从哪来？为什么 4 角插值能覆盖全屏？高度雾与距离雾的曲线区别是什么？**
+
+### 1. 先定坐标系与构造目标
+
+- **世界坐标 $C$**：相机在 3D 世界里的位置（`_WorldSpaceCameraPos`，单位米）。
+- **垂直线性深度 $z$（`linearDepth`）**：像素对应 3D 点到**相机所在竖直平面**的距离（沿相机正前方 `forward` 轴量，单位米），**不是**到相机的斜线距离。
+- **构造目标**：已知近平面距离 $n$（`near`）、竖直视野角 $\text{fov}$、宽高比 $\text{aspect}$，为屏幕四个角各构造一条向量 $\vec{r}$（`interpolatedRay`），使得对任意深度 $z$，只要算一次乘加就能得到真实世界坐标：
+
+$$W = C + z \cdot \vec{r}$$
+
+### 2. 为什么角射线必须乘 `scale = |corner| / near`？
+
+先算出从相机出发、指向近平面右上角的向量 $\vec{v}_{\text{TR}}$：
+
+$$\text{halfHeight} = n \cdot \tan\!\left(\frac{\text{fov}}{2}\right), \qquad \vec{v}_{\text{TR}} = n \cdot \text{forward} + \text{halfHeight} \cdot \text{up} + (\text{halfHeight} \cdot \text{aspect}) \cdot \text{right}$$
+
+把“相机 → 近平面角点”与“相机 → 真实世界点 $W$”看作一对**相似三角形**：两者的斜边之比，等于它们在相机正前方轴上的直角边之比（$z$ 与 $n$）：
+
+$$\frac{|W - C|}{|\vec{v}_{\text{TR}}|} = \frac{z}{n} \implies |W - C| = z \cdot \underbrace{\frac{|\vec{v}_{\text{TR}}|}{n}}_{\text{scale}}$$
+
+把斜边长度乘上该方向的单位向量 $\frac{\vec{v}_{\text{TR}}}{|\vec{v}_{\text{TR}}|}$，就是原书的写法：
+
+$$\vec{r}_{\text{TR}} = \frac{\vec{v}_{\text{TR}}}{|\vec{v}_{\text{TR}}|} \cdot \text{scale} = \frac{\vec{v}_{\text{TR}}}{|\vec{v}_{\text{TR}}|} \cdot \frac{|\vec{v}_{\text{TR}}|}{n} = \frac{\vec{v}_{\text{TR}}}{n}$$
+
+> **点破冗余写法**：原书 C# 代码先 `Normalize()`（除以模长）再乘 `scale`（乘回模长再除以 `near`），分子分母的 $|\vec{v}_{\text{TR}}|$ 直接抵消了，**数学上等价于直接 `topLeft / near`**。它的本质只有一句话：**把向量的前向 `z` 分量归一化成刚好 `1 m`**。
+
+**极简数值验算**（设 $C = (0, 0, 0)$，$n = 1\text{ m}$，$\text{fov} = 90^\circ$，$\text{aspect} = 1$，则 $\tan 45^\circ = 1$）：
+- 右上角近平面向量：$\vec{v}_{\text{TR}} = (1, 1, 1)$，模长 $|\vec{v}_{\text{TR}}| = \sqrt{1^2 + 1^2 + 1^2} = \sqrt{3} \approx 1.732$。
+- 拉伸系数：$\text{scale} = 1.732 / 1 = 1.732$，得到 $\vec{r}_{\text{TR}} = (1, 1, 1)$（前向 $z = 1$）。
+- **代入试算点**（垂直深度 $z = 2\text{ m}$）：
+  - **正确（乘 `scale`）**：$W = 2 \times (1, 1, 1) = (\mathbf{2, 2, 2})$，前向深度恰好等于 `2 m`，真实斜线距离 $2\sqrt{3} \approx 3.46\text{ m}$。
+  - **反例（漏乘 `scale`，错用单位向量）**：$W_{\text{错}} = 2 \times \frac{(1, 1, 1)}{1.732} = (\mathbf{1.15, 1.15, 1.15})$，前向深度凭空缩水到 `1.15 m`——原本在 `z = 2 m` 平墙上的四个角被拉弯成半径 `2 m` 的球壳。
+
+### 3. 为什么 4 个角线性插值对中间所有像素都成立？
+
+因为 4 条角射线（左下、右下、右上、左上）都已经被除以 $n$，它们的终点**全部落在 `z = 1` 这同一张竖直平面上**，构成一个完整矩形。全屏四边形在光栅化时对 4 个顶点做线性插值：
+
+$$\vec{r}(u, v) = (1-u)(1-v)\vec{r}_{\text{BL}} + u(1-v)\vec{r}_{\text{BR}} + uv\,\vec{r}_{\text{TR}} + (1-u)v\,\vec{r}_{\text{TL}}$$
+
+由于四个权重之和恒为 `1`，而 4 条角射线的 `z` 分量也全都是 `1`，因此屏幕内任意像素插值出的 $\vec{r}(u, v)$，其 `z` 分量恒为 `1`；再乘以该像素的 `linearDepth`，终点永远精准落在该像素对应的真实 3D 表面上。
+
+### 4. 高度雾公式与三种距离雾曲线
+
+- **线性高度雾**（先验算边界）：
+  $$f = \operatorname{saturate}\!\left(\frac{\text{fogEnd} - W_y}{\text{fogEnd} - \text{fogStart}} \cdot \text{fogDensity}\right)$$
+  - 当 `fogDensity = 1` 时：$W_y = \text{fogEnd} \implies f = 0$（雾顶散尽）；$W_y = \text{fogStart} \implies f = 1$（雾底纯白）；中点 $W_y = \frac{\text{fogStart} + \text{fogEnd}}{2} \implies f = 0.5$。
+- **三种经典距离雾曲线**（记距镜头距离为 $d_z$，密度为 $k$）：
+  - **Linear（线性）**：$f = \operatorname{saturate}\!\left(\frac{d_z - d_{\text{start}}}{d_{\text{end}} - d_{\text{start}}}\right)$，匀速变白，边界直观易控。
+  - **Exp（指数）**：$f = 1 - e^{-k d_z}$。朴素动机来自物理光学的**比尔-朗伯定律**：光线每多穿过 1 米均匀雾气，剩下的原色光就按固定比例打折（如剩 90%），穿过越远衰减越平滑，永远不会出现生硬的“雾墙截断线”。
+  - **Exp2（指数平方）**：$f = 1 - e^{-(k d_z)^2}$，近处比 `Exp` 更通透，远处骤然变浓，是 Unity 内置雾效的默认曲线。
+
+### 5. 射线插值法 vs 上一章 `VP⁻¹` 逆矩阵法
+
+| 方案 | 每像素核心开销 | 适用场景与特点 |
+| --- | --- | --- |
+| **13.3 4 角射线插值法** | 1 次乘法 + 1 次加法 | 省去 4×4 矩阵乘与透视除法 `D / D.w`；但依赖 4 顶点全屏四边形，URP 改用 3 顶点大三角形后不能直接照搬 `vert` 判角。 |
+| **13.2 `VP⁻¹` 逆矩阵法** | 1 次 4×4 矩阵乘 + 1 次除 `D.w` | 不依赖网格顶点数；但手写 `d * 2 - 1` 在 DX11 Reversed-Z 下会算错深度。 |
+| **URP 14 内置封装（推荐）** | 同逆矩阵法（现代 GPU 极轻量） | 直接调 `SampleSceneDepth` + `ComputeWorldSpacePosition`，自动处理全平台深度范围与 Y 翻转。 |
+
+---
+
+## 第三层：源码对照与工程避坑（URP 14.0.12）
+
+> 说明：本节仅对照与剖析仓库现有代码并给出 URP 14 避坑，**本次未修改任何 C#、Shader 或场景文件**。
+
+### 1. 本项目 Built-in 源码映射
+
+1. **C# 端构造 4 角射线**：见 [FogWithDepthTexture.cs](../Assets/Scripts/Chapter13/FogWithDepthTexture.cs#L61-L92)
+   ```csharp
+   float halfHeight = near * Mathf.Tan(fov * 0.5f * Mathf.Deg2Rad);
+   Vector3 toRight = cameraTransform.right * halfHeight * aspect;
+   Vector3 toTop = cameraTransform.up * halfHeight;
+
+   Vector3 topLeft = cameraTransform.forward * near + toTop - toRight;
+   float scale = topLeft.magnitude / near;
+   topLeft.Normalize();
+   topLeft *= scale;
+   // ... 同理计算 topRight / bottomLeft / bottomRight ...
+
+   frustumCorners.SetRow(0, bottomLeft);
+   frustumCorners.SetRow(1, bottomRight);
+   frustumCorners.SetRow(2, toRight);   // ← 真实 Bug：漏写了 p，应为 topRight！
+   frustumCorners.SetRow(3, topLeft);
+   ```
+   - **【实测发现的源码 Bug】** 第 89 行 `frustumCorners.SetRow(2, toRight);` 把右上角射线错写成了水平偏移向量 `toRight`（缺少 `forward * near` 与 `toTop` 且未乘 `scale`），会导致屏幕右上象限的插值射线整体塌陷（可在配套 HTML 第 4 步一键切换对比）。修复只需改为 `topRight`。
+2. **Shader 端“采样深度 → 还原海拔 → 混雾”**：见 [Chapter13-FogWithDepthTexture.shader](../Assets/Shaders/Chapter13/Chapter13-FogWithDepthTexture.shader#L68-L86)
+   ```hlsl
+   float d = SAMPLE_DEPTH_TEXTURE(_CameraDepthTexture, i.uv_depth);
+   float linearDepth = LinearEyeDepth(d);
+   float3 worldPos = _WorldSpaceCameraPos + linearDepth * i.interpolatedRay.xyz;
+
+   float fogDensity = (_FogEnd - worldPos.y) / (_FogEnd - _FogStart);
+   fogDensity = saturate(fogDensity * _FogDensity);
+
+   fixed4 finalColor = tex2D(_MainTex, i.uv);
+   finalColor.rgb = lerp(finalColor.rgb, _FogColor.rgb, fogDensity);
+   ```
+   - **【注释勘误】** 同文件第 70 行将采样得到的 `d` 注释为“屏幕空间/视口空间（NDC）中的深度值”，严格来说它是经过透视投影与视口映射的**非线性深度缓冲值**（OpenGL 下 NDC 为 `[-1, 1]`、纹理存 `[0, 1]`；DX11 Reversed-Z 下纹理与裁剪/NDC 均为 `[0, 1]` 但近 `1` 远 `0`）。
+   - `vert` 第 50–65 行通过判断 `v.texcoord` 与 `0.5` 的大小给四边形 4 个顶点分配 `index = 0..3`，并在 `UNITY_UV_STARTS_AT_TOP` 且 `_MainTex_TexelSize.y < 0`（DirectX 渲染纹理上下翻转）时执行 `index = 3 - index` 交换上下两行（`0↔3`、`1↔2`）。
+
+### 2. 迁移到 URP 14.0.12 的 4 个核心避坑
+
+1. **`OnRenderImage` 失效**：URP 不再回调 `MonoBehaviour.OnRenderImage` 和 `camera.depthTextureMode`。需沿用 [Chapter 12 后处理框架](Chapter12-PostProcessingFramework.md)（`VolumeComponent` + `ScriptableRendererFeature` + `ScriptableRenderPass`），并在 Pass 构造函数中调用 `ConfigureInput(ScriptableRenderPassInput.Depth)` 请求深度纹理。
+2. **全屏三角形破坏 4 顶点判角逻辑**：URP `Blitter.BlitCameraTexture`（`Blit.hlsl` 的 `Vert`）画的是一个覆盖全屏的**3 顶点超大三角形**（UV 范围到 `(0, 2)` 和 `(2, 0)`），而不是 Built-in 的 4 顶点四边形；直接照搬旧书 `vert` 里的 `if (uv.x < 0.5 ...)` 会丢掉第 4 个角并导致射线插值错乱。URP 14 中直接复用 [Chapter 13.2](Chapter13-MotionBlurWithDepthTexture.md) 的内置 `ComputeWorldSpacePosition` 最稳妥。
+3. **区分 `viewportUV` 与 `input.texcoord`（`_BlitScaleBias.xy`）**：采样深度和反推世界坐标必须使用严格落在 `[0, 1]` 的 `float2 viewportUV = input.positionCS.xy / _ScaledScreenParams.xy;`；采样 `_BlitTexture` 原画则使用已乘过 `_BlitScaleBias.xy` 的 `input.texcoord`，避免动态分辨率或缩窗时算偏。
+4. **`LinearEyeDepth` 签名变化、天空盒剔除与防除零**：
+   - 若改用距离雾，URP 14 的 `LinearEyeDepth` 需传两个参数：`LinearEyeDepth(depth, _ZBufferParams)`（不再是 Built-in 的单参）。
+   - 天空盒剔除须兼容 `UNITY_REVERSED_Z`（DX11/Metal/Vulkan 远平面深度约为 `0`，OpenGL 约为 `1`）。
+   - 若面板误将 `_FogEnd` 设为等于 `_FogStart`，分母为 `0` 会产生异常像素，需加下限保护。
+
+### 3. URP 14 核心片元参考片段（对接 `Blit.hlsl`）
+
+```hlsl
+// 需引入 Core.hlsl、DeclareDepthTexture.hlsl 与 Blit.hlsl
+float2 viewportUV = input.positionCS.xy / _ScaledScreenParams.xy;
+float rawDepth = SampleSceneDepth(viewportUV);
+
+// 跳过天空盒像素（DX11 Reversed-Z 远平面≈0，OpenGL 远平面≈1）
+#if UNITY_REVERSED_Z
+    if (rawDepth <= 1e-5) return SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, input.texcoord);
+#else
+    if (rawDepth >= 1.0 - 1e-5) return SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, input.texcoord);
+    // OpenGL 深度纹理存 [0, 1]，须重映射到裁剪空间 Z（[-1, 1]）再传入 ComputeWorldSpacePosition
+    rawDepth = lerp(UNITY_NEAR_CLIP_VALUE, 1.0, rawDepth);
+#endif
+
+float3 worldPos = ComputeWorldSpacePosition(viewportUV, rawDepth, UNITY_MATRIX_I_VP);
+
+float span = max(abs(_FogEnd - _FogStart), 1e-5);
+float fogFactor = saturate(((_FogEnd - worldPos.y) / span) * _FogDensity);
+
+half4 col = SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, input.texcoord);
+col.rgb = lerp(col.rgb, _FogColor.rgb, fogFactor);
+return col;
+```

@@ -1,0 +1,1788 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>深度纹理雾效原理与交互实验 · Unity URP 第 13.3 章</title>
+  <link rel="stylesheet" href="assets/tutorial-theme.css" />
+  <style>
+    /* Color-stable variables across prose, formulas, SVG, Canvas, and sliders */
+    :root {
+      --c-depth: var(--cyan);
+      --c-ray: var(--amber);
+      --c-world: var(--ok);
+      --c-fog: var(--accent-hi);
+      --c-err: var(--danger-hi);
+    }
+
+    .wrap {
+      width: min(1160px, calc(100% - 32px));
+      margin: 0 auto;
+    }
+
+    .topbar {
+      border-bottom: 1px solid var(--line);
+      background: var(--surface);
+      font-size: 13px;
+    }
+    .topbar .wrap {
+      min-height: 46px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding: 6px 0;
+    }
+    .topbar .brand {
+      font-weight: 700;
+      color: var(--ink);
+      letter-spacing: 0.01em;
+    }
+    .topbar .links {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .topbar .links a { color: var(--muted); }
+    .topbar .links a:hover { color: var(--ink); }
+
+    .hero {
+      padding: 28px 0 16px;
+    }
+    .eyebrow {
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--accent-hi);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+    h1 {
+      margin: 6px 0 8px;
+      font-family: var(--serif);
+      font-size: clamp(24px, 3.2vw, 32px);
+      line-height: 1.24;
+      color: var(--ink);
+    }
+    .click-line {
+      color: var(--ink-2);
+      max-width: 78ch;
+      font-size: 15px;
+    }
+
+    /* Compact known-params strip */
+    .params-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 18px;
+      padding: 10px 14px;
+      margin: 0 0 18px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--r-md);
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .params-bar strong {
+      font-family: var(--mono);
+      font-weight: 600;
+      margin-left: 4px;
+    }
+
+    .t-depth { color: var(--c-depth); }
+    .t-ray { color: var(--c-ray); }
+    .t-world { color: var(--c-world); }
+    .t-fog { color: var(--c-fog); }
+    .t-err { color: var(--c-err); }
+
+    /* Step navigation dock */
+    .steps-dock {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: var(--bg);
+      padding: 8px 0 12px;
+      border-bottom: 1px solid var(--line-soft);
+      margin-bottom: 18px;
+    }
+    .steps {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .steps button {
+      text-align: left;
+      padding: 10px 12px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--r-sm);
+      color: var(--muted);
+      transition: border-color 0.15s, background 0.15s, color 0.15s;
+      min-width: 0;
+    }
+    .steps button:hover {
+      background: var(--surface-hover);
+      color: var(--ink);
+    }
+    .steps button[aria-selected="true"] {
+      background: var(--accent-soft);
+      border-color: var(--accent-line);
+      color: var(--ink);
+    }
+    .steps .s-num {
+      display: block;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--accent-hi);
+      margin-bottom: 2px;
+    }
+    .steps .s-title {
+      display: block;
+      font-weight: 600;
+      font-size: 13.5px;
+      line-height: 1.3;
+    }
+
+    /* Main step surface (avoid card-inside-card: use hairline dividers inside) */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--r-lg);
+      padding: 22px;
+      margin-bottom: 36px;
+      min-width: 0;
+    }
+    .step-head {
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--line);
+      margin-bottom: 18px;
+    }
+    .step-head h2 {
+      font-size: 20px;
+      line-height: 1.3;
+      color: var(--ink);
+      margin-bottom: 6px;
+    }
+    .step-head p {
+      color: var(--ink-2);
+      max-width: 78ch;
+    }
+
+    .section-block {
+      padding-top: 18px;
+      margin-top: 18px;
+      border-top: 1px solid var(--line-soft);
+    }
+    .section-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--ink);
+      margin-bottom: 6px;
+    }
+    .section-note {
+      font-size: 13.5px;
+      color: var(--muted);
+      margin-bottom: 12px;
+      max-width: 78ch;
+    }
+
+    /* Controls */
+    .presets {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .pill {
+      padding: 6px 12px;
+      font-size: 13px;
+      border-radius: var(--r-sm);
+      border: 1px solid var(--line-strong);
+      background: var(--surface-2);
+      color: var(--ink-2);
+    }
+    .pill:hover { background: var(--surface-hover); color: var(--ink); }
+    .pill[aria-pressed="true"] {
+      background: var(--accent-soft);
+      border-color: var(--accent-line);
+      color: var(--ink);
+      font-weight: 600;
+    }
+    .pill.warn-pill[aria-pressed="true"] {
+      background: var(--danger-soft);
+      border-color: var(--danger-line);
+      color: var(--danger-hi);
+    }
+
+    .sliders {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px 18px;
+      padding: 12px 14px;
+      background: var(--code-bg);
+      border: 1px solid var(--line-soft);
+      border-radius: var(--r-md);
+      margin-bottom: 16px;
+    }
+    .ctrl {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      min-width: 0;
+    }
+    .ctrl-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 13px;
+      color: var(--ink-2);
+      gap: 8px;
+    }
+    .ctrl-top output {
+      font-family: var(--mono);
+      font-weight: 600;
+      font-size: 13px;
+    }
+    .ctrl input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      margin: 0;
+    }
+
+    /* Triptych canvases */
+    .triptych {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      padding: 10px;
+      background: var(--canvas);
+      border: 1px solid var(--line);
+      border-radius: var(--r-md);
+    }
+    .tri-col { min-width: 0; }
+    .tri-col canvas {
+      width: 100%;
+      height: auto;
+      display: block;
+      border-radius: var(--r-sm);
+      border: 1px solid var(--line-soft);
+    }
+    .tri-label {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 12.5px;
+      color: var(--ink-2);
+      margin-top: 6px;
+      gap: 6px;
+    }
+    .tri-label span.sub { color: var(--muted); font-size: 12px; }
+
+    .status-banner {
+      margin-top: 12px;
+      padding: 10px 14px;
+      border-left: 3px solid var(--accent);
+      background: var(--surface-2);
+      border-radius: 0 var(--r-sm) var(--r-sm) 0;
+      font-size: 13.5px;
+      color: var(--ink-2);
+    }
+    .status-banner.is-err {
+      border-left-color: var(--danger);
+      background: var(--danger-soft);
+      color: var(--ink);
+    }
+
+    /* Predict-then-reveal */
+    .quiz-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 10px 0;
+    }
+    .quiz-feedback {
+      font-size: 13.5px;
+      color: var(--ink-2);
+      padding: 10px 12px;
+      background: var(--code-bg);
+      border: 1px solid var(--line);
+      border-radius: var(--r-sm);
+      margin-top: 8px;
+    }
+
+    /* 7-cell 1D height slice */
+    .slice-grid {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .slice-cell {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      padding: 10px 6px;
+      background: var(--code-bg);
+      border: 1px solid var(--line);
+      border-radius: var(--r-sm);
+      text-align: center;
+      font-size: 12px;
+    }
+    .slice-cell:hover { border-color: var(--line-strong); }
+    .slice-cell[aria-pressed="true"] {
+      border-color: var(--ok);
+      background: var(--ok-soft);
+    }
+    .slice-swatch {
+      width: 100%;
+      height: 36px;
+      border-radius: 4px;
+      border: 1px solid var(--line-strong);
+    }
+    .slice-h { font-family: var(--mono); font-weight: 700; color: var(--c-world); }
+    .slice-raw { font-family: var(--mono); color: var(--muted); }
+    .slice-clamped { font-family: var(--mono); font-weight: 700; color: var(--c-fog); }
+    .slice-clamped.out { color: var(--c-err); }
+
+    /* Step 2: Ray reconstruction layout */
+    .two-col-wide {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+      gap: 18px;
+      align-items: start;
+    }
+    .two-col-wide > div, .dual-canvas > div { min-width: 0; }
+    .canvas-frame {
+      background: var(--canvas);
+      border: 1px solid var(--line);
+      border-radius: var(--r-md);
+      padding: 10px;
+      overflow-x: auto;
+    }
+    .canvas-frame canvas, .canvas-frame svg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+    .formula-pair {
+      padding: 12px 14px;
+      background: var(--code-bg);
+      border: 1px solid var(--line);
+      border-radius: var(--r-md);
+      margin-bottom: 12px;
+    }
+    .formula-pair .fp-label {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 6px;
+      font-weight: 600;
+    }
+    .formula-sym {
+      font-family: var(--math);
+      font-size: 16px;
+      color: var(--ink);
+      margin-bottom: 4px;
+    }
+    .formula-val {
+      font-family: var(--mono);
+      font-size: 13.5px;
+      color: var(--ink-2);
+      word-break: break-word;
+    }
+    .formula-note {
+      font-size: 12.5px;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+
+    details.aux-box {
+      margin-top: 12px;
+      border-top: 1px solid var(--line-soft);
+      padding-top: 10px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    details.aux-box summary {
+      color: var(--accent-hi);
+      font-weight: 600;
+      cursor: pointer;
+    }
+    details.aux-box pre {
+      margin-top: 8px;
+      padding: 10px 12px;
+      background: var(--code-bg);
+      border: 1px solid var(--line);
+      border-radius: var(--r-sm);
+      overflow-x: auto;
+      font-family: var(--mono);
+      font-size: 12.5px;
+      color: var(--ink-2);
+    }
+
+    /* Step 3: Glossary strip + line-by-line code walkthrough */
+    .glossary {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .gloss-item {
+      padding: 10px 12px;
+      background: var(--code-bg);
+      border-left: 2px solid var(--line-strong);
+      font-size: 12.5px;
+      color: var(--ink-2);
+    }
+    .gloss-item > code:first-child {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink);
+      margin-bottom: 3px;
+    }
+
+    .code-trace {
+      border: 1px solid var(--line);
+      border-radius: var(--r-md);
+      overflow-x: auto;
+      background: var(--code-bg);
+    }
+    .code-trace table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 680px;
+      font-size: 13px;
+    }
+    .code-trace th {
+      text-align: left;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--line);
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 12px;
+      background: var(--surface-2);
+    }
+    .code-trace td {
+      padding: 6px 10px;
+      border-bottom: 1px solid var(--line-soft);
+      vertical-align: top;
+    }
+    .code-trace tr.is-key td { background: var(--accent-soft); }
+    .code-trace tr.is-err-row td { background: var(--danger-soft); }
+    .code-trace .ln {
+      width: 52px;
+      white-space: nowrap;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--faint);
+      user-select: none;
+      text-align: right;
+    }
+    .code-trace .src {
+      font-family: var(--mono);
+      white-space: pre;
+      color: var(--syn-var);
+      font-size: 12.5px;
+    }
+    .code-trace .val {
+      font-family: var(--mono);
+      font-size: 12.5px;
+      color: var(--ink);
+      width: 240px;
+    }
+    .code-trace .why {
+      color: var(--ink-2);
+      font-size: 12.5px;
+    }
+
+    .mix-bar {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 14px;
+    }
+    .mix-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      background: var(--code-bg);
+      border: 1px solid var(--line);
+      border-radius: var(--r-sm);
+      font-size: 12.5px;
+    }
+    .mix-chip {
+      width: 34px;
+      height: 34px;
+      border-radius: 6px;
+      border: 1px solid var(--line-strong);
+      flex-shrink: 0;
+    }
+
+    /* Step 4: Dual visual + compact compare table */
+    .dual-canvas {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+    .cmp-table-wrap { overflow-x: auto; margin-top: 10px; }
+    .cmp-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      min-width: 560px;
+    }
+    .cmp-table th, .cmp-table td {
+      padding: 9px 12px;
+      border-bottom: 1px solid var(--line);
+      text-align: left;
+      vertical-align: top;
+    }
+    .cmp-table th {
+      color: var(--muted);
+      font-size: 12px;
+      background: var(--code-bg);
+    }
+    .cmp-table td { color: var(--ink-2); }
+    .cmp-table td strong { color: var(--ink); }
+
+    .pitfall-list {
+      margin: 10px 0 0;
+      padding-left: 18px;
+      color: var(--ink-2);
+      display: grid;
+      gap: 8px;
+      font-size: 13.5px;
+    }
+    .pitfall-list strong { color: var(--ink); }
+    .pitfall-list code, .section-note code, .cmp-table code {
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+
+    .step-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 22px;
+      padding-top: 14px;
+      border-top: 1px solid var(--line);
+      gap: 10px;
+    }
+    .nav-btn {
+      padding: 8px 14px;
+      border-radius: var(--r-sm);
+      border: 1px solid var(--line-strong);
+      background: var(--surface-2);
+      color: var(--ink);
+      font-size: 13.5px;
+      font-weight: 600;
+    }
+    .nav-btn.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--ink);
+    }
+    .nav-btn.primary:hover { background: var(--accent-hover); }
+    .nav-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    @media (max-width: 900px) {
+      .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .two-col-wide, .dual-canvas { grid-template-columns: 1fr; }
+      .slice-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .mix-bar { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 600px) {
+      .card { padding: 14px; }
+      .triptych { grid-template-columns: 1fr; }
+      .slice-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap">
+      <a class="brand" href="README.md">Unity URP Shader 学习笔记 · Ch 13.3</a>
+      <nav class="links" aria-label="相关链接">
+        <a href="Chapter13-FogWithDepthTexture.md">配套文字笔记</a>
+        <a href="Chapter13-MotionBlurWithDepthTexture.md">上一节：深度运动模糊</a>
+        <a href="README.md">全部目录</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <div class="eyebrow">Chapter 13.3 · Fog With Depth Texture</div>
+      <h1>深度纹理雾效：先还原 3D 位置，再按高低与远近混雾</h1>
+      <p class="click-line">
+        屏幕后处理雾效不给每个物体单独写雾：它先读深度图把像素“拉回”3D 世界，拿到真实
+        <span class="t-world">海拔</span>（或<span class="t-depth">距离</span>），再按 0~100% 的<span class="t-fog">雾浓度</span>把原画和雾色混在一起。
+      </p>
+    </section>
+
+    <div id="paramsBar" class="params-bar" aria-label="当前核心前提">
+      <span>雾底 <code>_FogStart</code><strong id="pbStart" class="t-world">0.8 m</strong></span>
+      <span>雾顶 <code>_FogEnd</code><strong id="pbEnd" class="t-world">4.2 m</strong></span>
+      <span>浓度 <code>_FogDensity</code><strong id="pbDensity" class="t-fog">1.00</strong></span>
+      <span>观察点海拔 <code>worldPos.y</code><strong id="pbProbeY" class="t-world">2.0 m</strong></span>
+      <span>线性深度 <code>linearDepth</code><strong id="pbDepth" class="t-depth">2.0 m</strong></span>
+    </div>
+
+    <div id="stepsDock" class="steps-dock">
+      <div class="steps" role="tablist" aria-label="学习步骤">
+        <button role="tab" aria-selected="true" data-step="0">
+          <span class="s-num">01 · 直觉与反例</span>
+          <span class="s-title">三联对比与 7 格切片</span>
+        </button>
+        <button role="tab" aria-selected="false" data-step="1">
+          <span class="s-num">02 · 几何推导</span>
+          <span class="s-title">4 角射线与 scale 的来历</span>
+        </button>
+        <button role="tab" aria-selected="false" data-step="2">
+          <span class="s-num">03 · 代码对照</span>
+          <span class="s-title">frag() 逐行算雾与混色</span>
+        </button>
+        <button role="tab" aria-selected="false" data-step="3">
+          <span class="s-num">04 · 排坑与曲线</span>
+          <span class="s-title">源码 Bug、距离雾与 URP 14</span>
+        </button>
+      </div>
+    </div>
+
+    <article class="card">
+      <!-- ==================== STEP 1 ==================== -->
+      <section class="step-pane" data-pane="0">
+        <div class="step-head">
+          <h2>第 1 步：不靠物体材质，怎么让雾稳稳“沉”在山谷里？</h2>
+          <p>
+            把屏幕想成一张附带“测距仪”的相片：深度图告诉我们每个像素离镜头多远，再结合视角方向就能还原它在山谷里的真实海拔。本步全程零公式、零代码，直接拖滑块和切反例观察画面。
+          </p>
+        </div>
+
+        <div class="presets" role="group" aria-label="雾效模式预设">
+          <button class="pill" data-preset="height" aria-pressed="true">正常：世界高度雾</button>
+          <button class="pill warn-pill" data-preset="screenY" aria-pressed="false">反例：错用屏幕上下位置</button>
+          <button class="pill warn-pill" data-preset="noScale" aria-pressed="false">反例：漏乘斜射线拉伸</button>
+          <button class="pill warn-pill" data-preset="noClamp" aria-pressed="false">反例：不做 0~100% 截断</button>
+          <button class="pill" data-preset="dist" aria-pressed="false">对比：只看距离的距离雾</button>
+        </div>
+
+        <div class="sliders">
+          <label class="ctrl">
+            <span class="ctrl-top"><span>雾底高度（最浓处）</span><output id="outStart" class="t-world">0.8 m</output></span>
+            <input id="slStart" type="range" min="0.0" max="4.0" step="0.1" value="0.8" />
+          </label>
+          <label class="ctrl">
+            <span class="ctrl-top"><span>雾顶高度（完全散尽）</span><output id="outEnd" class="t-world">4.2 m</output></span>
+            <input id="slEnd" type="range" min="1.5" max="8.0" step="0.1" value="4.2" />
+          </label>
+          <label class="ctrl">
+            <span class="ctrl-top"><span>雾浓度倍率</span><output id="outDensity" class="t-fog">1.00</output></span>
+            <input id="slDensity" type="range" min="0.0" max="2.5" step="0.05" value="1.0" />
+          </label>
+          <label class="ctrl">
+            <span class="ctrl-top"><span>镜头仰俯角（上下抬头）</span><output id="outPitch">0°</output></span>
+            <input id="slPitch" type="range" min="-18" max="18" step="1" value="0" />
+          </label>
+        </div>
+
+        <div id="triptychExport" class="triptych">
+          <div class="tri-col">
+            <canvas id="triBefore" width="320" height="220"></canvas>
+            <div class="tri-label"><strong>1. 原图（无雾）</strong><span class="sub">清晰山谷与两座塔</span></div>
+          </div>
+          <div class="tri-col">
+            <canvas id="triMask" width="320" height="220"></canvas>
+            <div class="tri-label"><strong>2. 中间产物（雾浓度）</strong><span class="sub">越白雾越浓，越黑越清</span></div>
+          </div>
+          <div class="tri-col">
+            <canvas id="triAfter" width="320" height="220"></canvas>
+            <div class="tri-label"><strong>3. 加上雾后</strong><span class="sub">原图按浓度混入雾色</span></div>
+          </div>
+        </div>
+
+        <div id="modeBanner" class="status-banner">
+          观察两座塔身：橙色近塔与红褐色远塔的底部泡在雾里、塔尖露出。上下拖动「镜头仰俯角」，雾面始终钉在世界海拔 4.2 m 处，不会跟着镜头乱飘。
+        </div>
+
+        <div class="section-block">
+          <div class="section-title">先猜再揭晓：抬头看天时，雾线会留在塔身哪一截？</div>
+          <p class="section-note">假设相机原本平视，雾顶正好淹到近塔的腰部。现在把镜头往上抬 15°（人站在原地不动，只仰头）：</p>
+          <div class="quiz-row">
+            <button class="pill quiz-btn" data-ans="A">A. 仍钉在塔腰（世界高度不变）</button>
+            <button class="pill quiz-btn" data-ans="B">B. 跟着镜头滑到塔尖</button>
+            <button class="pill quiz-btn" data-ans="C">C. 因为抬头看，雾瞬间变浓一倍</button>
+          </div>
+          <div id="quizFeedback" class="quiz-feedback" hidden></div>
+        </div>
+
+        <div class="section-block">
+          <div class="section-title">最小 1D 切片：竖直方向 7 个海拔格子的混色结果</div>
+          <p class="section-note" id="sliceNote">假设整座塔身原色都是同一块深橙色。雾层厚度 = 雾顶减去雾底（默认 4.2 − 0.8 = 3.4 m），每个格子按“比雾顶低多少米 ÷ 雾层厚度”得到原始比例（低于雾底会超过 100%，高于雾顶会变成负数），再乘浓度倍率并硬压回 0%~100%。点选任意一格可同步到第 3 步代码对照。</p>
+          <div id="sliceGrid" class="slice-grid"></div>
+        </div>
+      </section>
+
+      <!-- ==================== STEP 2 ==================== -->
+      <section class="step-pane" data-pane="1" hidden>
+        <div class="step-head">
+          <h2>第 2 步：已知垂直深度，为什么斜角射线必须乘 <code>scale</code>？</h2>
+          <p>
+            深度图给的不是相机到物体的斜线距离，而是沿相机正前方量的<strong>垂直深度</strong>。为了用一次乘加就复原 3D 坐标，我们先设相机位置 <code>C = (0, 0, 0)</code>（纯几何基准，独立于第 1 步场景），构造“前探 1 米垂直深度时的偏移射线”。
+          </p>
+        </div>
+
+        <div class="presets" role="group" aria-label="射线位置与反例">
+          <button class="pill" id="btnRayCorner" aria-pressed="true">观察点：右上角（最斜）</button>
+          <button class="pill" id="btnRayCenter" aria-pressed="false">观察点：正中央（不斜）</button>
+          <button class="pill warn-pill" id="btnRayNoScale" aria-pressed="false">反例：漏乘 scale（用单位向量）</button>
+        </div>
+
+        <div class="sliders">
+          <label class="ctrl">
+            <span class="ctrl-top"><span>目标垂直深度 <code class="t-depth">linearDepth</code></span><output id="outRayZ" class="t-depth">2.0 m</output></span>
+            <input id="slRayZ" type="range" min="1.0" max="5.0" step="0.2" value="2.0" />
+          </label>
+          <label class="ctrl">
+            <span class="ctrl-top"><span>水平偏移 <code>u</code>（0.5=正中，1.0=最右）</span><output id="outRayU" class="t-ray">1.00</output></span>
+            <input id="slRayU" type="range" min="0.5" max="1.0" step="0.05" value="1.0" />
+          </label>
+          <label class="ctrl">
+            <span class="ctrl-top"><span>近平面 <code>near</code>（固定基准）</span><output id="outNear">1.0 m（fov 90°, 1:1）</output></span>
+            <input id="slNear" type="range" min="0.5" max="2.0" step="0.5" value="1.0" />
+          </label>
+        </div>
+
+        <div class="two-col-wide">
+          <div class="canvas-frame">
+            <canvas id="rayCanvas" width="600" height="390"></canvas>
+          </div>
+          <div>
+            <div class="formula-pair">
+              <div class="fp-label">1. 先求近平面右/上偏移（构造目标）</div>
+              <div class="formula-sym">halfHeight = near × tan(fov / 2)，corner = (x偏移, y偏移, near)</div>
+              <div id="fvHalf" class="formula-val"></div>
+              <div class="formula-note">当 fov = 90° 且宽高比 1:1 时，tan(45°) = 1，所以近平面半高与半宽都等于 near；再按当前水平/竖直比例乘上去，加上前向 z = near 即得 <code>corner</code>。</div>
+            </div>
+
+            <div class="formula-pair">
+              <div class="fp-label">2. 为什么乘 <span class="t-ray">scale</span>？（相似三角形）</div>
+              <div class="formula-sym"><span class="t-ray">scale</span> = |corner| / near &nbsp;⇒&nbsp; <span class="t-ray">ray</span> = (corner / |corner|) × <span class="t-ray">scale</span> = corner / near</div>
+              <div id="fvScale" class="formula-val"></div>
+              <div class="formula-note">先除模长再乘模长，本质就是把 <code>corner</code> 整体除以 <code>near</code>，让它的前向 <code>z</code> 分量刚好变成 <strong>1 m</strong>。</div>
+            </div>
+
+            <div class="formula-pair">
+              <div class="fp-label">3. 乘以 <span class="t-depth">linearDepth</span> 复原 <span class="t-world">worldPos</span></div>
+              <div class="formula-sym"><span class="t-world">worldPos</span> = C + <span class="t-depth">linearDepth</span> × <span class="t-ray">interpolatedRay</span></div>
+              <div id="fvWorld" class="formula-val"></div>
+              <div id="fvWorldNote" class="formula-note"></div>
+            </div>
+
+            <details class="aux-box" open>
+              <summary>补充：为什么 4 个角线性插值后，中间像素也精准落在 z = 1 平面？</summary>
+              <p style="margin-top:6px;">
+                4 条角射线的终点都在 <code>z = 1</code> 这张同一张竖直平面上，且组成一个矩形。光栅化对四边形 4 个顶点的 <code>interpolatedRay</code> 做线性插值时，每个内点的 <code>z</code> 分量都是四个 <code>1</code> 的加权平均，结果恒等于 <code>1</code>；所以再乘 <code>linearDepth</code>，永远精准停在 <code>z = linearDepth</code> 这堵竖直平面上。
+              </p>
+            </details>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== STEP 3 ==================== -->
+      <section class="step-pane" data-pane="2" hidden>
+        <div class="step-head">
+          <h2>第 3 步：<code>frag()</code> 逐行代码对照（真实源码 L68–L86 完整可执行行）</h2>
+          <p>
+            本步接回<strong>第 1 步选中的塔身观察点</strong>（相机设在 <code>(0, 3.0, 0)</code>，当前海拔与下方滑块同步，因此斜向下看时射线竖直分量 <code>ray.y</code> 为负）。左列保留 <code>Chapter13-FogWithDepthTexture.shader</code> 的完整可执行代码行（仅省略原注释与空行），右列实时显示当前值。
+          </p>
+        </div>
+
+        <div class="glossary" aria-label="本步隐式符号白话说明">
+          <div class="gloss-item">
+            <code>_CameraDepthTexture</code>
+            Unity 自动渲染的深度纹理贴图，每个像素里存着被压缩后的 0~1 非线性深度。
+          </div>
+          <div class="gloss-item">
+            <code class="t-ray">i.interpolatedRay</code>
+            第 2 步算好的 4 条角射线，经硬件插值后传给当前像素的“前探 1 米深度”偏移向量。
+          </div>
+          <div class="gloss-item">
+            <code class="t-depth">LinearEyeDepth(d)</code>
+            把深度图里被压缩的 0~1 非线性数字，还原成像素到相机正前方的真实垂直米数（如 2.0 m）。
+          </div>
+          <div class="gloss-item">
+            <code>_WorldSpaceCameraPos</code>
+            Unity 自动填入的相机 3D 世界坐标，单位米。本例设相机在 <code>(0, 3.0, 0)</code>。
+          </div>
+          <div class="gloss-item">
+            <code class="t-fog">saturate(x)</code>
+            截断函数：小于 0 硬压成 0，大于 1 硬压成 1，0~1 之间原样放行。
+          </div>
+          <div class="gloss-item">
+            <code class="t-fog">lerp(a, b, t)</code>
+            按比例 <code>t</code> 混合 <code>a</code> 和 <code>b</code>：<code>t=0</code> 全是原色，<code>t=1</code> 全是雾色。
+          </div>
+        </div>
+
+        <div class="presets">
+          <button class="pill" id="btnS3Normal" aria-pressed="true">正常：开启 saturate 截断</button>
+          <button class="pill warn-pill" id="btnS3NoSat" aria-pressed="false">反例：删掉 saturate（看越界）</button>
+          <button class="pill" id="btnS3High" aria-pressed="false">一键试探：高于雾顶（6.0 m）</button>
+          <button class="pill" id="btnS3Low" aria-pressed="false">一键试探：低于雾底（0.0 m）</button>
+        </div>
+
+        <div class="sliders">
+          <label class="ctrl">
+            <span class="ctrl-top"><span>观察点海拔 <code class="t-world">worldPos.y</code></span><output id="outS3Y" class="t-world">2.0 m</output></span>
+            <input id="slS3Y" type="range" min="-1.0" max="7.0" step="0.2" value="2.0" />
+          </label>
+          <label class="ctrl">
+            <span class="ctrl-top"><span>雾底 <code>_FogStart</code></span><output id="outS3Start" class="t-world">0.8 m</output></span>
+            <input id="slS3Start" type="range" min="0.0" max="4.0" step="0.1" value="0.8" />
+          </label>
+          <label class="ctrl">
+            <span class="ctrl-top"><span>雾顶 <code>_FogEnd</code></span><output id="outS3End" class="t-world">4.2 m</output></span>
+            <input id="slS3End" type="range" min="1.5" max="8.0" step="0.1" value="4.2" />
+          </label>
+          <label class="ctrl">
+            <span class="ctrl-top"><span>浓度倍率 <code>_FogDensity</code></span><output id="outS3Dens" class="t-fog">1.00</output></span>
+            <input id="slS3Dens" type="range" min="0.0" max="2.5" step="0.05" value="1.0" />
+          </label>
+        </div>
+
+        <div class="code-trace">
+          <table>
+            <thead>
+              <tr>
+                <th class="ln">行号</th>
+                <th>Shader 真实代码（Chapter13-FogWithDepthTexture.shader）</th>
+                <th class="val">当前实时值</th>
+                <th>这一行在干什么</th>
+              </tr>
+            </thead>
+            <tbody id="codeTraceBody"></tbody>
+          </table>
+        </div>
+
+        <div class="canvas-frame" style="margin-top:14px;">
+          <canvas id="rulerCanvas" width="900" height="86"></canvas>
+        </div>
+
+        <div class="mix-bar">
+          <div class="mix-item">
+            <div id="chipOrig" class="mix-chip"></div>
+            <div><strong>原画颜色</strong><div id="txtOrig" class="mono" style="color:var(--muted)"></div></div>
+          </div>
+          <div class="mix-item">
+            <div id="chipFog" class="mix-chip"></div>
+            <div><strong>雾颜色 <code>_FogColor</code></strong><div id="txtFog" class="mono" style="color:var(--muted)"></div></div>
+          </div>
+          <div class="mix-item">
+            <div id="chipOut" class="mix-chip"></div>
+            <div><strong>最终输出 <code>finalColor</code></strong><div id="txtOut" class="mono" style="color:var(--muted)"></div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== STEP 4 ==================== -->
+      <section class="step-pane" data-pane="3" hidden>
+        <div class="step-head">
+          <h2>第 4 步：本仓库真实 Bug、距离雾曲线与 URP 14 对比</h2>
+          <p>
+            对照本仓库现有的 <code>FogWithDepthTexture.cs</code>，第 89 行藏着一个一字之差的拼写 Bug；同时把 3 种常见距离雾曲线和 URP 14 的 4 个核心迁移坑收口在这里。
+          </p>
+        </div>
+
+        <div class="dual-canvas">
+          <div>
+            <div class="section-title">A. <code>FogWithDepthTexture.cs</code> L89 拼写 Bug 对比</div>
+            <p class="section-note">C# 约定矩阵第 0~3 行依次存<code>左下、右下、右上、左上</code>。第 89 行 <code>SetRow(2, ...)</code> 本应填入<strong>右上角</strong> <code>topRight</code>，却错写成了水平偏移 <code>toRight</code>（少了前向和向上），导致右上象限插值射线整体塌陷。</p>
+            <div class="presets">
+              <button class="pill" id="btnBugFix" aria-pressed="true">正确：SetRow(2, topRight)</button>
+              <button class="pill warn-pill" id="btnBugBad" aria-pressed="false">当前代码：SetRow(2, toRight)</button>
+            </div>
+            <div class="canvas-frame">
+              <canvas id="bugCanvas" width="460" height="270"></canvas>
+            </div>
+          </div>
+
+          <div>
+            <div class="section-title">B. 三种距离雾衰减曲线（vs 高度雾）</div>
+            <p class="section-note">如果只看离镜头多远、不看海拔，常见 3 种曲线：线性匀速变白，或指数衰减（每多穿 1 米雾，剩余原色光按固定比例打折）。</p>
+            <div class="sliders" style="margin-bottom:10px; padding:8px 12px;">
+              <label class="ctrl">
+                <span class="ctrl-top"><span>指数密度 <code>d</code></span><output id="outCurveD" class="t-fog">0.12</output></span>
+                <input id="slCurveD" type="range" min="0.03" max="0.30" step="0.01" value="0.12" />
+              </label>
+            </div>
+            <div class="canvas-frame">
+              <canvas id="curveCanvas" width="460" height="270"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div class="section-block">
+          <div class="section-title">C. 重建世界坐标：3 种写法怎么选？</div>
+          <div class="cmp-table-wrap">
+            <table class="cmp-table">
+              <thead>
+                <tr>
+                  <th>方案</th>
+                  <th>每像素核心开销</th>
+                  <th>适用场景与 URP 14 建议</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>13.3 4 角射线插值法</strong></td>
+                  <td>1 次乘法 + 1 次加法</td>
+                  <td>依赖 4 顶点全屏四边形；URP 画全屏后处理的工具（<code>Blitter</code>）改用覆盖全屏的 3 顶点超大三角形，直接照搬 <code>vert</code> 判角会错乱。</td>
+                </tr>
+                <tr>
+                  <td><strong>13.2 <code>VP⁻¹</code> 逆矩阵法</strong></td>
+                  <td>1 次 4×4 矩阵乘 + 1 次除以 <code>D.w</code></td>
+                  <td>不依赖网格顶点数，但手写 <code>d * 2 - 1</code> 在 DX11 反转深度（<code>Reversed-Z</code>，近 1 远 0）下会算错。</td>
+                </tr>
+                <tr>
+                  <td><strong>URP 14 内置封装（推荐）</strong></td>
+                  <td>同逆矩阵法（现代 GPU 极轻量）</td>
+                  <td>直接调 URP 内置的采深度函数 <code>SampleSceneDepth</code> 与反推坐标函数 <code>ComputeWorldSpacePosition</code>，自动兼容全平台深度范围与 Y 翻转。</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="section-block">
+          <div class="section-title">D. 迁移到 URP 14.0.12 时必看的 4 个避坑</div>
+          <ul class="pitfall-list">
+            <li><strong><code>OnRenderImage</code> 不再生效</strong>：URP 改用“后处理插件壳”（<code>ScriptableRendererFeature</code> + <code>ScriptableRenderPass</code>，详见第 12 章），并在 Pass 构造函数里调用 <code>ConfigureInput(ScriptableRenderPassInput.Depth)</code> 告知引擎需要提前生成深度图。</li>
+            <li><strong>区分两套 UV 尺子</strong>：采样深度与反推坐标须用“当前像素坐标 ÷ 当前画面像素宽高”，即 <code>viewportUV = input.positionCS.xy / _ScaledScreenParams.xy</code>（严格落在 <code>[0, 1]</code>）；采样 URP 自动绑定的原画贴图 <code>_BlitTexture</code> 则用 <code>input.texcoord</code>（已乘过有效画面占显存贴图的比例 <code>_BlitScaleBias.xy</code>，见第 13.2 章，缩窗时不偏移）。</li>
+            <li><strong><code>LinearEyeDepth</code> 签名与天空盒剔除</strong>：URP 14 中需多传一个引擎自带的近远平面换算参数 <code>_ZBufferParams</code>（写成两参 <code>LinearEyeDepth(depth, _ZBufferParams)</code>）；DX11 反转深度下天空盒深度接近 <code>0</code>（OpenGL 接近 <code>1</code>），高度雾应跳过天空像素，避免整片天空被糊白。</li>
+            <li><strong>防除零</strong>：若面板里误把 <code>_FogEnd</code> 调成等于 <code>_FogStart</code>，分母为 <code>0</code> 会产生异常黑块/闪烁，写法上用 <code>max(abs(_FogEnd - _FogStart), 1e-5)</code> 兜底。</li>
+          </ul>
+        </div>
+      </section>
+
+      <footer class="step-footer">
+        <button id="btnPrev" class="nav-btn" disabled>上一步</button>
+        <span id="stepCounter" class="mono" style="color:var(--muted); font-size:13px;">第 1 / 4 步</span>
+        <button id="btnNext" class="nav-btn primary">下一步：4 角射线推导</button>
+      </footer>
+    </article>
+  </main>
+
+  <script>
+    (function () {
+      const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+      const clamp = (v, lo, hi) => (v < lo ? lo : (v > hi ? hi : v));
+      const clamp01 = (v) => clamp(v, 0, 1);
+
+      // Shared reactive state
+      const state = {
+        step: 0,
+        preset: 'height', // height | screenY | noScale | noClamp | dist
+        fogStart: 0.8,
+        fogEnd: 4.2,
+        fogDensity: 1.0,
+        pitch: 0,
+        probeY: 2.0,
+        rayZ: 2.0,
+        rayU: 1.0,
+        rayNear: 1.0,
+        rayNoScale: false,
+        s3NoSat: false,
+        bugBad: false,
+        curveD: 0.12
+      };
+
+      const stepLabels = [
+        '下一步：4 角射线推导',
+        '下一步：frag() 代码对照',
+        '下一步：排坑与距离雾曲线',
+        '回到第 1 步'
+      ];
+
+      // --- Step switching ---
+      const tabBtns = Array.from(document.querySelectorAll('.steps button'));
+      const panes = Array.from(document.querySelectorAll('.step-pane'));
+      const btnPrev = document.getElementById('btnPrev');
+      const btnNext = document.getElementById('btnNext');
+      const stepCounter = document.getElementById('stepCounter');
+
+      function setStep(idx) {
+        state.step = clamp(idx, 0, panes.length - 1);
+        tabBtns.forEach((b, i) => b.setAttribute('aria-selected', String(i === state.step)));
+        panes.forEach((p, i) => { p.hidden = i !== state.step; });
+        btnPrev.disabled = state.step === 0;
+        btnNext.textContent = stepLabels[state.step];
+        stepCounter.textContent = `第 ${state.step + 1} / ${panes.length} 步`;
+        renderActive();
+      }
+
+      tabBtns.forEach((b, i) => b.addEventListener('click', () => setStep(i)));
+      btnPrev.addEventListener('click', () => setStep(state.step - 1));
+      btnNext.addEventListener('click', () => setStep(state.step === 3 ? 0 : state.step + 1));
+
+      // --- Params bar sync ---
+      const pbStart = document.getElementById('pbStart');
+      const pbEnd = document.getElementById('pbEnd');
+      const pbDensity = document.getElementById('pbDensity');
+      const pbProbeY = document.getElementById('pbProbeY');
+      const pbDepth = document.getElementById('pbDepth');
+
+      function syncParamsBar() {
+        pbStart.textContent = state.fogStart.toFixed(1) + ' m';
+        pbEnd.textContent = state.fogEnd.toFixed(1) + ' m';
+        pbDensity.textContent = state.fogDensity.toFixed(2);
+        pbProbeY.textContent = state.probeY.toFixed(1) + ' m';
+        pbDepth.textContent = state.rayZ.toFixed(1) + ' m';
+      }
+
+      // --- STEP 1: Triptych 3D valley renderer ---
+      const triBefore = document.getElementById('triBefore');
+      const triMask = document.getElementById('triMask');
+      const triAfter = document.getElementById('triAfter');
+      const ctxB = triBefore.getContext('2d');
+      const ctxM = triMask.getContext('2d');
+      const ctxA = triAfter.getContext('2d');
+      const TW = triBefore.width, TH = triBefore.height;
+      const imgB = ctxB.createImageData(TW, TH);
+      const imgM = ctxM.createImageData(TW, TH);
+      const imgA = ctxA.createImageData(TW, TH);
+
+      function terrainH(x, z) {
+        const valley = 0.7 + 0.14 * x * x;
+        const ridge = 3.6 * Math.exp(-Math.pow((z - 22) / 5.5, 2)) * (0.65 + 0.35 * Math.sin(x * 0.45 + 0.6));
+        const bump = 0.55 * Math.sin(x * 0.55) * Math.cos(z * 0.35) + 0.25 * Math.cos(x * 1.1 - z * 0.6);
+        const midHill = 2.1 * Math.exp(-Math.pow((z - 12) / 3.8, 2)) * Math.exp(-Math.pow((x + 4.2) / 3.2, 2));
+        return Math.max(0.2, valley + ridge + bump + midHill);
+      }
+
+      function intersectBox(roX, roY, roZ, rdX, rdY, rdZ, minX, minY, minZ, maxX, maxY, maxZ) {
+        const invX = rdX !== 0 ? 1 / rdX : 1e9;
+        const invY = rdY !== 0 ? 1 / rdY : 1e9;
+        const invZ = rdZ !== 0 ? 1 / rdZ : 1e9;
+        let t1 = (minX - roX) * invX, t2 = (maxX - roX) * invX;
+        let tmin = Math.min(t1, t2), tmax = Math.max(t1, t2);
+        let nx = t1 < t2 ? -1 : 1, ny = 0, nz = 0;
+
+        t1 = (minY - roY) * invY; t2 = (maxY - roY) * invY;
+        const tymin = Math.min(t1, t2), tymax = Math.max(t1, t2);
+        if (tymin > tmin) { tmin = tymin; nx = 0; ny = t1 < t2 ? -1 : 1; nz = 0; }
+        tmax = Math.min(tmax, tymax);
+
+        t1 = (minZ - roZ) * invZ; t2 = (maxZ - roZ) * invZ;
+        const tzmin = Math.min(t1, t2), tzmax = Math.max(t1, t2);
+        if (tzmin > tmin) { tmin = tzmin; nx = 0; ny = 0; nz = t1 < t2 ? -1 : 1; }
+        tmax = Math.min(tmax, tzmax);
+
+        if (tmax >= Math.max(tmin, 0.1)) return { t: tmin, nx, ny, nz };
+        return null;
+      }
+
+      function renderTriptych() {
+        const fogStart = state.fogStart;
+        const fogEnd = state.fogEnd;
+        const dens = state.fogDensity;
+        const pitch = state.pitch * Math.PI / 180;
+        const cp = Math.cos(pitch), sp = Math.sin(pitch);
+        const camX = 0, camY = 5.4, camZ = 0;
+        const fovTan = Math.tan(60 * 0.5 * Math.PI / 180);
+        const aspect = TW / TH;
+        const lx = -0.55, ly = 0.72, lz = -0.42;
+        const fogR = 208, fogG = 224, fogB = 242;
+        const span = Math.max(fogEnd - fogStart, 0.05);
+
+        const dB = imgB.data, dM = imgM.data, dA = imgA.data;
+
+        for (let py = 0; py < TH; py++) {
+          const v = 1 - (py + 0.5) / TH;
+          const sy = (v * 2 - 1) * fovTan;
+          for (let px = 0; px < TW; px++) {
+            const u = (px + 0.5) / TW;
+            const sx = (u * 2 - 1) * fovTan * aspect;
+            const lyR = sy * cp + sp;
+            const lzR = -sy * sp + cp;
+            const rayLen = Math.hypot(sx, lyR, lzR);
+            const invLen = 1 / rayLen;
+            const rdX = sx * invLen, rdY = lyR * invLen, rdZ = lzR * invLen;
+
+            let hitT = 40;
+            let r = 0, g = 0, b = 0;
+            let isSky = true;
+            let wy = 0;
+
+            const tNear = intersectBox(camX, camY, camZ, rdX, rdY, rdZ, 1.3, 0, 7.6, 2.7, 7.2, 9.0);
+            const tFar = intersectBox(camX, camY, camZ, rdX, rdY, rdZ, -2.5, 0, 14.8, -0.9, 8.6, 16.4);
+            let boxHit = null, boxTone = 0;
+            if (tNear && tNear.t < hitT) { hitT = tNear.t; boxHit = tNear; boxTone = 1; }
+            if (tFar && tFar.t < hitT) { hitT = tFar.t; boxHit = tFar; boxTone = 2; }
+
+            let prevT = 0.8;
+            let prevDiff = camY - terrainH(camX, camZ);
+            let terrHit = false;
+            for (let i = 1; i <= 40; i++) {
+              const t = 0.8 + (i / 40) * (i / 40) * 32;
+              if (t >= hitT) break;
+              const wx = camX + rdX * t;
+              const y = camY + rdY * t;
+              const wz = camZ + rdZ * t;
+              const diff = y - terrainH(wx, wz);
+              if (diff <= 0) {
+                const frac = prevDiff / (prevDiff - diff + 1e-6);
+                hitT = prevT + frac * (t - prevT);
+                terrHit = true;
+                break;
+              }
+              prevT = t; prevDiff = diff;
+            }
+
+            if (terrHit) {
+              isSky = false;
+              const wx = camX + rdX * hitT;
+              wy = camY + rdY * hitT;
+              const wz = camZ + rdZ * hitT;
+              const eps = 0.25;
+              const hx = terrainH(wx + eps, wz) - terrainH(wx - eps, wz);
+              const hz = terrainH(wx, wz + eps) - terrainH(wx, wz - eps);
+              const nl = 1 / Math.hypot(-hx, 2 * eps, -hz);
+              const ndl = Math.max(0.18, (-hx * lx + 2 * eps * ly - hz * lz) * nl);
+              const grass = clamp01((3.8 - wy) / 2.2);
+              r = (88 * (1 - grass) + 52 * grass) * ndl + 18;
+              g = (96 * (1 - grass) + 112 * grass) * ndl + 22;
+              b = (110 * (1 - grass) + 74 * grass) * ndl + 28;
+            } else if (boxHit) {
+              isSky = false;
+              wy = camY + rdY * hitT;
+              const ndl = Math.max(0.28, boxHit.nx * lx + boxHit.ny * ly + boxHit.nz * lz);
+              const stripe = (Math.floor(wy * 1.4) % 2 === 0) ? 1.0 : 0.86;
+              const base = boxTone === 1 ? [214, 152, 92] : [188, 114, 96];
+              r = base[0] * ndl * stripe;
+              g = base[1] * ndl * stripe;
+              b = base[2] * ndl * stripe;
+            } else {
+              const tSky = clamp01(rdY * 1.9 + 0.22);
+              r = 104 * (1 - tSky) + 28 * tSky;
+              g = 148 * (1 - tSky) + 58 * tSky;
+              b = 198 * (1 - tSky) + 112 * tSky;
+            }
+
+            const linearZ = hitT * invLen;
+            let f = 0;
+            if (state.preset === 'height') {
+              f = isSky ? 0 : clamp01(((fogEnd - wy) / span) * dens);
+            } else if (state.preset === 'screenY') {
+              const cut = (fogEnd - 0.8) / 7.5;
+              f = clamp01(((cut - v) / Math.max(cut, 0.08)) * dens);
+            } else if (state.preset === 'noScale') {
+              // Missing scale: uses unit ray rd instead of (sx, lyR, lzR), so reconstructed y pulls toward camY
+              const wrongY = camY + linearZ * rdY;
+              f = isSky ? 0 : clamp01(((fogEnd - wrongY) / span) * dens);
+            } else if (state.preset === 'noClamp') {
+              f = isSky ? 0 : ((fogEnd - wy) / span) * dens;
+            } else {
+              const dStart = 4.0;
+              const dEnd = 8.0 + fogEnd * 3.0;
+              f = isSky ? clamp01(0.92 * dens) : clamp01(((linearZ - dStart) / Math.max(dEnd - dStart, 1)) * dens);
+            }
+
+            const idx = (py * TW + px) * 4;
+            dB[idx] = r; dB[idx + 1] = g; dB[idx + 2] = b; dB[idx + 3] = 255;
+
+            if (state.preset === 'noClamp' && (f < 0 || f > 1)) {
+              // Highlight negative in dark crimson, >1 in bright amber
+              if (f < 0) { dM[idx] = 170; dM[idx + 1] = 48; dM[idx + 2] = 64; }
+              else { dM[idx] = 245; dM[idx + 1] = 185; dM[idx + 2] = 56; }
+            } else {
+              const mv = Math.round(clamp01(f) * 255);
+              dM[idx] = mv; dM[idx + 1] = mv; dM[idx + 2] = mv;
+            }
+            dM[idx + 3] = 255;
+
+            dA[idx] = clamp(r * (1 - f) + fogR * f, 0, 255);
+            dA[idx + 1] = clamp(g * (1 - f) + fogG * f, 0, 255);
+            dA[idx + 2] = clamp(b * (1 - f) + fogB * f, 0, 255);
+            dA[idx + 3] = 255;
+          }
+        }
+
+        ctxB.putImageData(imgB, 0, 0);
+        ctxM.putImageData(imgM, 0, 0);
+        ctxA.putImageData(imgA, 0, 0);
+      }
+
+      const modeBanner = document.getElementById('modeBanner');
+      function updateBanner() {
+        const isErr = ['screenY', 'noScale', 'noClamp'].includes(state.preset);
+        modeBanner.classList.toggle('is-err', isErr);
+        const map = {
+          height: `观察两座塔身：底部泡在雾里、塔尖露出。上下拖动「镜头仰俯角」，雾面始终钉在世界海拔 ${state.fogEnd.toFixed(1)} m 处，不会跟着镜头乱飘。`,
+          screenY: '反例（错用屏幕上下位置）：不读深度、只让画面下半部分变白。上下拖动「镜头仰俯角」，雾线像贴在镜片上的磨砂膜，在塔身上跟着上下乱滑。',
+          noScale: '反例（漏乘 scale）：屏幕边角被算得比实际更靠近相机高度（5.4 m），因此左右边缘与底部山谷的雾明显变薄、雾面弯成弧形碗状。',
+          noClamp: '反例（不做 0~100% 截断）：中图红色区域浓度为负数（高于雾顶），塔尖反而被反色压暗；琥珀色区域超过 100%（低于雾底），谷底过曝失真。',
+          dist: '对比（距离雾）：只看离镜头多远、不看海拔高低。近塔整座清晰，远塔和远山整体变白；拖动「雾顶」可调能见度远近。'
+        };
+        modeBanner.textContent = map[state.preset];
+      }
+
+      // 7-cell 1D vertical height slice
+      const sliceHeights = [0, 1, 2, 3, 4, 5, 6];
+      const sliceGrid = document.getElementById('sliceGrid');
+      function renderSlice() {
+        const orig = [196, 130, 72];
+        const fog = [208, 224, 242];
+        const span = Math.max(state.fogEnd - state.fogStart, 0.05);
+        const noClamp = state.preset === 'noClamp';
+        sliceGrid.innerHTML = '';
+        sliceHeights.forEach((h) => {
+          const raw = ((state.fogEnd - h) / span) * state.fogDensity;
+          const used = noClamp ? raw : clamp01(raw);
+          const rr = Math.round(clamp(orig[0] * (1 - used) + fog[0] * used, 0, 255));
+          const gg = Math.round(clamp(orig[1] * (1 - used) + fog[1] * used, 0, 255));
+          const bb = Math.round(clamp(orig[2] * (1 - used) + fog[2] * used, 0, 255));
+          const btn = document.createElement('button');
+          btn.className = 'slice-cell';
+          btn.setAttribute('aria-pressed', String(Math.abs(state.probeY - h) < 0.05));
+          const isOut = raw < 0 || raw > 1;
+          btn.innerHTML = `
+            <span class="slice-h">海拔 ${h} m</span>
+            <div class="slice-swatch" style="background:rgb(${rr},${gg},${bb})"></div>
+            <span class="slice-raw">原始 ${(raw * 100).toFixed(0)}%</span>
+            <span class="slice-clamped ${isOut && noClamp ? 'out' : ''}">${noClamp ? '未截断' : '最终'} ${(used * 100).toFixed(0)}%</span>
+          `;
+          btn.addEventListener('click', () => {
+            state.probeY = h;
+            slS3Y.value = h;
+            outS3Y.textContent = h.toFixed(1) + ' m';
+            syncParamsBar();
+            renderSlice();
+          });
+          sliceGrid.appendChild(btn);
+        });
+      }
+
+      // Predict-then-reveal
+      const quizFeedback = document.getElementById('quizFeedback');
+      document.querySelectorAll('.quiz-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.quiz-btn').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+          const ans = btn.dataset.ans;
+          quizFeedback.hidden = false;
+          if (ans === 'A') {
+            quizFeedback.textContent = '答对了。因为每个像素都先还原出了真实的 3D 世界海拔，抬头只改变画面里塔的位置，不改变塔腰的真实海拔，所以雾线稳稳留在塔腰。';
+          } else if (ans === 'B') {
+            quizFeedback.textContent = '那是「反例：错用屏幕上下位置」才会出现的穿帮。真实高度雾会先还原世界坐标，所以抬头后雾仍钉在塔腰。点上面绿色按钮切回对比，并拖动「仰俯角」亲自验证。';
+          } else {
+            quizFeedback.textContent = '不会变浓。镜头仰俯角不改变塔身的世界海拔，所以雾面依然钉在塔腰。现在拖动上方「镜头仰俯角」到 +15° 观察。';
+          }
+          // Apply +15 pitch so reader immediately sees it
+          state.pitch = 15;
+          slPitch.value = 15;
+          outPitch.textContent = '+15°';
+          renderTriptych();
+        });
+      });
+
+      // --- STEP 2: Ray reconstruction 2D top-down diagram ---
+      const rayCanvas = document.getElementById('rayCanvas');
+      const rctx = rayCanvas.getContext('2d');
+      const fvHalf = document.getElementById('fvHalf');
+      const fvScale = document.getElementById('fvScale');
+      const fvWorld = document.getElementById('fvWorld');
+      const fvWorldNote = document.getElementById('fvWorldNote');
+
+      function renderRay() {
+        const W = rayCanvas.width, H = rayCanvas.height;
+        rctx.clearRect(0, 0, W, H);
+
+        const near = state.rayNear;
+        const z = state.rayZ;
+        const nxOff = (state.rayU - 0.5) * 2; // 0 center .. 1 right
+        const halfH = near; // fov = 90°, tan(45°)=1
+        // True 3D corner vector (when viewing corner at (nxOff, nxOff, 1) * near)
+        const cx = nxOff * halfH;
+        const cy = nxOff * halfH;
+        const cz = near;
+        const cLen = Math.hypot(cx, cy, cz);
+        const scale = cLen / near;
+        const rayX = state.rayNoScale ? cx / cLen : cx / near;
+        const rayY = state.rayNoScale ? cy / cLen : cy / near;
+        const rayZ = state.rayNoScale ? cz / cLen : 1.0;
+
+        const wx = z * rayX, wy = z * rayY, wz = z * rayZ;
+        const trueX = z * (cx / near), trueZ = z;
+
+        // Coordinate mapping: camera at bottom-left-center, +Z right, +X up
+        const ox = 74, oy = H - 70;
+        const pxPerM = 84;
+        const toX = (mz) => ox + mz * pxPerM;
+        const toY = (mx) => oy - mx * (pxPerM * 0.56);
+
+        // Background grid
+        rctx.strokeStyle = css('--line-soft');
+        rctx.lineWidth = 1;
+        for (let mz = 0; mz <= 6; mz++) {
+          rctx.beginPath(); rctx.moveTo(toX(mz), 24); rctx.lineTo(toX(mz), oy + 14); rctx.stroke();
+        }
+
+        // Camera forward axis (+Z)
+        rctx.strokeStyle = css('--line-strong');
+        rctx.beginPath(); rctx.moveTo(ox, oy); rctx.lineTo(toX(5.6), oy); rctx.stroke();
+        rctx.fillStyle = css('--muted');
+        rctx.font = '12px sans-serif';
+        rctx.fillText('相机正前方 (+Z，米)', toX(4.15), oy + 28);
+
+        // Near plane line
+        rctx.strokeStyle = css('--muted');
+        rctx.setLineDash([4, 4]);
+        rctx.beginPath(); rctx.moveTo(toX(near), toY(-0.2)); rctx.lineTo(toX(near), toY(near * 1.45)); rctx.stroke();
+        rctx.setLineDash([]);
+        rctx.fillStyle = css('--ink-2');
+        rctx.fillText(`近平面 z=${near.toFixed(1)}`, toX(near) - 34, oy + 46);
+
+        // z = 1 normalized plane line
+        if (Math.abs(near - 1.0) > 0.05) {
+          rctx.strokeStyle = css('--c-ray');
+          rctx.setLineDash([2, 3]);
+          rctx.beginPath(); rctx.moveTo(toX(1), toY(-0.1)); rctx.lineTo(toX(1), toY(1.4)); rctx.stroke();
+          rctx.setLineDash([]);
+          rctx.fillStyle = css('--c-ray');
+          rctx.fillText('z=1', toX(1) - 10, 38);
+        }
+
+        // Target depth plane z = linearDepth
+        const topLineY = toY(Math.min(4.6, z * 1.15 + 0.3));
+        rctx.strokeStyle = css('--c-depth');
+        rctx.lineWidth = 2;
+        rctx.beginPath(); rctx.moveTo(toX(z), toY(-0.2)); rctx.lineTo(toX(z), Math.max(44, topLineY)); rctx.stroke();
+        rctx.fillStyle = css('--c-depth');
+        rctx.font = 'bold 12px monospace';
+        rctx.fillText(`linearDepth = ${z.toFixed(1)}m`, clamp(toX(z) - 56, 14, W - 138), Math.max(38, topLineY - 8));
+
+        // Unit arc (radius = z) when noScale is enabled to show why it falls short
+        if (state.rayNoScale && nxOff > 0.01) {
+          rctx.strokeStyle = css('--c-err');
+          rctx.setLineDash([5, 4]);
+          rctx.lineWidth = 1.5;
+          rctx.beginPath();
+          for (let a = 0; a <= 1.001; a += 0.05) {
+            const len3 = Math.hypot(a, a, 1);
+            const px = toX(z / len3);
+            const py = toY(z * a / len3);
+            if (a === 0) rctx.moveTo(px, py); else rctx.lineTo(px, py);
+          }
+          rctx.stroke();
+          rctx.setLineDash([]);
+        }
+
+        // Center ray
+        rctx.strokeStyle = css('--muted');
+        rctx.lineWidth = 1.5;
+        rctx.beginPath(); rctx.moveTo(ox, oy); rctx.lineTo(toX(z), oy); rctx.stroke();
+
+        // True full ray (always shown dashed as reference when noScale)
+        rctx.strokeStyle = state.rayNoScale ? css('--line-strong') : css('--c-ray');
+        rctx.lineWidth = state.rayNoScale ? 1.5 : 2.5;
+        if (state.rayNoScale) rctx.setLineDash([5, 4]);
+        rctx.beginPath(); rctx.moveTo(ox, oy); rctx.lineTo(toX(trueZ), toY(Math.min(5.0, trueX))); rctx.stroke();
+        rctx.setLineDash([]);
+
+        // Actual computed ray when noScale
+        if (state.rayNoScale) {
+          rctx.strokeStyle = css('--c-err');
+          rctx.lineWidth = 2.8;
+          rctx.beginPath(); rctx.moveTo(ox, oy); rctx.lineTo(toX(wz), toY(Math.min(5.0, wx))); rctx.stroke();
+        }
+
+        // Corner point on near plane
+        rctx.fillStyle = css('--c-ray');
+        rctx.beginPath(); rctx.arc(toX(cz), toY(cx), 5, 0, Math.PI * 2); rctx.fill();
+        rctx.font = '12px monospace';
+        rctx.fillText('corner', toX(cz) - 46, toY(cx) - 10);
+
+        // True world point (hollow when error mode)
+        const ty = toY(Math.min(5.0, trueX));
+        rctx.beginPath(); rctx.arc(toX(trueZ), ty, 6.5, 0, Math.PI * 2);
+        if (state.rayNoScale) {
+          rctx.strokeStyle = css('--c-world');
+          rctx.lineWidth = 2;
+          rctx.stroke();
+          rctx.fillStyle = css('--c-world');
+          rctx.fillText('真实点', toX(trueZ) + 10, ty + 4);
+        } else {
+          rctx.fillStyle = css('--c-world');
+          rctx.fill();
+          rctx.fillText(`worldPos z=${trueZ.toFixed(2)}`, Math.min(W - 140, toX(trueZ) + 10), ty + 4);
+        }
+
+        // Error point
+        if (state.rayNoScale && nxOff > 0.01) {
+          const ey = toY(Math.min(5.0, wx));
+          rctx.fillStyle = css('--c-err');
+          rctx.beginPath(); rctx.arc(toX(wz), ey, 6.5, 0, Math.PI * 2); rctx.fill();
+          rctx.fillText(`错算点 z=${wz.toFixed(2)}`, toX(wz) - 108, ey - 10);
+        }
+
+        // Camera dot
+        rctx.fillStyle = css('--ink');
+        rctx.beginPath(); rctx.arc(ox, oy, 5.5, 0, Math.PI * 2); rctx.fill();
+        rctx.fillText('相机 C (0,0,0)', ox - 20, oy + 22);
+
+        // Note top-down hint
+        rctx.fillStyle = css('--muted');
+        rctx.font = '12px sans-serif';
+        rctx.fillText('顶视截面示意（右上角斜边已计入 3D 高度分量）', 14, 22);
+
+        // Formula readouts
+        fvHalf.textContent = `halfHeight = ${near.toFixed(1)} × 1 = ${halfH.toFixed(2)} m，偏移比例 ${nxOff.toFixed(2)} → corner = (${cx.toFixed(2)}, ${cy.toFixed(2)}, ${cz.toFixed(2)})`;
+        fvScale.textContent = `|corner| = ${cLen.toFixed(3)}，scale = ${cLen.toFixed(3)} / ${near.toFixed(1)} = ${scale.toFixed(3)} → ray = (${rayX.toFixed(3)}, ${rayY.toFixed(3)}, ${rayZ.toFixed(3)})`;
+        fvWorld.textContent = `worldPos = (0, 0, 0) + ${z.toFixed(1)} × (${rayX.toFixed(3)}, ${rayY.toFixed(3)}, ${rayZ.toFixed(3)}) = (${wx.toFixed(2)}, ${wy.toFixed(2)}, ${wz.toFixed(2)})`;
+        if (state.rayNoScale && nxOff > 0.01) {
+          fvWorldNote.innerHTML = `<span class="t-err">漏乘 scale 后：射线前向 z 只有 ${rayZ.toFixed(3)}（小于 1），落点被往回拉成 z = ${wz.toFixed(2)} m（比真实墙面少了 ${(z - wz).toFixed(2)} m），四角高度因此算歪。</span>`;
+        } else {
+          fvWorldNote.textContent = `验算：算出的 z = ${wz.toFixed(2)} m，恰好等于输入 linearDepth = ${z.toFixed(1)} m，真实斜线距离为 ${(z * scale).toFixed(2)} m。`;
+        }
+      }
+
+      // --- STEP 3: Line-by-line frag() walkthrough ---
+      const codeTraceBody = document.getElementById('codeTraceBody');
+      const rulerCanvas = document.getElementById('rulerCanvas');
+      const ruCtx = rulerCanvas.getContext('2d');
+
+      function renderStep3() {
+        const y = state.probeY;
+        const camY = 3.0;
+        const depth = state.rayZ;
+        const rayY = (y - camY) / depth;
+        const span = state.fogEnd - state.fogStart;
+        const safeSpan = Math.abs(span) < 1e-5 ? 1e-5 : span;
+        const rawRatio = (state.fogEnd - y) / safeSpan;
+        const scaled = rawRatio * state.fogDensity;
+        const finalF = state.s3NoSat ? scaled : clamp01(scaled);
+        const orig = [196, 130, 72];
+        const fog = [208, 224, 242];
+        const out = [
+          orig[0] * (1 - finalF) + fog[0] * finalF,
+          orig[1] * (1 - finalF) + fog[1] * finalF,
+          orig[2] * (1 - finalF) + fog[2] * finalF
+        ];
+        const isOut = scaled < 0 || scaled > 1;
+
+        const rows = [
+          { ln: 68, src: 'fixed4 frag(v2f i) :SV_Target{', val: '输入：uv, uv_depth, interpolatedRay', why: '每个屏幕像素执行一次片元着色器。' },
+          { ln: 71, src: '    float d = SAMPLE_DEPTH_TEXTURE(_CameraDepthTexture, i.uv_depth);', val: `d ≈ ${(1 - 0.3 / depth).toFixed(3)}（按 near=0.3m 估算）`, why: '从深度图读出压缩后的 0~1 非线性原始深度（far=1000m，OpenGL 约定）。' },
+          { ln: 74, src: '    float linearDepth = LinearEyeDepth(d);', val: `linearDepth = ${depth.toFixed(2)} m`, why: '还原成沿相机正前方量的真实垂直米数。' },
+          { ln: 76, src: '    float3 worldPos =_WorldSpaceCameraPos + linearDepth * i.interpolatedRay.xyz;', val: `worldPos.y = 3.0 + ${depth.toFixed(1)}×(${rayY.toFixed(2)}) = ${y.toFixed(2)}`, why: '从相机出发沿插值射线走 linearDepth 倍，拿到真实海拔。', key: true },
+          { ln: 79, src: '    float fogDensity = (_FogEnd - worldPos.y) / (_FogEnd - _FogStart);', val: `(${state.fogEnd.toFixed(1)} - ${y.toFixed(1)}) / ${safeSpan.toFixed(2)} = ${rawRatio.toFixed(3)}`, why: '看海拔离雾顶有多深：到雾顶为 0，沉到雾底为 1。', key: true },
+          {
+            ln: 80,
+            src: state.s3NoSat ? '    fogDensity = fogDensity * _FogDensity; // 已删除 saturate' : '    fogDensity = saturate(fogDensity * _FogDensity);',
+            val: `${rawRatio.toFixed(3)} × ${state.fogDensity.toFixed(2)} → ${finalF.toFixed(3)}`,
+            why: state.s3NoSat ? '未截断！超出 [0, 1] 的数会直接进入下一步混色导致反色或过曝。' : '乘浓度倍率后截断在 [0, 1]，避免高于雾顶变负或低于雾底爆表。',
+            err: state.s3NoSat && isOut,
+            key: !state.s3NoSat
+          },
+          { ln: 82, src: '    fixed4 finalColor = tex2D(_MainTex, i.uv);', val: `rgb(${orig.join(', ')})`, why: '读取当前像素原本的画面颜色（未加雾）。' },
+          { ln: 83, src: '    finalColor.rgb = lerp(finalColor.rgb, _FogColor.rgb, fogDensity);', val: `rgb(${out.map(v => v.toFixed(0)).join(', ')})`, why: `按 ${(finalF * 100).toFixed(0)}% 雾色 + ${((1 - finalF) * 100).toFixed(0)}% 原色混合。`, err: state.s3NoSat && isOut },
+          { ln: 85, src: '    return finalColor;', val: '输出 4 通道 RGBA', why: '把混完雾的最终颜色写回屏幕（保留原 Alpha）。' },
+          { ln: 86, src: '}', val: '—', why: '函数结束。' }
+        ];
+
+        codeTraceBody.innerHTML = rows.map(r => `
+          <tr class="${r.err ? 'is-err-row' : (r.key ? 'is-key' : '')}">
+            <td class="ln">${r.ln}</td>
+            <td class="src">${r.src}</td>
+            <td class="val">${r.val}</td>
+            <td class="why">${r.why}</td>
+          </tr>
+        `).join('');
+
+        // Color chips
+        document.getElementById('chipOrig').style.background = `rgb(${orig.join(',')})`;
+        document.getElementById('txtOrig').textContent = `rgb(${orig.join(', ')})`;
+        document.getElementById('chipFog').style.background = `rgb(${fog.join(',')})`;
+        document.getElementById('txtFog').textContent = `rgb(${fog.join(', ')})`;
+        const clampedOut = out.map(v => Math.round(clamp(v, 0, 255)));
+        document.getElementById('chipOut').style.background = `rgb(${clampedOut.join(',')})`;
+        document.getElementById('txtOut').textContent = `rgb(${out.map(v => v.toFixed(0)).join(', ')})` + (state.s3NoSat && isOut ? '（已越界）' : '');
+
+        // Height ruler canvas
+        const RW = rulerCanvas.width, RH = rulerCanvas.height;
+        ruCtx.clearRect(0, 0, RW, RH);
+        const pad = 44, minY = -1, maxY = 8;
+        const mapX = (val) => pad + ((val - minY) / (maxY - minY)) * (RW - pad * 2);
+
+        // Fog band
+        const xS = mapX(state.fogStart), xE = mapX(state.fogEnd);
+        const grad = ruCtx.createLinearGradient(xS, 0, xE, 0);
+        grad.addColorStop(0, css('--accent'));
+        grad.addColorStop(1, css('--surface-2'));
+        ruCtx.fillStyle = grad;
+        ruCtx.globalAlpha = 0.35;
+        ruCtx.fillRect(Math.min(xS, xE), 22, Math.abs(xE - xS), 32);
+        ruCtx.globalAlpha = 1;
+
+        // Axis
+        ruCtx.strokeStyle = css('--line-strong');
+        ruCtx.lineWidth = 2;
+        ruCtx.beginPath(); ruCtx.moveTo(pad, 38); ruCtx.lineTo(RW - pad, 38); ruCtx.stroke();
+
+        for (let t = minY; t <= maxY; t++) {
+          const tx = mapX(t);
+          ruCtx.strokeStyle = css('--muted');
+          ruCtx.lineWidth = 1;
+          ruCtx.beginPath(); ruCtx.moveTo(tx, 33); ruCtx.lineTo(tx, 43); ruCtx.stroke();
+          ruCtx.fillStyle = css('--muted');
+          ruCtx.font = '12px monospace';
+          ruCtx.fillText(`${t}m`, tx - 8, 60);
+        }
+
+        // Start & End markers
+        ruCtx.fillStyle = css('--c-fog');
+        ruCtx.font = 'bold 12px monospace';
+        ruCtx.fillText(`Start ${state.fogStart.toFixed(1)}`, xS - 30, 16);
+        ruCtx.fillText(`End ${state.fogEnd.toFixed(1)}`, xE - 24, 16);
+
+        // Probe marker
+        const xp = mapX(y);
+        ruCtx.fillStyle = (state.s3NoSat && isOut) ? css('--c-err') : css('--c-world');
+        ruCtx.beginPath(); ruCtx.arc(xp, 38, 7, 0, Math.PI * 2); ruCtx.fill();
+        ruCtx.fillText(`当前 ${y.toFixed(1)}m`, xp - 28, 78);
+      }
+
+      // --- STEP 4: Bug quad + distance fog curves ---
+      const bugCanvas = document.getElementById('bugCanvas');
+      const bctx = bugCanvas.getContext('2d');
+      function renderBug() {
+        const W = bugCanvas.width, H = bugCanvas.height;
+        bctx.clearRect(0, 0, W, H);
+        const cx = W * 0.5, cy = H * 0.54;
+        const rx = 140, ry = 82;
+        const corners = [
+          { label: '0: bottomLeft (-1,-1,1)', x: cx - rx, y: cy + ry },
+          { label: '1: bottomRight (1,-1,1)', x: cx + rx, y: cy + ry },
+          state.bugBad
+            ? { label: '2: toRight (1,0,0) 错!', x: cx + rx * 0.85, y: cy + 8, bad: true }
+            : { label: '2: topRight (1,1,1)', x: cx + rx, y: cy - ry },
+          { label: '3: topLeft (-1,1,1)', x: cx - rx, y: cy - ry }
+        ];
+
+        // Grid interpolation inside quad
+        bctx.strokeStyle = state.bugBad ? css('--c-err') : css('--c-ray');
+        bctx.globalAlpha = 0.55;
+        bctx.lineWidth = 1.2;
+        const N = 8;
+        const bilerp = (u, v) => {
+          const bx = corners[0].x * (1 - u) + corners[1].x * u;
+          const by = corners[0].y * (1 - u) + corners[1].y * u;
+          const tx = corners[3].x * (1 - u) + corners[2].x * u;
+          const ty = corners[3].y * (1 - u) + corners[2].y * u;
+          return { x: bx * (1 - v) + tx * v, y: by * (1 - v) + ty * v };
+        };
+        for (let i = 0; i <= N; i++) {
+          const t = i / N;
+          bctx.beginPath();
+          for (let j = 0; j <= N; j++) {
+            const p = bilerp(t, j / N);
+            if (j === 0) bctx.moveTo(p.x, p.y); else bctx.lineTo(p.x, p.y);
+          }
+          bctx.stroke();
+          bctx.beginPath();
+          for (let j = 0; j <= N; j++) {
+            const p = bilerp(j / N, t);
+            if (j === 0) bctx.moveTo(p.x, p.y); else bctx.lineTo(p.x, p.y);
+          }
+          bctx.stroke();
+        }
+        bctx.globalAlpha = 1;
+
+        // Reference ghost corner when bad
+        if (state.bugBad) {
+          bctx.strokeStyle = css('--c-world');
+          bctx.setLineDash([4, 4]);
+          bctx.beginPath();
+          bctx.moveTo(corners[3].x, corners[3].y);
+          bctx.lineTo(cx + rx, cy - ry);
+          bctx.lineTo(corners[1].x, corners[1].y);
+          bctx.stroke();
+          bctx.setLineDash([]);
+        }
+
+        // Corner dots + labels
+        bctx.font = '12px monospace';
+        corners.forEach((c, i) => {
+          bctx.fillStyle = c.bad ? css('--c-err') : css('--c-world');
+          bctx.beginPath(); bctx.arc(c.x, c.y, 5.5, 0, Math.PI * 2); bctx.fill();
+          const dx = (i === 0 || i === 3) ? -72 : -76;
+          const dy = (i < 2) ? 20 : -12;
+          bctx.fillText(c.label, clamp(c.x + dx, 8, W - 180), c.y + dy);
+        });
+      }
+
+      const curveCanvas = document.getElementById('curveCanvas');
+      const cctx = curveCanvas.getContext('2d');
+      function renderCurve() {
+        const W = curveCanvas.width, H = curveCanvas.height;
+        cctx.clearRect(0, 0, W, H);
+        const padL = 44, padR = 18, padT = 26, padB = 34;
+        const pw = W - padL - padR, ph = H - padT - padB;
+        const maxD = 30;
+        const d = state.curveD;
+
+        cctx.strokeStyle = css('--line-strong');
+        cctx.beginPath();
+        cctx.moveTo(padL, padT); cctx.lineTo(padL, padT + ph); cctx.lineTo(padL + pw, padT + ph);
+        cctx.stroke();
+
+        cctx.fillStyle = css('--muted');
+        cctx.font = '12px monospace';
+        cctx.fillText('1.0', 14, padT + 4);
+        cctx.fillText('0.0', 14, padT + ph + 4);
+        cctx.fillText('0m', padL - 6, H - 12);
+        cctx.fillText('15m', padL + pw * 0.5 - 10, H - 12);
+        cctx.fillText('30m', padL + pw - 20, H - 12);
+
+        const plot = (fn, color) => {
+          cctx.strokeStyle = color;
+          cctx.lineWidth = 2.2;
+          cctx.beginPath();
+          for (let i = 0; i <= 100; i++) {
+            const dist = (i / 100) * maxD;
+            const f = clamp01(fn(dist));
+            const x = padL + (i / 100) * pw;
+            const y = padT + (1 - f) * ph;
+            if (i === 0) cctx.moveTo(x, y); else cctx.lineTo(x, y);
+          }
+          cctx.stroke();
+        };
+
+        plot((dist) => (dist - 4) / (26 - 4), css('--c-depth'));
+        plot((dist) => 1 - Math.exp(-d * dist), css('--c-ray'));
+        plot((dist) => 1 - Math.exp(-Math.pow(d * dist, 2)), css('--c-world'));
+
+        // Legend
+        const leg = [
+          { t: 'Linear (4~26m)', c: css('--c-depth'), x: padL + 8 },
+          { t: 'Exp', c: css('--c-ray'), x: padL + 136 },
+          { t: 'Exp2', c: css('--c-world'), x: padL + 190 }
+        ];
+        leg.forEach((l) => {
+          cctx.fillStyle = l.c;
+          cctx.fillRect(l.x, 8, 12, 4);
+          cctx.fillText(l.t, l.x + 16, 14);
+        });
+      }
+
+      // --- Bind controls ---
+      const slStart = document.getElementById('slStart');
+      const slEnd = document.getElementById('slEnd');
+      const slDensity = document.getElementById('slDensity');
+      const slPitch = document.getElementById('slPitch');
+      const outStart = document.getElementById('outStart');
+      const outEnd = document.getElementById('outEnd');
+      const outDensity = document.getElementById('outDensity');
+      const outPitch = document.getElementById('outPitch');
+
+      const slS3Y = document.getElementById('slS3Y');
+      const slS3Start = document.getElementById('slS3Start');
+      const slS3End = document.getElementById('slS3End');
+      const slS3Dens = document.getElementById('slS3Dens');
+      const outS3Y = document.getElementById('outS3Y');
+      const outS3Start = document.getElementById('outS3Start');
+      const outS3End = document.getElementById('outS3End');
+      const outS3Dens = document.getElementById('outS3Dens');
+
+      function syncFogSliders() {
+        slStart.value = state.fogStart; outStart.textContent = state.fogStart.toFixed(1) + ' m';
+        slEnd.value = state.fogEnd; outEnd.textContent = state.fogEnd.toFixed(1) + ' m';
+        slDensity.value = state.fogDensity; outDensity.textContent = state.fogDensity.toFixed(2);
+        slS3Start.value = state.fogStart; outS3Start.textContent = state.fogStart.toFixed(1) + ' m';
+        slS3End.value = state.fogEnd; outS3End.textContent = state.fogEnd.toFixed(1) + ' m';
+        slS3Dens.value = state.fogDensity; outS3Dens.textContent = state.fogDensity.toFixed(2);
+        syncParamsBar();
+      }
+
+      document.querySelectorAll('[data-preset]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.preset = btn.dataset.preset;
+          document.querySelectorAll('[data-preset]').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+          updateBanner();
+          renderTriptych();
+          renderSlice();
+        });
+      });
+
+      slStart.addEventListener('input', () => { state.fogStart = parseFloat(slStart.value); syncFogSliders(); updateBanner(); renderTriptych(); renderSlice(); });
+      slEnd.addEventListener('input', () => { state.fogEnd = parseFloat(slEnd.value); syncFogSliders(); updateBanner(); renderTriptych(); renderSlice(); });
+      slDensity.addEventListener('input', () => { state.fogDensity = parseFloat(slDensity.value); syncFogSliders(); renderTriptych(); renderSlice(); });
+      slPitch.addEventListener('input', () => {
+        state.pitch = parseFloat(slPitch.value);
+        outPitch.textContent = (state.pitch > 0 ? '+' : '') + state.pitch + '°';
+        renderTriptych();
+      });
+
+      // Step 2 controls
+      const slRayZ = document.getElementById('slRayZ');
+      const slRayU = document.getElementById('slRayU');
+      const slNear = document.getElementById('slNear');
+      const outRayZ = document.getElementById('outRayZ');
+      const outRayU = document.getElementById('outRayU');
+      const btnRayCorner = document.getElementById('btnRayCorner');
+      const btnRayCenter = document.getElementById('btnRayCenter');
+      const btnRayNoScale = document.getElementById('btnRayNoScale');
+
+      slRayZ.addEventListener('input', () => { state.rayZ = parseFloat(slRayZ.value); outRayZ.textContent = state.rayZ.toFixed(1) + ' m'; syncParamsBar(); renderRay(); });
+      slRayU.addEventListener('input', () => {
+        state.rayU = parseFloat(slRayU.value);
+        outRayU.textContent = state.rayU.toFixed(2);
+        btnRayCorner.setAttribute('aria-pressed', String(state.rayU >= 0.99));
+        btnRayCenter.setAttribute('aria-pressed', String(state.rayU <= 0.51));
+        renderRay();
+      });
+      slNear.addEventListener('input', () => {
+        state.rayNear = parseFloat(slNear.value);
+        document.getElementById('outNear').textContent = `${state.rayNear.toFixed(1)} m（fov 90°, 1:1）`;
+        renderRay();
+      });
+      btnRayCorner.addEventListener('click', () => { state.rayU = 1.0; slRayU.value = 1.0; outRayU.textContent = '1.00'; btnRayCorner.setAttribute('aria-pressed', 'true'); btnRayCenter.setAttribute('aria-pressed', 'false'); renderRay(); });
+      btnRayCenter.addEventListener('click', () => { state.rayU = 0.5; slRayU.value = 0.5; outRayU.textContent = '0.50'; btnRayCorner.setAttribute('aria-pressed', 'false'); btnRayCenter.setAttribute('aria-pressed', 'true'); renderRay(); });
+      btnRayNoScale.addEventListener('click', () => { state.rayNoScale = !state.rayNoScale; btnRayNoScale.setAttribute('aria-pressed', String(state.rayNoScale)); renderRay(); });
+
+      // Step 3 controls
+      const btnS3Normal = document.getElementById('btnS3Normal');
+      const btnS3NoSat = document.getElementById('btnS3NoSat');
+      btnS3Normal.addEventListener('click', () => { state.s3NoSat = false; btnS3Normal.setAttribute('aria-pressed', 'true'); btnS3NoSat.setAttribute('aria-pressed', 'false'); renderStep3(); });
+      btnS3NoSat.addEventListener('click', () => { state.s3NoSat = true; btnS3Normal.setAttribute('aria-pressed', 'false'); btnS3NoSat.setAttribute('aria-pressed', 'true'); renderStep3(); });
+      document.getElementById('btnS3High').addEventListener('click', () => { state.probeY = 6.0; slS3Y.value = 6.0; outS3Y.textContent = '6.0 m'; state.s3NoSat = true; btnS3Normal.setAttribute('aria-pressed', 'false'); btnS3NoSat.setAttribute('aria-pressed', 'true'); syncParamsBar(); renderStep3(); });
+      document.getElementById('btnS3Low').addEventListener('click', () => { state.probeY = 0.0; slS3Y.value = 0.0; outS3Y.textContent = '0.0 m'; state.s3NoSat = true; btnS3Normal.setAttribute('aria-pressed', 'false'); btnS3NoSat.setAttribute('aria-pressed', 'true'); syncParamsBar(); renderStep3(); });
+      slS3Y.addEventListener('input', () => { state.probeY = parseFloat(slS3Y.value); outS3Y.textContent = state.probeY.toFixed(1) + ' m'; syncParamsBar(); renderStep3(); });
+      slS3Start.addEventListener('input', () => { state.fogStart = parseFloat(slS3Start.value); syncFogSliders(); renderStep3(); });
+      slS3End.addEventListener('input', () => { state.fogEnd = parseFloat(slS3End.value); syncFogSliders(); renderStep3(); });
+      slS3Dens.addEventListener('input', () => { state.fogDensity = parseFloat(slS3Dens.value); syncFogSliders(); renderStep3(); });
+
+      // Step 4 controls
+      const btnBugFix = document.getElementById('btnBugFix');
+      const btnBugBad = document.getElementById('btnBugBad');
+      const slCurveD = document.getElementById('slCurveD');
+      const outCurveD = document.getElementById('outCurveD');
+      btnBugFix.addEventListener('click', () => { state.bugBad = false; btnBugFix.setAttribute('aria-pressed', 'true'); btnBugBad.setAttribute('aria-pressed', 'false'); renderBug(); });
+      btnBugBad.addEventListener('click', () => { state.bugBad = true; btnBugFix.setAttribute('aria-pressed', 'false'); btnBugBad.setAttribute('aria-pressed', 'true'); renderBug(); });
+      slCurveD.addEventListener('input', () => { state.curveD = parseFloat(slCurveD.value); outCurveD.textContent = state.curveD.toFixed(2); renderCurve(); });
+
+      function renderActive() {
+        syncFogSliders();
+        if (state.step === 0) { updateBanner(); renderTriptych(); renderSlice(); }
+        if (state.step === 1) { renderRay(); }
+        if (state.step === 2) { renderStep3(); }
+        if (state.step === 3) { renderBug(); renderCurve(); }
+      }
+
+      renderActive();
+    })();
+  </script>
+</body>
+</html>
