@@ -121,6 +121,7 @@ def main() -> int:
     parser.add_argument("--legacy-palette", action="store_true", help="Skip theme/palette checks for untouched legacy pages")
     parser.add_argument("--allow-migration", action="store_true", help="Allow URP migration/editor checklist headings when explicitly requested")
     parser.add_argument("--quiet-text", action="store_true", help="Omit full extracted step text from stdout")
+    parser.add_argument("--smoke-interact", action="store_true", help="Click visible lab buttons and nudge range/checkbox inputs to verify zero runtime errors and live DOM/canvas updates")
     args = parser.parse_args()
 
     html_file = pathlib.Path(args.html_path).resolve()
@@ -228,6 +229,62 @@ def main() -> int:
             if page.evaluate("document.documentElement.scrollWidth > document.documentElement.clientWidth"):
                 mobile_overflow_steps.append(1)
 
+        interact_summary = "SKIPPED"
+        if args.smoke_interact:
+            page.set_viewport_size({"width": 1440, "height": 960})
+            page.wait_for_timeout(120)
+            snap_js = """() => {
+                const txt = (document.querySelector('main') || document.body).innerText;
+                let sig = txt.length + ':' + txt.slice(0, 200) + ':' + txt.slice(-200);
+                document.querySelectorAll('output').forEach(o => { sig += '|' + o.textContent; });
+                document.querySelectorAll('canvas').forEach(c => {
+                    try {
+                        const ctx = c.getContext('2d');
+                        if (ctx && c.width > 0 && c.height > 0) {
+                            const d = ctx.getImageData(Math.floor(c.width/2), Math.floor(c.height/2), 1, 1).data;
+                            const d2 = ctx.getImageData(Math.floor(c.width/4), Math.floor(c.height*0.75), 1, 1).data;
+                            sig += `|${d[0]},${d[1]},${d[2]},${d2[0]},${d2[1]},${d2[2]}`;
+                        }
+                    } catch (e) {}
+                });
+                return sig;
+            }"""
+            clicked = 0
+            changed = 0
+            labs = page.locator(".lab")
+            for li in range(labs.count()):
+                lab = labs.nth(li)
+                btns = lab.locator("button:visible")
+                for bi in range(min(btns.count(), 4)):
+                    b = btns.nth(bi)
+                    before = page.evaluate(snap_js)
+                    try:
+                        b.click(timeout=1200)
+                        page.wait_for_timeout(80)
+                        clicked += 1
+                        if page.evaluate(snap_js) != before:
+                            changed += 1
+                    except Exception:
+                        pass
+                rng = lab.locator("input[type='range']:visible")
+                if rng.count() > 0:
+                    before = page.evaluate(snap_js)
+                    try:
+                        rng.first.evaluate("""el => {
+                            const mn = parseFloat(el.min || '0'), mx = parseFloat(el.max || '100'), cur = parseFloat(el.value || '0');
+                            el.value = String(Math.abs(cur - mx) > Math.abs(cur - mn) ? (cur + mx) / 2 : (cur + mn) / 2);
+                            el.dispatchEvent(new Event('input', { bubbles: true }));
+                        }""")
+                        page.wait_for_timeout(80)
+                        clicked += 1
+                        if page.evaluate(snap_js) != before:
+                            changed += 1
+                    except Exception:
+                        pass
+            interact_summary = f"PASS (actions={clicked}, changed={changed})"
+            if clicked > 0 and changed == 0:
+                warnings.append("INTERACT_NO_EFFECT: clicked buttons/sliders in .lab but detected zero text/canvas changes")
+
         browser.close()
 
     full_text = "\n".join(out_lines)
@@ -247,6 +304,7 @@ def main() -> int:
     print(f"WARNINGS         : {len(warnings)} {warnings}")
     print(f"DESKTOP_OVERFLOW : {bool(desktop_overflow_steps)} {desktop_overflow_steps}")
     print(f"MOBILE_OVERFLOW  : {bool(mobile_overflow_steps)} {mobile_overflow_steps}")
+    print(f"INTERACT_CHECK   : {interact_summary}")
 
     return 1 if (errors or desktop_overflow_steps or mobile_overflow_steps) else 0
 
