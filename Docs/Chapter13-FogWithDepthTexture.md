@@ -202,7 +202,8 @@ float rawDepth = SampleSceneDepth(viewportUV);
 
 float3 worldPos = ComputeWorldSpacePosition(viewportUV, rawDepth, UNITY_MATRIX_I_VP);
 
-float span = max(abs(_FogEnd - _FogStart), 1e-5);
+// 要求 _FogEnd > _FogStart（防除零且避免设反时意外倒置）
+float span = max(_FogEnd - _FogStart, 1e-5);
 float fogFactor = saturate(((_FogEnd - worldPos.y) / span) * _FogDensity);
 
 half4 col = SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, input.texcoord);
