@@ -510,6 +510,36 @@
       margin-top: 5px;
       line-height: 1.55;
     }
+    .di-how {
+      margin-top: 8px;
+      padding: 8px 10px;
+      background: var(--bg-soft, var(--surface));
+      border: 1px dashed var(--line-strong);
+      border-radius: 6px;
+      font-size: 12.5px;
+      color: var(--ink-2);
+      line-height: 1.55;
+    }
+    .di-how summary {
+      cursor: pointer;
+      font-weight: 700;
+      color: var(--ink);
+      user-select: none;
+    }
+    .di-how ol {
+      margin: 6px 0 0 18px;
+      padding: 0;
+    }
+    .di-how li {
+      margin-bottom: 4px;
+    }
+    .di-how svg {
+      display: block;
+      width: 100%;
+      max-width: 340px;
+      height: auto;
+      margin: 6px 0 4px;
+    }
 
     /* Callout highlight */
     .callout {
@@ -1170,16 +1200,23 @@
             <!-- 5. tan & halfHeight -->
             <div class="pq-card">
               <svg viewBox="0 0 112 78" aria-hidden="true">
-                <polygon points="18,60 76,60 76,18" fill="rgba(52,211,153,0.12)" stroke="var(--ok)" stroke-width="1.8" />
-                <rect x="70" y="54" width="6" height="6" fill="none" stroke="var(--ok)" stroke-width="1.2" />
-                <text x="38" y="72" font-size="8.5" fill="var(--muted)" font-family="monospace">near (邻边)</text>
-                <text x="80" y="41" font-size="8.5" fill="var(--ok)" font-family="monospace">半高</text>
-                <text x="30" y="55" font-size="8.5" fill="var(--amber)" font-family="monospace">45°</text>
+                <!-- 下半边视野（虚线，说明整片视野被劈成上下两半） -->
+                <polygon points="14,40 66,40 66,68" fill="none" stroke="var(--line-strong)" stroke-width="1.2" stroke-dasharray="3,2" />
+                <!-- 上半边直角三角形 C-M-T -->
+                <polygon points="14,40 66,40 66,12" fill="rgba(52,211,153,0.14)" stroke="var(--ok)" stroke-width="1.8" />
+                <rect x="60" y="34" width="6" height="6" fill="none" stroke="var(--ok)" stroke-width="1.2" />
+                <circle cx="14" cy="40" r="2.2" fill="var(--ink)" />
+                <text x="4" y="43" font-size="8.5" fill="var(--ink)" font-family="monospace">C</text>
+                <text x="69" y="43" font-size="8.5" fill="var(--muted)" font-family="monospace">M</text>
+                <text x="69" y="14" font-size="8.5" fill="var(--ok)" font-family="monospace">T</text>
+                <text x="30" y="50" font-size="7.2" fill="var(--muted)" font-family="monospace">near(邻)</text>
+                <text x="69" y="29" font-size="7.5" fill="var(--ok)" font-family="monospace">半高(对)</text>
+                <text x="31" y="36" font-size="7.2" fill="var(--amber)" font-family="monospace">fov/2</text>
               </svg>
               <div>
                 <div class="pq-term">tan(角度) 与 halfHeight</div>
-                忘掉背公式！<code>tan(角度)</code> 就是直角三角形里<strong>“对边 ÷ 邻边”的坡度倍数</strong>。<code>45°</code> 时往前 1 米正好抬高 1 米，所以 <code>tan(45°) = 1</code>。
-                <div class="pq-ex">所以 <code>半高 = near × tan(fov/2)</code>。</div>
+                从侧面看，整片视野是顶角 <code>fov</code> 的等腰三角形，<strong>沿中轴线劈成上下两半</strong>才得到直角三角形 <code>C-M-T</code>（顶角只剩 <code>fov/2</code>）。<code>tan</code> 是直角三角形的<strong>对边 ÷ 邻边</strong>，即 <code>tan(fov/2) = halfHeight ÷ near</code>。
+                <div class="pq-ex">两边同乘 <code>near</code> 移项 → <code>halfHeight = near × tan(fov/2)</code>。</div>
               </div>
             </div>
 
@@ -1316,6 +1353,15 @@
                   <br />halfHeight = near * Mathf.Tan(fov * 0.5f * Deg2Rad);
                 </div>
                 <div id="diCornerVal" class="di-val"></div>
+                <details class="di-how" open>
+                  <summary>这一步怎么来的？把视野从侧面劈一半（3 步）</summary>
+                  <svg id="halfHsvg" viewBox="0 0 310 120" aria-label="相机侧面直角三角形 C-M-T 示意图"></svg>
+                  <ol>
+                    <li><strong>找直角三角形：</strong>站到相机正侧面，整片视野是个顶角为 <code>fov</code> 的等腰三角形（不是直角的）。沿正前方 <code>forward</code> 中轴线<strong>劈成上下对称两半</strong>，上半边就是直角三角形 <code>C-M-T</code>（<code>C</code> 相机、<code>M</code> 近平面中心、<code>T</code> 近平面顶边，直角在 <code>M</code>）。</li>
+                    <li><strong>认清三样东西：</strong>劈半后 <code>C</code> 处的角只剩 <strong><code>fov / 2</code></strong>；挨着它的水平边（<strong>邻边</strong>）<code>C→M = near</code>（已知）；正对着它的竖直边（<strong>对边</strong>）<code>M→T = halfHeight</code>（待求）。</li>
+                    <li><strong>套定义并移项：</strong><code>tan(fov / 2) = 对边 ÷ 邻边 = halfHeight ÷ near</code>，两边同时乘以 <code>near</code> 消掉分母，就得到 <strong><code>halfHeight = near × tan(fov / 2)</code></strong>。<span style="color:var(--muted);">（代码里乘 <code>Deg2Rad</code> 只是因为 <code>fov</code> 单位是度 <code>°</code>，而 <code>Mathf.Tan</code> 只认弧度。）</span></li>
+                  </ol>
+                </details>
                 <div class="di-why"><strong>实际作用：</strong>根据相机视野把屏幕 4 个角换算成米数偏移。试着把 <code>near</code> 改成 <code>0.4</code> 或 <code>1.6</code>，看白线左右移动而最终落点 <code>W</code> 纹丝不动；把 <code>fov</code> 拉到 <code>110°</code>，漏乘 <code>scale</code> 的畸变会剧烈放大！</div>
               </div>
               <div class="deriv-item">
@@ -2162,8 +2208,34 @@ col.rgb = <span class="cl-fn">lerp</span>(col.rgb, _FogColor.rgb, fogFactor);
         rctx.fillText('相机 C(0,3,0)', ox + 6, slope < 0 ? toY(camY) - 10 : toY(camY) + 18);
 
         // 4 Derivation readouts
+        const halfFovDeg = (fov * 0.5).toFixed(1).replace(/\.0$/, '');
         document.getElementById('diCornerVal').textContent =
-          `halfHeight = ${near.toFixed(1)} × ${tanHalf.toFixed(2)} = ${halfH.toFixed(2)} m → corner = (0, ${ryOnNear.toFixed(2)}, ${near.toFixed(2)})，|corner| = ${cLen.toFixed(3)}`;
+          `fov/2 = ${halfFovDeg}° → tan(${halfFovDeg}°) = ${tanHalf.toFixed(2)} → halfHeight = ${near.toFixed(1)} × ${tanHalf.toFixed(2)} = ${halfH.toFixed(2)} m → corner = (0, ${ryOnNear.toFixed(2)}, ${near.toFixed(2)})，|corner| = ${cLen.toFixed(3)}`;
+
+        // Mini C-M-T right-triangle SVG synced to near & fov (true aspect angle)
+        const hhSvg = document.getElementById('halfHsvg');
+        if (hhSvg) {
+          const cx0 = 26, cy0 = 60;
+          const scalePx = Math.min(96 / Math.max(near, 0.01), 46 / Math.max(halfH, 0.01));
+          const dx = Math.max(30, near * scalePx);
+          const dy = Math.max(18, halfH * scalePx);
+          const mx = cx0 + dx, ty = cy0 - dy, by = cy0 + dy;
+          const angR = Math.min(18, dx * 0.42);
+          const angRad = fov * 0.5 * Math.PI / 180;
+          const ax = cx0 + angR * Math.cos(angRad), ay = cy0 - angR * Math.sin(angRad);
+          hhSvg.innerHTML =
+            `<polygon points="${cx0},${cy0} ${mx},${cy0} ${mx},${by}" fill="none" stroke="var(--line-strong)" stroke-width="1.2" stroke-dasharray="3,2"/>` +
+            `<polygon points="${cx0},${cy0} ${mx},${cy0} ${mx},${ty}" fill="rgba(52,211,153,0.14)" stroke="var(--ok)" stroke-width="1.8"/>` +
+            `<path d="M ${cx0 + angR},${cy0} A ${angR},${angR} 0 0,0 ${ax.toFixed(1)},${ay.toFixed(1)}" fill="none" stroke="var(--amber)" stroke-width="1.4"/>` +
+            `<rect x="${mx - 7}" y="${cy0 - 7}" width="7" height="7" fill="none" stroke="var(--ok)" stroke-width="1.2"/>` +
+            `<circle cx="${cx0}" cy="${cy0}" r="2.8" fill="var(--ink)"/>` +
+            `<text x="${cx0 - 15}" y="${cy0 + 4}" font-size="11" fill="var(--ink)" font-family="monospace">C</text>` +
+            `<text x="${cx0 + angR + 3}" y="${cy0 - 4}" font-size="9.5" fill="var(--amber)" font-family="monospace">${halfFovDeg}°</text>` +
+            `<text x="${mx + 6}" y="${ty + 3}" font-size="10.5" fill="var(--ok)" font-family="monospace">T (近平面顶边)</text>` +
+            `<text x="${mx + 6}" y="${(cy0 + ty) * 0.5 + 4}" font-size="10.5" fill="var(--ok)" font-family="monospace">对边 halfHeight=${halfH.toFixed(2)}</text>` +
+            `<text x="${mx + 6}" y="${cy0 + 4}" font-size="10.5" fill="var(--muted)" font-family="monospace">M (直角90°) · 邻边 near=${near.toFixed(1)}</text>` +
+            `<text x="${mx + 6}" y="${(cy0 + by) * 0.5 + 4}" font-size="9.5" fill="var(--muted)" font-family="monospace">下半视野 (对称 ${halfFovDeg}°)</text>`;
+        }
         document.getElementById('diRayVal').textContent = labD.bad
           ? `未乘 scale：ray = (0, ${stepY.toFixed(3)}, ${stepZ.toFixed(3)})（每步前向只有 ${stepZ.toFixed(3)} < 1 m！）`
           : `scale = ${cLen.toFixed(3)} / ${near.toFixed(1)} = ${scale.toFixed(3)} → ray = (0, ${stepY.toFixed(3)}, 1.000)`;

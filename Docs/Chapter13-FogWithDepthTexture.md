@@ -83,7 +83,7 @@ flowchart LR
 2. **`near`（近平面）与 `far`（远平面）**：太贴近镜片的东西会被切掉不画，那块最近开始画画的透明“玻璃框”离镜头的距离就是 `near`（Unity 默认 `0.3 m`，本节为了好算设 `1.0 m`）；太远切掉的地方叫 `far`。
 3. **`fov`（竖直视野角，Field of View）**：像手机拍照的广角/长焦，表示镜头**上下能张开看多宽的角度**（`90°` 像广角，`30°` 像望远镜）。`fov / 2` 是从正中往上抬的一半角度。
 4. **`aspect`（画面宽高比）**：就是屏幕有多“扁”（宽度 ÷ 高度）。例如 `1920 × 1080` 的屏幕 `aspect ≈ 1.78`，正方形屏幕 `aspect = 1.0`。算出半高后，乘以 `aspect` 就立刻得到半宽。
-5. **`tan(角度)`（正切）与 `halfHeight`（半高）**：忘掉背公式，`tan(角度)` 就是直角三角形里**“对边 ÷ 邻边”的坡度倍数**。`45°` 时往前走 `1 m` 正好抬高 `1 m`，所以 `tan(45°) = 1`。因此 `halfHeight = near × tan(fov / 2)` 就是“往前多远 × 抬头坡度 = 玻璃框上半截有多高”。
+5. **`tan(角度)`（正切）与 `halfHeight`（半高）**：从相机正侧面看，整片视野是一个顶角为 `fov` 的等腰三角形；沿正前方中轴线把它**劈成上下对称两半**，上半边才是一个直角三角形（顶角只剩 `fov / 2`）。`tan` 就是直角三角形里**“对边 ÷ 邻边”的坡度倍数**，即 `tan(fov / 2) = halfHeight ÷ near`，两边同乘 `near` 移项就得到 `halfHeight = near × tan(fov / 2)`（详细 3 步推导见下文第 2 节）。
 6. **`linearDepth`（线性垂直深度）**：深度图原始存的数字 `d` 像被压扁的弹簧（近密远疏），`LinearEyeDepth(d)` 把它拉直成米数。**最关键**：它是物体到相机所在竖直平面的**垂直距离（直角边）**，不是斜着拉卷尺的斜线距离！
 7. **`|v|`（模长）与 `Normalize()`（归一化）**：`|corner|` 就是用勾股定理量这根箭头的**实际长度**；`Normalize()` 是**方向不变、把长度强行剪成刚好 1 米**（把每个分量都除以原长）。
 8. **`W`、`v` 与 `saturate()`**：`W` 是待求的 3D 世界坐标点，`W.y` 是它的海拔高度；`v` 是像素在屏幕上的上下位置（`0` = 底边，`1` = 顶边）；`saturate()` 是上下限夹子，小于 `0` 夹成 `0`，大于 `1` 夹成 `1`。
@@ -100,9 +100,41 @@ flowchart LR
 
 $$W = C + z \cdot \vec{r}$$
 
-### 2. 为什么角射线必须乘 `scale = |corner| / near`？
+### 2. 先算 `halfHeight`，再算为什么角射线必须乘 `scale = |corner| / near`
 
-先算出从相机出发、指向近平面右上角的向量 $\vec{v}_{\text{TR}}$：
+#### 2.1 `halfHeight = near × tan(fov / 2)` 是怎么来的？（3 步）
+
+想算近平面四个角的坐标，必须先知道近平面从正中心到上边缘有多高（`halfHeight`）。站到相机**正侧面**看过去：
+
+```text
+                T（近平面上边缘）
+              ／|
+            ／  |  对边 = halfHeight（待求）
+          ／    |
+        ／fov/2 |
+C（相机）───────M（近平面中心，直角 90°）  ← 沿 forward 劈成上下两半
+        ＼      :
+          ＼    :  下半视野（对称，同样是 fov/2）
+            ＼  :
+              ＼:
+                B（近平面下边缘）
+```
+
+1. **为什么劈一半？** 整片上下视野是一个顶角为 `fov` 的**等腰三角形**（不是直角三角形，不能直接套 `tan`）。沿相机正前方中轴线 `forward` 把它劈成上下对称两半，上半边就是**直角三角形 `C-M-T`**（因为近平面垂直于 `forward`，所以直角在 `M` 处）。
+2. **数清已知与待求**：
+   - `C` 处的夹角只剩一半：`fov / 2`（已知）；
+   - 挨着这个角的水平边（**邻边**）：`C → M = near`（已知，相机到近平面中心的距离）；
+   - 正对着这个角的竖直边（**对边**）：`M → T = halfHeight`（待求）。
+3. **套 `tan` 定义并移项**：
+
+$$\tan\!\left(\frac{\text{fov}}{2}\right) = \frac{\text{对边}}{\text{邻边}} = \frac{\text{halfHeight}}{\text{near}} \xrightarrow{\text{两边同乘 near}} \text{halfHeight} = \text{near} \cdot \tan\!\left(\frac{\text{fov}}{2}\right)$$
+
+> **快速验算**：① `near = 1 m, fov = 90°` → 劈半得 `45°`（等腰直角三角形，`tan(45°) = 1`）→ `halfHeight = 1 × 1 = 1 m`；② `near = 1 m, fov = 60°` → 劈半得 `30°`（`tan(30°) ≈ 0.577`）→ `halfHeight ≈ 0.577 m`。
+> **代码对应**：[FogWithDepthTexture.cs](../Assets/Scripts/Chapter13/FogWithDepthTexture.cs#L65) 写成 `near * Mathf.Tan(fov * 0.5f * Mathf.Deg2Rad)`，其中 `fov * 0.5f` 就是 `fov / 2`，多乘一个 `Mathf.Deg2Rad`（即 $\pi / 180$）是因为 Unity 面板的 `fov` 是**角度制**，而 `Mathf.Tan` 只认**弧度制**。
+
+#### 2.2 为什么角射线必须乘 `scale = |corner| / near`？
+
+有了 `halfHeight`，乘以宽高比 `aspect` 得半宽，就能拼出从相机出发、指向近平面右上角的向量 $\vec{v}_{\text{TR}}$：
 
 $$\text{halfHeight} = n \cdot \tan\!\left(\frac{\text{fov}}{2}\right), \qquad \vec{v}_{\text{TR}} = n \cdot \text{forward} + \text{halfHeight} \cdot \text{up} + (\text{halfHeight} \cdot \text{aspect}) \cdot \text{right}$$
 
