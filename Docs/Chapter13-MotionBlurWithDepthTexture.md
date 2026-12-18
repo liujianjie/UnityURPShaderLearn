@@ -156,7 +156,9 @@ $$P_{\text{prev}} = M_{\text{VP,prev}} \cdot W, \qquad H_{\text{prev}} = \frac{P
 
 ### 3. `_BlitScaleBias.xy` 折算、等分步距与 `clamp` 防黑边
 
-URP 的 `_BlitTexture` 动态缩放时右上角常带未使用黑边留白，有效画面只占 $[0, S_{\text{bias}}]$（例：$S_{\text{bias}} = (0.78, 0.78)$）。因此采样前先乘 $S_{\text{bias}}$，把总跨度固定为 $2 \cdot \vec{v}_{\text{tex}} \cdot \text{BlurSize}$ 再按 $(N - 1)$ 等分（加 `N` 只插密、不拉长拖尾），每步用 `clamp` 拦住越界点防止采到黑边 `(0,0,0)`：
+> **先交代前提：`_BlitScaleBias` 是什么？** 它是 `Blit.hlsl` 预声明的 `float4(scaleX, scaleY, biasX, biasY)`，调用 `Blitter.BlitCameraTexture` 时由 URP 自动填入，无需自己声明或传值。其中 **`.xy` 是当前有效画面占整张 `_BlitTexture` 显存贴图的宽/高比例**（未缩放时为 `(1, 1)`），**`.zw` 是起点偏移**（`BlitCameraTexture` 自动补 `(0, 0)`）。URP 的 `RTHandle` 显存池采用“只扩不缩”策略（如先开 `1920×1080`，缩窗或开动态分辨率到 `78%` 时，有效画面只画在 `[0, 0.78]` 内，外侧留白），而 `Vert()` 已经把 `input.texcoord` 算成了 `uv × .xy + .zw`（源码细节见 [Unity 与 Shader 实践：`_BlitScaleBias` 详解](Unity-Shader-Practice.md#blit-scale-bias)）。
+
+记 $S_{\text{bias}} = \text{\_BlitScaleBias.xy}$（例：$(0.78, 0.78)$）。起点 `input.texcoord` 已经在贴图内框 $[0, S_{\text{bias}}]$ 里，但上面算出的速度 $\vec{v}$ 还在整屏 $[0, 1]$ 尺子上——因此采样前先把 $\vec{v}$ 乘以 $S_{\text{bias}}$ 换算到同一把尺子（速度是偏移向量，只缩放不加 `.zw`），再把总跨度固定为 $2 \cdot \vec{v}_{\text{tex}} \cdot \text{BlurSize}$ 按 $(N - 1)$ 等分（加 `N` 只插密、不拉长拖尾），每步用 `clamp` 拦住越界点防止采到 `u > .x` 或 `v > .y` 的黑边留白 `(0,0,0)`：
 
 $$\vec{v}_{\text{tex}} = \vec{v} \cdot S_{\text{bias}}, \qquad \Delta\text{uv} = \frac{2 \cdot \vec{v}_{\text{tex}} \cdot \text{BlurSize}}{N - 1}, \qquad \text{uv}_k^{\text{safe}} = \operatorname{clamp}(\text{uv}_0 + k \cdot \Delta\text{uv},\; 0,\; S_{\text{bias}})$$
 

@@ -115,8 +115,9 @@ public class MotionBlurWithDepthTextureFeature : ScriptableRendererFeature
                 cmd.SetGlobalInt(SampleCountId, m_Volume.sampleCount.value);
                 cmd.SetGlobalFloat(MaxVelocityId, m_Volume.maxVelocity.value);
 
-                // BlitCameraTexture 自动将源图 cameraColor 绑给 _BlitTexture，并将目标 m_Temp 设为 SV_Target 画布；
-                // Pass 0 读取深度反推每像素速度，在 cameraColor 上沿速度方向多次采样求平均写入 m_Temp。
+                // BlitCameraTexture 自动完成三项隐式接线：
+                //   cameraColor -> _BlitTexture，source 的 rtHandleScale.xy -> _BlitScaleBias.xy（.zw 补 0，未缩放时为 (1,1,0,0)），
+                //   m_Temp -> SV_Target 画布；Pass 0 读取深度反推速度，沿速度方向多次采样求平均写入 m_Temp。
                 Blitter.BlitCameraTexture(cmd, cameraColor, m_Temp, m_Material, 0);
 
                 // 不传材质 = URP 内置纯拷贝，将模糊结果写回 cameraColor 上屏。

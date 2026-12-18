@@ -968,6 +968,8 @@ float speed = length(velocity);
 if (speed &gt; _Chapter13MaxVelocity) velocity *= _Chapter13MaxVelocity / speed;
 
 // 4. 折算到 _BlitTexture 有效内框，沿速度线均匀采样 N 次并用 clamp 防黑边
+//    注：_BlitScaleBias 是 Blit.hlsl 预声明的 float4(scaleX, scaleY, biasX, biasY)，
+//    由 Blitter.BlitCameraTexture 自动写入（.xy 为有效画面占显存贴图比例，未缩放时为 (1,1)，.zw 为 0）
 int count = max(_Chapter13SampleCount, 2);
 float2 texVelocity = velocity * _BlitScaleBias.xy;
 float2 stepUV = (2.0 * texVelocity * _Chapter13BlurSize) / (count - 1);
@@ -991,6 +993,6 @@ return half4(sum / count, 1.0);</pre>
   </main>
 
   <script src="assets/three-shadowlab.js"></script>
-  <script src="assets/chapter13-depth-motionblur-3d.js?v=7"></script>
+  <script src="assets/chapter13-depth-motionblur-3d.js?v=8"></script>
 </body>
 </html>

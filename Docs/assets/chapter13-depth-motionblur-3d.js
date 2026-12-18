@@ -59,8 +59,8 @@ if (speed > _Chapter13MaxVelocity)
     {
       badge: 'STEP 4 / 4 · _BlitScaleBias & clamp 采样',
       title: '为什么要乘 _BlitScaleBias.xy，且每次循环都 clamp？',
-      lead: 'URP 的 _BlitTexture 右上角常有黑边留白：速度先乘 _BlitScaleBias.xy 缩进有效内框，再按 N−1 等分迈步并用 clamp 把越界点按在边界上，绝不采黑边。',
-      premise: '',
+      lead: '两把尺子要先对齐：速度 v 还在 [0, 1] 整屏视口尺子上，而 _BlitTexture 里有效画面只占 [0, _BlitScaleBias.xy]（其余是 RTHandle 留白）。把 v 乘 _BlitScaleBias.xy 换算进内框，再按 N−1 等分迈步并用 clamp 拦在内框边界，才不会迈错步长或采到黑边。',
+      premise: '<b>什么是 <code>_BlitScaleBias</code>？</b>它是 <code>Blit.hlsl</code> 预声明的 <code>float4(scaleX, scaleY, biasX, biasY)</code>，无需自己声明或赋值——调用 <code>Blitter.BlitCameraTexture</code> 时，URP 自动把有效画面占整张显存贴图的宽/高比例写入 <code>.xy</code>（未缩放时为 <code>(1, 1)</code>），<code>.zw</code> 补 <code>(0, 0)</code> 偏移。因 URP 的 <code>RTHandle</code> 显存池只扩不缩（如先开 1920×1080，缩窗/动态分辨率到 78% 时只画 <code>[0, 0.78]</code> 内框，外侧留白），<code>Vert()</code> 已先算出 <code>input.texcoord = uv × .xy + .zw</code>。',
       mechTitle: '_BlitTexture 显存黑边 vs 有效内框 · for 迈步与 clamp 撞墙弹回',
       mechHeight: 316,
       codeTitle: '本步核心代码（折算贴图步距 + for 循环 + clamp 防黑边）',
@@ -1747,7 +1747,7 @@ for (int it = 1; it < count; it++) {
         </div>
         <div class="whatif-row">
           <label class="inline-slider">
-            <span>_BlitScaleBias.xy</span>
+            <span>_BlitScaleBias.xy（有效占比）</span>
             <input id="slBlitScale" type="range" min="0.65" max="1.00" step="0.01" value="${state.blitScale.toFixed(2)}" />
             <output id="outBlitScale">${state.blitScale.toFixed(2)}</output>
           </label>
@@ -1820,7 +1820,7 @@ for (int it = 1; it < count; it++) {
       `<span><b>当前 UV：</b>(${trace.uv.x.toFixed(3)}, ${trace.uv.y.toFixed(3)})</span>` +
       `<span><b>距镜头深度：</b>w_c = ${wcStr} m</span>` +
       `<span><b>横移：</b>ΔX = ${s2(state.camDx)} m</span>` +
-      `<span><b>参数：</b>N=${state.sampleCount} · _BlurSize=${state.blurSize.toFixed(2)} · _MaxVel=${state.maxVelocity.toFixed(2)} · _BlitScaleBias=${state.blitScale.toFixed(2)}</span>`;
+      `<span><b>参数：</b>N=${state.sampleCount} · _BlurSize=${state.blurSize.toFixed(2)} · _MaxVel=${state.maxVelocity.toFixed(2)} · _BlitScaleBias.xy=${state.blitScale.toFixed(2)}</span>`;
 
     stepCounter.textContent = `${state.step + 1} / 4`;
     btnPrev.disabled = state.step === 0;
@@ -1955,12 +1955,12 @@ for (int it = 1; it < count; it++) {
 
       html += fvCard(
         1,
-        '折算进有效内框，并按 (N − 1) 等分单步步距',
-        `<i>v</i><sub>tex</sub> = <i>v</i> · <i>S</i><sub>bias</sub> , &nbsp; Δuv = ${frac('2 · <i>v</i><sub>tex</sub> · BlurSize', '<i>N</i> − 1')}`,
-        `起点 uv<sub>0</sub> = (${trace.uv.x.toFixed(3)}, ${trace.uv.y.toFixed(3)}) × ${sc.toFixed(2)} = (${trace.texStart.x.toFixed(3)}, ${trace.texStart.y.toFixed(3)})<br>` +
+        '把 [0, 1] 速度折算进有效内框，并按 (N − 1) 等分步距',
+        `<i>S</i><sub>bias</sub> = _BlitScaleBias.xy , &nbsp; uv<sub>0</sub> = viewportUV · <i>S</i><sub>bias</sub> , &nbsp; <i>v</i><sub>tex</sub> = <i>v</i> · <i>S</i><sub>bias</sub> , &nbsp; Δuv = ${frac('2 · <i>v</i><sub>tex</sub> · BlurSize', '<i>N</i> − 1')}`,
+        `起点 uv<sub>0</sub>（即 Vert() 已算好的 <code>input.texcoord</code>）= (${trace.uv.x.toFixed(3)}, ${trace.uv.y.toFixed(3)}) × ${sc.toFixed(2)} = (${trace.texStart.x.toFixed(3)}, ${trace.texStart.y.toFixed(3)})<br>` +
         `<i>v</i><sub>tex</sub> = (${s3(trace.vel.x)}, ${s3(trace.vel.y)}) × ${sc.toFixed(2)} = (${s3(trace.texVel.x)}, ${s3(trace.texVel.y)})<br>` +
         `Δuv = ${frac(`2 × (${s3(trace.texVel.x)}, ${s3(trace.texVel.y)}) × ${state.blurSize.toFixed(2)}`, `${N} − 1`)} = (<span class="em">${s3(trace.stepUV.x)}</span>, <span class="em">${s3(trace.stepUV.y)}</span>)`,
-        `总跨度锁定为 <code>2·v_tex·BlurSize</code>：调高 <code>N</code> 只会把步距 <code>Δuv</code> 变小、点排更密，不拉长尾巴。`
+        `速度是偏移向量，只乘 <code>.xy</code> 缩放、不加 <code>.zw</code> 偏移；总跨度锁定为 <code>2·v_tex·BlurSize</code>，调高 <code>N</code> 只会把步距 <code>Δuv</code> 变小、点排更密，不拉长尾巴。`
       );
 
       const rows = trace.samples.map((s, k) => {

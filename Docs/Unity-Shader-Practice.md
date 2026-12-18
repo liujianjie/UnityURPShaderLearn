@@ -141,7 +141,36 @@ URP 14.0.12 的材质转换器按 Shader 声明名匹配，内置规则会把 `L
 对照 URP Core 14.0.12 `Runtime/Utilities/Blitter.cs`（L397–L403、L258–L263），调用 `Blitter.BlitCameraTexture(cmd, source, destination, loadAction, storeAction, material, pass)` 时内部固定完成 3 步接线：
 
 1. **绑定输出画布（`destination` → `SV_Target` / `Blend`）**：调用 `CoreUtils.SetRenderTarget(cmd, destination, loadAction, storeAction, ...)`，把第 3 个参数设成 GPU 当前渲染目标。因此 Shader 里片元函数的 `: SV_Target` 返回值和硬件 `Blend` 读取的旧值 `Dst`，全部自动对应到 `destination`。
-2. **绑定输入源图（`source` → `_BlitTexture`）**：调用 `s_PropertyBlock.SetTexture("_BlitTexture", source)`，把第 2 个参数强行绑到固定名字 `_BlitTexture`（同时设置 `_BlitScaleBias` 处理视口缩放）。因此 Shader 引入 `Blit.hlsl` 后直接采样 `_BlitTexture` 就能读到 `source`，不需要自己传材质贴图属性。
+2. **绑定输入源图（`source` → `_BlitTexture`）**：调用 `s_PropertyBlock.SetTexture("_BlitTexture", source)`，把第 2 个参数强行绑到固定名字 `_BlitTexture`（同时设置 [`_BlitScaleBias`](#blit-scale-bias) 处理视口缩放）。因此 Shader 引入 `Blit.hlsl` 后直接采样 `_BlitTexture` 就能读到 `source`，不需要自己传材质贴图属性。
 3. **画全屏三角形触发指定 Pass（`material` + `pass` → `Vert` + `Frag`）**：调用 `DrawTriangle(cmd, material, pass)` 画一个铺满目标画布的大三角形，按 `pass` 下标（从 `0` 开始）选中 Shader 中对应的 `Pass` 块，由 `Blit.hlsl` 的 `Vert` 生成全屏 `0~1` UV，驱动片元着色器跑遍每一个像素。
 
 至于自定义的数值参数（如模糊强度 `_Chapter12MotionBlurAmount`），则由 C# 在调用 `BlitCameraTexture` 前用 `cmd.SetGlobalFloat(...)` 写进命令流，由 Shader 里的同名全局变量接收。
+
+<a id="blit-scale-bias"></a>
+## `_BlitScaleBias`（尤其是 `.xy`）是什么？从哪来、为什么会小于 1？
+
+**`_BlitScaleBias` 是 URP `Blit.hlsl` 预声明的一个 `float4(scaleX, scaleY, biasX, biasY)` 缩放偏移向量，用来告诉 Shader“当前有效画面实际占整张 `_BlitTexture` 显存贴图的哪一块”。** 它和 `_BlitTexture` 一样，**不需要你在自己的 Shader 里声明，也不需要在 C# 里手动传值**。
+
+1. **4 个分量分别是什么**：
+   - **`.xy`（Scale，缩放比例）**：有效画面在宽、高方向上各占整张 `_BlitTexture` 显存贴图的比例（范围通常在 `(0, 1]`）。没有动态缩放时就是 `(1, 1)`，即整张贴图都画满了。
+   - **`.zw`（Bias，起始偏移）**：有效画面左下角/起点的 UV 偏移。调用常规 `Blitter.BlitCameraTexture` 时自动为 `(0, 0)`；只有调用显式传入 `Vector4 scaleBias` 的重载（如裁切子区域）时才可能非零。
+2. **谁声明、谁赋值（URP Core 14.0.12 源码）**：
+   - **声明与顶点使用**（`Packages/com.unity.render-pipelines.core/Runtime/Utilities/Blit.hlsl` L13、L58）：
+     ```hlsl
+     uniform float4 _BlitScaleBias;
+     // Vert() 内部：
+     output.texcoord = uv * _BlitScaleBias.xy + _BlitScaleBias.zw;
+     ```
+   - **自动赋值**（`Runtime/Utilities/Blitter.cs` L377–383、L258–263）：
+     ```csharp
+     Vector2 viewportScale = source.useScaling
+         ? new Vector2(source.rtHandleProperties.rtHandleScale.x, source.rtHandleProperties.rtHandleScale.y)
+         : Vector2.one;
+     BlitTexture(cmd, source, viewportScale, material, pass); // Vector2 隐式转 Vector4，.zw 自动补 0
+     ```
+3. **为什么 `.xy` 会小于 1（为什么显存里有留白）**：
+   - URP 的 `RTHandle` 为避免在**拖动 Game 窗口大小、开启 Dynamic Resolution（动态分辨率）、调整 Render Scale 或切换相机尺寸**时反复销毁重建 GPU 显存，采用“**只扩不缩**”策略。
+   - 例如显存池先按 `1920×1080` 开了一张贴图，后来窗口缩成 `1498×842`（约 `78%`）：URP 不会重新分配小贴图，而是继续复用 `1920×1080` 的大贴图，只把画面画在 `[0, 0.78] × [0, 0.78]` 内，`u > 0.78` 或 `v > 0.78` 的区域是未使用的留白（可能是黑色 `(0, 0, 0)` 或旧帧残留）。此时 `_BlitScaleBias = (0.78, 0.78, 0, 0)`。
+4. **写后处理 Shader 时的两条直接推论**：
+   - **速度/偏移向量只乘 `.xy`，不加 `.zw`**：`viewportUV` 与 `velocity` 都在整屏 `[0, 1]` 尺子上，而 `input.texcoord` 已被 `Vert()` 缩进了 `[0, .xy]`。偏移量是“差值向量”，只受缩放影响不受平移影响（例：`.xy = 0.78` 时，全屏速度 `0.10` 对应贴图位移 `0.10 × 0.78 = 0.078`）。
+   - **采样越界必须手动 `clamp(..., 0, _BlitScaleBias.xy)`**：采样器 `sampler_LinearClamp` 只知道整张贴图的 `[0, 1]` 外框，不知道 `0.78` 才是有效画面边界；不手动钳制就会踩进留白黑边。

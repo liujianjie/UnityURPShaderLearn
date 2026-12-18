@@ -10,6 +10,10 @@ Shader "Unity Shaders Book/Chapter 13/Motion Blur With Depth Texture (URP)"
         // 提供 _CameraDepthTexture 声明与 SampleSceneDepth()，自动适配 XR/多平台深度纹理格式。
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
         // Blit.hlsl 隐式提供全屏三角形 Vert / Varyings（input.texcoord）、_BlitTexture（当前源图）与 _BlitScaleBias。
+        // _BlitScaleBias 是 uniform float4(scaleX, scaleY, biasX, biasY)，无需手动声明或赋值：
+        //   调用 Blitter.BlitCameraTexture 时，URP 自动把 source.rtHandleProperties.rtHandleScale.xy 写入 .xy，.zw 补 (0, 0)。
+        //   URP 的 RTHandle 显存池只扩不缩（缩窗/动态分辨率时只画 [0, .xy] 一角，未缩放时为 (1, 1)），
+        //   Vert() 内部已按 uv * .xy + .zw 算好 input.texcoord（即落在有效内框里）。
         #include "Packages/com.unity.render-pipelines.core/Runtime/Utilities/Blit.hlsl"
 
         float4x4 _Chapter13CurrentVPInverse;
@@ -22,8 +26,8 @@ Shader "Unity Shaders Book/Chapter 13/Motion Blur With Depth Texture (URP)"
         {
             UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
 
-            // viewportUV 严格落在 [0, 1] 视口范围，供深度采样与世界坐标反推使用；
-            // 若直接拿 input.texcoord 去反推，当 RTHandle 存在动态缩放留白（_BlitScaleBias.xy < 1）时会算偏屏幕位置。
+            // viewportUV 严格落在 [0, 1] 整屏视口尺子，供深度采样与世界坐标反推使用；
+            // input.texcoord 已被 Vert() 乘过 _BlitScaleBias.xy（落在 [0, .xy] 贴图尺子），当 .xy < 1 时直接拿它反推会算偏屏幕位置。
             float2 viewportUV = input.positionCS.xy / _ScaledScreenParams.xy;
 
             float depth = SampleSceneDepth(viewportUV);
@@ -49,7 +53,8 @@ Shader "Unity Shaders Book/Chapter 13/Motion Blur With Depth Texture (URP)"
                 velocity *= _Chapter13MaxVelocity / speed;
             }
 
-            // 将视口 UV 速度折算到 _BlitTexture 实际纹理坐标（兼容 RTHandle 缩放），
+            // 尺子换算：velocity 是 [0, 1] 视口位移，而 sampleUV 在 [0, _BlitScaleBias.xy] 贴图内框里，
+            // 须乘 .xy 折算（方向向量只缩放不加 .zw；例：.xy = 0.78 时，全屏 0.10 对应贴图 0.078）。
             // 总拖尾跨度固定为 2 * velocity * blurSize 并按 (N - 1) 等分：
             //   - 例：N=3 时 3 个落点为 0、+1*v*s、+2*v*s，与《入门精要》原书一致；
             //   - 拉高 N 到 7 时总长度不变、步距缩为 1/3，可将 3 点离散重影融成平滑拖尾。
@@ -62,7 +67,7 @@ Shader "Unity Shaders Book/Chapter 13/Motion Blur With Depth Texture (URP)"
             for (int it = 1; it < count; it++)
             {
                 sampleUV += stepUV;
-                // 钳制在 _BlitScaleBias.xy 内，既防越出屏幕边缘又防采到 RTHandle 右上角未使用的黑边留白。
+                // 钳制在 _BlitScaleBias.xy 内：sampler_LinearClamp 只拦到 1.0，拦不住 u > .x 或 v > .y 的 RTHandle 留白黑边。
                 float2 clampedUV = clamp(sampleUV, float2(0.0, 0.0), _BlitScaleBias.xy);
                 sum += SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, clampedUV).rgb;
             }
