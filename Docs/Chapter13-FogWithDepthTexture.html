@@ -597,6 +597,74 @@
       cursor: pointer;
     }
 
+    /* Expandable zero-prerequisite visual glossary before Layer 2 math */
+    details.prereq-box {
+      background: var(--surface);
+      border: 1px solid var(--accent-line);
+      border-radius: var(--r-lg);
+      overflow: hidden;
+    }
+    details.prereq-box summary {
+      padding: 14px 18px;
+      background: var(--accent-soft);
+      color: var(--ink);
+      font-size: 14.5px;
+      font-weight: 700;
+      cursor: pointer;
+      list-style: none;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    details.prereq-box summary::-webkit-details-marker { display: none; }
+    details.prereq-box summary .pq-hint {
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--accent-hi);
+    }
+    .prereq-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      padding: 16px;
+    }
+    .pq-card {
+      display: grid;
+      grid-template-columns: 112px minmax(0, 1fr);
+      gap: 12px;
+      align-items: center;
+      padding: 12px;
+      background: var(--code-bg);
+      border: 1px solid var(--line-soft);
+      border-radius: var(--r-md);
+      font-size: 13px;
+      line-height: 1.62;
+      color: var(--ink-2);
+    }
+    .pq-card svg {
+      width: 112px;
+      height: 78px;
+      display: block;
+      background: var(--canvas);
+      border: 1px solid var(--line-soft);
+      border-radius: 6px;
+      flex-shrink: 0;
+    }
+    .pq-card .pq-term {
+      font-family: var(--mono);
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink);
+      margin-bottom: 3px;
+    }
+    .pq-card .pq-ex {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+
     /* Interactive code editor box */
     .code-panel {
       background: var(--code-bg);
@@ -783,14 +851,15 @@
     }
 
     @media (max-width: 960px) {
-      .split-2, .split-code, .split-eq, .role-grid { grid-template-columns: 1fr; }
+      .split-2, .split-code, .split-eq, .role-grid, .prereq-grid { grid-template-columns: 1fr; }
       .flow-strip { grid-template-columns: 1fr; }
       .flow-arrow { transform: rotate(90deg); margin: -4px 0; }
       .ts-row { grid-template-columns: 64px 42px minmax(0, 1fr) 72px; }
       .ts-desc { display: none; }
     }
     @media (max-width: 620px) {
-      .triptych, .mix-strip { grid-template-columns: 1fr; }
+      .triptych, .mix-strip, .pq-card { grid-template-columns: 1fr; }
+      .pq-card svg { width: 100%; max-width: 180px; height: auto; }
       .lab { padding: 14px; }
       .back-links { display: none; }
       .inline-slider input[type="range"] { width: 110px; }
@@ -1014,7 +1083,159 @@
       <div class="prose">
         <div class="layer-badge">LAYER 02 <span class="tag">数学与常数身世 · 进阶选读</span></div>
         <h2>为什么斜角射线必须乘 <code>scale</code>？一步步推出来</h2>
-        <p class="layer-lead">上一层我们说“顺着视线走对应米数就能拿到世界坐标”，但这里藏着一个极容易踩的几何陷阱：深度图给的是<strong>垂直距离</strong>，不是斜线距离。</p>
+        <p class="layer-lead">这一层会用到几个 3D 相机里常见的英文词（如 <code>fov</code>、<code>aspect</code>、<code>near</code>、<code>forward</code>、<code>linearDepth</code>）。<strong>没学过或忘了很正常</strong>——先花 2 分钟扫一眼下面的配图词典，再往下读就会轻松很多。</p>
+      </div>
+
+      <!-- ZERO-PREREQUISITE VISUAL GLOSSARY (EXPANDABLE) -->
+      <div class="lab-wrap" style="margin-top:16px;">
+        <details class="prereq-box" open>
+          <summary>
+            <span>扩展阅读：读公式前先认全 8 个名词（零基础配图 · 2 分钟）</span>
+            <span class="pq-hint">点击展开 / 折叠</span>
+          </summary>
+          <div class="prereq-grid">
+            <!-- 1. C, forward, up, right -->
+            <div class="pq-card">
+              <svg viewBox="0 0 112 78" aria-hidden="true">
+                <circle cx="34" cy="48" r="5" fill="var(--ink)" />
+                <text x="16" y="64" font-size="10" fill="var(--ink)" font-family="monospace">C</text>
+                <line x1="34" y1="48" x2="88" y2="48" stroke="var(--cyan)" stroke-width="2.4" />
+                <polygon points="92,48 84,44 84,52" fill="var(--cyan)" />
+                <text x="64" y="42" font-size="9" fill="var(--cyan)" font-family="monospace">forward</text>
+                <line x1="34" y1="48" x2="34" y2="16" stroke="var(--ok)" stroke-width="2.4" />
+                <polygon points="34,12 30,20 38,20" fill="var(--ok)" />
+                <text x="40" y="20" font-size="9" fill="var(--ok)" font-family="monospace">up</text>
+                <line x1="34" y1="48" x2="54" y2="66" stroke="var(--amber)" stroke-width="2.4" />
+                <polygon points="57,69 48,66 54,60" fill="var(--amber)" />
+                <text x="60" y="70" font-size="9" fill="var(--amber)" font-family="monospace">right</text>
+              </svg>
+              <div>
+                <div class="pq-term">C 与 forward / up / right</div>
+                <code>C</code> 是相机站的位置。后面三个是相机自带的<strong>三根 1 米长指南针箭头</strong>：镜头正前方、头顶上方、右手边。相机转身或抬头时，三根箭头跟着一起转。
+              </div>
+            </div>
+
+            <!-- 2. near & far -->
+            <div class="pq-card">
+              <svg viewBox="0 0 112 78" aria-hidden="true">
+                <polygon points="16,39 98,12 98,66" fill="rgba(59,130,246,0.12)" stroke="var(--line-strong)" stroke-dasharray="3,2" />
+                <line x1="42" y1="30" x2="42" y2="48" stroke="var(--ink)" stroke-width="2.6" />
+                <line x1="98" y1="12" x2="98" y2="66" stroke="var(--muted)" stroke-width="1.5" />
+                <circle cx="16" cy="39" r="3.5" fill="var(--ink)" />
+                <line x1="16" y1="58" x2="42" y2="58" stroke="var(--amber)" stroke-width="1.6" />
+                <text x="18" y="71" font-size="9" fill="var(--amber)" font-family="monospace">near</text>
+                <text x="82" y="74" font-size="9" fill="var(--muted)" font-family="monospace">far</text>
+                <text x="54" y="42" font-size="8.5" fill="var(--ink-2)" font-family="sans-serif">只画中间</text>
+              </svg>
+              <div>
+                <div class="pq-term">near（近平面）与 far</div>
+                太贴近镜片的东西会被切掉不画，那块最近开始画画的透明“玻璃框”离镜头的距离就是 <code>near</code>；太远切掉的地方叫 <code>far</code>。
+                <div class="pq-ex">例：Unity 默认 <code>near = 0.3m</code>，本节为了好算设 <code>1.0m</code>。</div>
+              </div>
+            </div>
+
+            <!-- 3. fov -->
+            <div class="pq-card">
+              <svg viewBox="0 0 112 78" aria-hidden="true">
+                <circle cx="18" cy="39" r="3.5" fill="var(--ink)" />
+                <line x1="18" y1="39" x2="98" y2="10" stroke="var(--amber)" stroke-width="2" />
+                <line x1="18" y1="39" x2="98" y2="68" stroke="var(--amber)" stroke-width="2" />
+                <line x1="18" y1="39" x2="98" y2="39" stroke="var(--line-strong)" stroke-dasharray="3,2" />
+                <path d="M 48,28 A 32,32 0 0 1 48,50" fill="none" stroke="var(--accent-hi)" stroke-width="1.8" />
+                <text x="54" y="42" font-size="9.5" fill="var(--accent-hi)" font-family="monospace">fov</text>
+                <text x="64" y="29" font-size="8.5" fill="var(--muted)" font-family="monospace">fov/2</text>
+              </svg>
+              <div>
+                <div class="pq-term">fov（竖直视野角）</div>
+                像手机拍照的广角/长焦，表示镜头<strong>上下能张开看多宽的角度</strong>。<code>90°</code> 像广角，<code>30°</code> 像望远镜。<code>fov / 2</code> 就是从正中往上抬的一半角度。
+              </div>
+            </div>
+
+            <!-- 4. aspect -->
+            <div class="pq-card">
+              <svg viewBox="0 0 112 78" aria-hidden="true">
+                <rect x="14" y="20" width="60" height="34" fill="rgba(59,130,246,0.14)" stroke="var(--accent-hi)" stroke-width="1.8" />
+                <text x="34" y="40" font-size="10" fill="var(--ink)" font-family="monospace">16:9</text>
+                <text x="34" y="15" font-size="8.5" fill="var(--muted)" font-family="sans-serif">宽</text>
+                <text x="78" y="40" font-size="8.5" fill="var(--muted)" font-family="sans-serif">高</text>
+                <text x="16" y="68" font-size="8.5" fill="var(--muted)" font-family="monospace">aspect = 宽÷高</text>
+              </svg>
+              <div>
+                <div class="pq-term">aspect（画面宽高比）</div>
+                就是屏幕有多“扁”（宽度 ÷ 高度）。算出半高后，乘以 <code>aspect</code> 就立刻得到半宽。
+                <div class="pq-ex">例：1920×1080 屏幕 <code>aspect ≈ 1.78</code>；正方形 <code>1.0</code>。</div>
+              </div>
+            </div>
+
+            <!-- 5. tan & halfHeight -->
+            <div class="pq-card">
+              <svg viewBox="0 0 112 78" aria-hidden="true">
+                <polygon points="18,60 76,60 76,18" fill="rgba(52,211,153,0.12)" stroke="var(--ok)" stroke-width="1.8" />
+                <rect x="70" y="54" width="6" height="6" fill="none" stroke="var(--ok)" stroke-width="1.2" />
+                <text x="38" y="72" font-size="8.5" fill="var(--muted)" font-family="monospace">near (邻边)</text>
+                <text x="80" y="41" font-size="8.5" fill="var(--ok)" font-family="monospace">半高</text>
+                <text x="30" y="55" font-size="8.5" fill="var(--amber)" font-family="monospace">45°</text>
+              </svg>
+              <div>
+                <div class="pq-term">tan(角度) 与 halfHeight</div>
+                忘掉背公式！<code>tan(角度)</code> 就是直角三角形里<strong>“对边 ÷ 邻边”的坡度倍数</strong>。<code>45°</code> 时往前 1 米正好抬高 1 米，所以 <code>tan(45°) = 1</code>。
+                <div class="pq-ex">所以 <code>半高 = near × tan(fov/2)</code>。</div>
+              </div>
+            </div>
+
+            <!-- 6. linearDepth vs diagonal -->
+            <div class="pq-card">
+              <svg viewBox="0 0 112 78" aria-hidden="true">
+                <line x1="88" y1="10" x2="88" y2="68" stroke="var(--cyan)" stroke-width="2.6" />
+                <circle cx="20" cy="54" r="3.5" fill="var(--ink)" />
+                <line x1="20" y1="54" x2="88" y2="54" stroke="var(--cyan)" stroke-width="2" />
+                <line x1="20" y1="54" x2="88" y2="18" stroke="var(--amber)" stroke-width="1.8" stroke-dasharray="3,2" />
+                <text x="38" y="66" font-size="8.5" fill="var(--cyan)" font-family="monospace">垂直 2m</text>
+                <text x="30" y="28" font-size="8.5" fill="var(--amber)" font-family="monospace">斜线 2.8m</text>
+                <text x="92" y="42" font-size="8.5" fill="var(--cyan)" font-family="sans-serif">墙</text>
+              </svg>
+              <div>
+                <div class="pq-term">linearDepth（线性垂直深度）</div>
+                深度图原始数字像被压扁的弹簧，<code>LinearEyeDepth</code> 把它拉直成米数。<strong>注意</strong>：它是到平行墙的<strong>垂直距离（直角边）</strong>，不是斜着拉卷尺的距离！
+              </div>
+            </div>
+
+            <!-- 7. |corner| & Normalize -->
+            <div class="pq-card">
+              <svg viewBox="0 0 112 78" aria-hidden="true">
+                <line x1="18" y1="58" x2="94" y2="18" stroke="var(--line-strong)" stroke-width="2.2" stroke-dasharray="3,2" />
+                <line x1="18" y1="58" x2="62" y2="35" stroke="var(--amber)" stroke-width="3" />
+                <polygon points="66,33 57,33 61,40" fill="var(--amber)" />
+                <text x="64" y="22" font-size="8.5" fill="var(--muted)" font-family="monospace">原长 1.41</text>
+                <text x="26" y="42" font-size="8.5" fill="var(--amber)" font-family="monospace">剪成 1.0</text>
+              </svg>
+              <div>
+                <div class="pq-term">|v|（模长）与 Normalize()</div>
+                <code>|corner|</code> 就是用勾股定理量这根箭头的<strong>实际长度</strong>。<code>Normalize()</code> 是<strong>方向不变、把长度强行剪成刚好 1 米</strong>（每个分量都除以原长）。
+              </div>
+            </div>
+
+            <!-- 8. W, v, saturate -->
+            <div class="pq-card">
+              <svg viewBox="0 0 112 78" aria-hidden="true">
+                <line x1="14" y1="42" x2="98" y2="42" stroke="var(--line-strong)" stroke-width="1.5" />
+                <rect x="34" y="34" width="44" height="16" fill="rgba(52,211,153,0.18)" stroke="var(--ok)" stroke-width="1.5" />
+                <text x="32" y="62" font-size="9" fill="var(--ok)" font-family="monospace">0</text>
+                <text x="74" y="62" font-size="9" fill="var(--ok)" font-family="monospace">1</text>
+                <text x="14" y="26" font-size="8.5" fill="var(--danger-hi)" font-family="monospace">&lt;0→0</text>
+                <text x="76" y="26" font-size="8.5" fill="var(--danger-hi)" font-family="monospace">&gt;1→1</text>
+                <text x="34" y="20" font-size="8.5" fill="var(--ink-2)" font-family="monospace">saturate</text>
+              </svg>
+              <div>
+                <div class="pq-term">W、v 与 saturate()</div>
+                <code>W</code> 是要找的 3D 世界坐标点，<code>W.y</code> 是它的海拔高度。<code>v</code> 是像素在屏幕上的上下位置（<code>0</code>=底边，<code>1</code>=顶边）。<code>saturate()</code> 是上下限夹子，把数硬夹在 <code>0~1</code> 之间。
+              </div>
+            </div>
+          </div>
+        </details>
+      </div>
+
+      <div class="prose">
 
         <h3>2.1 手电筒照竖直墙：直角边 vs 斜边</h3>
         <p>
@@ -1029,7 +1250,7 @@
 
         <h3>2.2 两个核心变量的分工 + 相似三角形推导</h3>
         <p>
-          为了同时看清“方向”和“海拔”，下面用<strong>侧视图</strong>（横轴是距镜头前向深度 <code>+Z</code>，纵轴是 3D 世界海拔 <code>+Y</code>）。设相机在 <code>C = (0, 3.0, 0)</code>（和第三层代码一致），目标墙面上待求的世界坐标点记作 <span class="t-world">W</span>，竖直视野角 <code>fov = 90°</code>（<code>tan(45°) = 1</code>），近平面在 <code>near = 1.0 m</code>：
+          为了同时看清“方向”和“海拔”，下面用<strong>侧视图</strong>（横轴是距镜头前向深度 <code>+Z</code>，纵轴是 3D 世界海拔 <code>+Y</code>）。设相机站在 <code>C = (0, 3.0, 0)</code>（和第三层代码一致），目标墙面上待求的点记作 <span class="t-world">W</span>，默认视野角 <code>fov = 90°</code>、近平面 <code>near = 1.0 m</code>（有任何英文词卡壳，随时抬头对照上方词典小图）：
         </p>
       </div>
 
