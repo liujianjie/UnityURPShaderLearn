@@ -41,7 +41,7 @@
 
 ### HTML 交互教程
 
-- 新建或修订 `Docs/*.html` 交互教程时，遵循项目 Skill [interactive-html-tutorial](.agents/skills/interactive-html-tutorial/SKILL.md) 自主设计版式与交互——**不设固定双栏、固定栏宽或死模板**，让版式服从内容（如宽幅单栏叙事流、上实验下讲解等），确保画面与公式舒展不拥挤。
+- 新建或修订 `Docs/*.html` 交互教程时，必须引入共享主题 [tutorial-theme.css](Docs/assets/tutorial-theme.css)（禁止自由发明散装 hex 或沿用旧脏黄/墨绿），并按 [interactive-html-tutorial](.agents/skills/interactive-html-tutorial/SKILL.md) 自主设计版式——**不设固定双栏或死模板**，新建/大改交付前**自动**完成审计脚本（含禁色与溢出）、截图目检及独立初读者子代理挑刺，无需用户提醒。
 - **按内容分流，严禁硬套公式**：只有真有代数/几何推导的步骤才用「符号公式 ↔ 实时数值代入」；普通赋值、API 调用、`if`/`for`/`clamp` 与累加步骤直接**逐行对照完整真实代码（带行号、不砍关键行）+ 实时值与白话**，禁止自造数学符号或编造与 `for` 初值不符的编号。交付前必须经无头浏览器实测确认无报错、无重叠裁切。
 
 ## 自动整理学习问答

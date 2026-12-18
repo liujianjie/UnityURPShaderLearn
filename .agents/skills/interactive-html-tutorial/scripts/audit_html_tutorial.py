@@ -1,24 +1,66 @@
 """
-Playwright automated audit for Docs/*.html interactive Shader / Three.js tutorials.
+Playwright + static automated audit for Docs/*.html interactive Shader / Three.js tutorials.
 Checks:
   1. Zero console / page / WebGL errors
-  2. Extracts visible known-params strip and each step's rendered plain text (with <details> expanded)
-     for Orphan-Number Audit
-  3. Checks desktop (1440px) and mobile (390px) horizontal overflow
-  4. Optional full-page screenshot (--screenshot path.png)
+  2. Desktop (1440px) and mobile (390px) horizontal overflow across every step
+  3. Palette & contract gate (unless --legacy-palette):
+       - Must include tutorial-theme.css
+       - No banned legacy dirty yellow/teal/neon hex literals in HTML or local JS
+  4. Loop-index consistency: flags visible `it=0` / `it = 0` when `for (int it = 1` is shown
+  5. Extracts visible known-params strip and each step's rendered plain text
+  6. Optional screenshots: --screenshot path.png, --shot-dir dir (saves compact JPEGs per step)
 """
 import argparse
 import pathlib
+import re
 import sys
 from playwright.sync_api import sync_playwright
+
+BANNED_COLORS = {
+    "#f4f1e6", "#f4f0e4", "#fdfcf7", "#fdfbf3", "#ece8da", "#f3efe2", "#f8f6ee",
+    "#1d5d4d", "#216150", "#162e28", "#18342d", "#50665e", "#52685f",
+    "#0b1e23", "#061317", "#0f262c", "#0f1d22", "#08171b", "#071619", "#07161b",
+    "#16373f", "#18363c", "#1f4148", "#21444a", "#4ee6b8",
+    "0x4ee6b8", "0x152b31", "0x0c1921", "0x2e646e", "0x1b3d44",
+}
+SKIP_ASSET_NAMES = {"three-shadowlab.js", "three.min.js", "three.js"}
+
+
+def scan_static_palette(html_file: pathlib.Path) -> list[str]:
+    issues = []
+    html_text = html_file.read_text(encoding="utf-8", errors="ignore")
+    if "tutorial-theme.css" not in html_text:
+        issues.append("MISSING_THEME: HTML does not reference shared assets/tutorial-theme.css")
+
+    files_to_scan = [html_file]
+    for m in re.finditer(r'(?:src|href)=["\']([^"\']+)["\']', html_text):
+        ref = m.group(1).split("?", 1)[0].split("#", 1)[0]
+        if ref.startswith(("http://", "https://", "data:")):
+            continue
+        if not ref.endswith((".js", ".css")):
+            continue
+        p = (html_file.parent / ref).resolve()
+        if p.exists() and p.name not in SKIP_ASSET_NAMES and p.name != "tutorial-theme.css":
+            files_to_scan.append(p)
+
+    for f in files_to_scan:
+        txt = f.read_text(encoding="utf-8", errors="ignore").lower()
+        found = sorted(c for c in BANNED_COLORS if re.search(rf'(?<![0-9a-f]){re.escape(c)}(?![0-9a-f])', txt))
+        if found:
+            issues.append(f"BANNED_COLOR in {f.name}: {', '.join(found[:12])}" + (f" (+{len(found)-12})" if len(found) > 12 else ""))
+    return issues
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Audit interactive HTML/Three.js tutorial page.")
     parser.add_argument("html_path", help="Path to HTML file (relative or absolute)")
-    parser.add_argument("--screenshot", default=None, help="Optional PNG screenshot output path")
+    parser.add_argument("--screenshot", default=None, help="Optional full-page PNG screenshot output path")
+    parser.add_argument("--shot-dir", default=None, help="Optional directory to save compact per-step JPEGs")
+    parser.add_argument("--text-out", default=None, help="Optional file path to save extracted visible text")
     parser.add_argument("--step-selector", default=".steps button", help="CSS selector for step tabs")
     parser.add_argument("--wait-ms", type=int, default=350, help="Initial settle wait in ms")
+    parser.add_argument("--legacy-palette", action="store_true", help="Skip theme/palette checks for untouched legacy pages")
+    parser.add_argument("--quiet-text", action="store_true", help="Omit full extracted step text from stdout")
     args = parser.parse_args()
 
     html_file = pathlib.Path(args.html_path).resolve()
@@ -27,6 +69,18 @@ def main() -> int:
         return 2
 
     errors = []
+    warnings = []
+    if not args.legacy_palette:
+        errors.extend(scan_static_palette(html_file))
+
+    out_lines = []
+    desktop_overflow_steps = []
+    mobile_overflow_steps = []
+
+    shot_dir = pathlib.Path(args.shot_dir).resolve() if args.shot_dir else None
+    if shot_dir:
+        shot_dir.mkdir(parents=True, exist_ok=True)
+
     with sync_playwright() as p:
         browser = p.chromium.launch(args=["--use-gl=angle", "--use-angle=swiftshader"])
         page = browser.new_page(viewport={"width": 1440, "height": 960})
@@ -36,13 +90,10 @@ def main() -> int:
         page.goto(html_file.as_uri(), wait_until="load")
         page.wait_for_timeout(args.wait_ms)
 
-        desktop_overflow = page.evaluate("document.documentElement.scrollWidth > document.documentElement.clientWidth")
-
-        # Known params bar if present
         params_loc = page.locator("#paramsBar")
         if params_loc.count() > 0:
-            print("=== KNOWN PARAMS ===")
-            print(params_loc.first.inner_text().strip())
+            out_lines.append("=== KNOWN PARAMS ===")
+            out_lines.append(params_loc.first.inner_text().strip())
 
         if args.screenshot:
             out_png = pathlib.Path(args.screenshot).resolve()
@@ -50,38 +101,79 @@ def main() -> int:
             page.screenshot(path=str(out_png), full_page=True)
             print(f"SCREENSHOT_SAVED: {out_png}")
 
-        # Walk through step tabs WITHOUT clicking closed <details>, so we audit EXACTLY what the reader sees by default!
+        if shot_dir:
+            page.evaluate("window.scrollTo(0, 0)")
+            page.wait_for_timeout(120)
+            page.screenshot(path=str(shot_dir / "hero-top.jpg"), type="jpeg", quality=82)
+
         step_btns = page.locator(args.step_selector)
         step_count = step_btns.count()
         if step_count > 0:
             for idx in range(step_count):
                 step_btns.nth(idx).click()
-                page.wait_for_timeout(150)
+                page.wait_for_timeout(160)
+                if page.evaluate("document.documentElement.scrollWidth > document.documentElement.clientWidth"):
+                    desktop_overflow_steps.append(idx + 1)
+
                 text = ""
                 for sel in (".card", "#derivSteps", "main"):
                     loc = page.locator(sel)
                     if loc.count() > 0:
                         text = loc.first.inner_text().strip()
                         break
-                print(f"\n=== STEP {idx + 1} / {step_count} (DEFAULT VISIBLE) ===")
-                print(text)
-        else:
-            print("\n=== PAGE TEXT ===")
-            print(page.locator("main").inner_text().strip() if page.locator("main").count() > 0 else page.locator("body").inner_text().strip())
 
-        # Mobile viewport overflow check
-        page.set_viewport_size({"width": 390, "height": 844})
-        page.wait_for_timeout(150)
-        mobile_overflow = page.evaluate("document.documentElement.scrollWidth > document.documentElement.clientWidth")
+                if re.search(r"for\s*\(\s*(?:int\s+)?it\s*=\s*1\b", text) and re.search(r"\bit\s*=\s*0\b", text):
+                    errors.append(f"LOOP_INDEX_MISMATCH on step {idx + 1}: shows `for (... it = 1)` alongside `it = 0`")
+
+                out_lines.append(f"\n=== STEP {idx + 1} / {step_count} (DEFAULT VISIBLE) ===")
+                out_lines.append(text)
+
+                if shot_dir:
+                    card_loc = page.locator(".card")
+                    if card_loc.count() > 0:
+                        page.evaluate("const d=document.getElementById('stepsDock'); if(d){d.dataset._pos=d.style.position; d.style.position='static';}")
+                        card_loc.first.screenshot(path=str(shot_dir / f"step-{idx + 1:02d}.jpg"), type="jpeg", quality=80)
+                        page.evaluate("const d=document.getElementById('stepsDock'); if(d){d.style.position=d.dataset._pos||''; delete d.dataset._pos;}")
+
+            page.set_viewport_size({"width": 390, "height": 844})
+            page.wait_for_timeout(140)
+            for idx in range(step_count):
+                step_btns.nth(idx).click()
+                page.wait_for_timeout(120)
+                if page.evaluate("document.documentElement.scrollWidth > document.documentElement.clientWidth"):
+                    mobile_overflow_steps.append(idx + 1)
+        else:
+            if page.evaluate("document.documentElement.scrollWidth > document.documentElement.clientWidth"):
+                desktop_overflow_steps.append(1)
+            text = page.locator("main").inner_text().strip() if page.locator("main").count() > 0 else page.locator("body").inner_text().strip()
+            out_lines.append("\n=== PAGE TEXT ===")
+            out_lines.append(text)
+            page.set_viewport_size({"width": 390, "height": 844})
+            page.wait_for_timeout(140)
+            if page.evaluate("document.documentElement.scrollWidth > document.documentElement.clientWidth"):
+                mobile_overflow_steps.append(1)
 
         browser.close()
 
+    full_text = "\n".join(out_lines)
+    if args.text_out:
+        tf = pathlib.Path(args.text_out).resolve()
+        tf.parent.mkdir(parents=True, exist_ok=True)
+        tf.write_text(full_text, encoding="utf-8")
+        print(f"TEXT_SAVED: {tf}")
+    elif not args.quiet_text:
+        print(full_text)
+
+    if shot_dir:
+        print(f"SHOTS_SAVED: {shot_dir}")
+
     print("\n=== AUDIT SUMMARY ===")
     print(f"ERRORS           : {len(errors)} {errors}")
-    print(f"DESKTOP_OVERFLOW : {desktop_overflow}")
-    print(f"MOBILE_OVERFLOW  : {mobile_overflow}")
+    print(f"WARNINGS         : {len(warnings)} {warnings}")
+    print(f"DESKTOP_OVERFLOW : {bool(desktop_overflow_steps)} {desktop_overflow_steps}")
+    print(f"MOBILE_OVERFLOW  : {bool(mobile_overflow_steps)} {mobile_overflow_steps}")
 
-    return 1 if (errors or desktop_overflow or mobile_overflow) else 0
+    return 1 if (errors or desktop_overflow_steps or mobile_overflow_steps) else 0
 
 
 if __name__ == "__main__":

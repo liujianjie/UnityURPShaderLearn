@@ -20,12 +20,13 @@
       badge: 'STEP 1 / 4 · 反推 worldPos',
       title: '为什么乘完当前 VP 逆矩阵后，必须再除以 D.w？',
       lead: '正向渲染把坐标除以了深度 w_c；反推乘逆矩阵时，数乘结合律把 1/w_c 透给了第 4 格（原本的 1 变成 1/w_c），整体除以 D.w 恰好抵消缩放、复原世界点 W。',
-      premise: '坐标约定：屏幕 <code>uv ∈ [0,1]²</code>；NDC 齐次点 <code>H = (2u−1, 2v−1, 2d−1, 1)</code>；世界点 <code>W = (W_x, W_y, W_z, 1)</code>。',
+      premise: '坐标约定：屏幕 <code>uv ∈ [0,1]²</code>；深度图采样值 <code>d ∈ [0,1]</code>；NDC 齐次点 <code>H = (2u−1, 2v−1, 2d−1, 1)</code>；世界点 <code>W = (W_x, W_y, W_z, 1)</code>。',
       mechTitle: '齐次缩放弹簧尺 · 第 4 格如何记下未知深度 w_c 并精准还原 W',
       mechHeight: 280,
       codeTitle: '本步核心代码（ComputeWorldSpacePosition 展开）',
       code:
-`float depth = SampleSceneDepth(viewportUV);
+`float depth = SampleSceneDepth(viewportUV); // 读该像素深度值 d ∈ [0, 1]
+float4 H = float4(viewportUV * 2.0 - 1.0, depth * 2.0 - 1.0, 1.0); // 映射到 NDC [-1, 1]（OpenGL 约定）
 float4 D = mul(_Chapter13CurrentVPInverse, H);
 float3 worldPos = D.xyz / D.w; // 抵消 1/w_c，还原真实世界点 W`
     },
@@ -60,7 +61,7 @@ if (speed > _Chapter13MaxVelocity)
       badge: 'STEP 4 / 4 · 逐行读采样代码',
       title: '怎么沿速度采样，且不采到 RTHandle 黑边？',
       lead: '这段没有复杂矩阵推导，就是 11 行普通 HLSL：先算单步步距 stepUV，循环前先采起点，再用 for 循环迈步并用 clamp 拦在 _BlitScaleBias.xy 内框里，最后 sum / count 求平均。',
-      premise: '<b>先认识 <code>_BlitScaleBias</code>：</b><code>Blit.hlsl</code> 预声明的 <code>float4(scaleX, scaleY, biasX, biasY)</code>，无需自己声明或赋值。调用 <code>Blitter.BlitCameraTexture</code> 时，URP 自动把有效画面占整张显存贴图的比例写入 <code>.xy</code>（未缩放时为 <code>(1, 1)</code>），<code>.zw</code> 补 <code>(0, 0)</code>。因 <code>RTHandle</code> 显存池只扩不缩（缩窗/动态分辨率时外侧留白），<code>Vert()</code> 已先算出 <code>input.texcoord = uv * .xy + .zw</code>。',
+      premise: '<b>先认识 <code>_BlitScaleBias</code>：</b><code>Blit.hlsl</code> 预声明的 <code>float4(scaleX, scaleY, biasX, biasY)</code>，无需自己声明或赋值。调用 <code>Blitter.BlitCameraTexture</code> 时，URP 自动把有效画面占整张 <code>_BlitTexture</code>（当前清晰源图）的比例写入 <code>.xy</code>（未缩放时为 <code>(1, 1)</code>），<code>.zw</code> 补 <code>(0, 0)</code>。因 <code>RTHandle</code>（URP 复用的显存贴图）只扩不缩，缩窗或开动态分辨率时外侧留白，顶点函数 <code>Vert()</code> 已先算出 <code>input.texcoord = uv * .xy + .zw</code>。',
       mechTitle: '_BlitTexture 显存黑边 vs 有效内框 · sampleUV 迈步与 clamp 弹回',
       mechHeight: 316,
       codeTitle: '',
@@ -173,9 +174,9 @@ if (speed > _Chapter13MaxVelocity)
     const c = document.createElement('canvas');
     c.width = 256; c.height = 128;
     const g = c.getContext('2d');
-    g.fillStyle = '#203642';
+    g.fillStyle = '#1c222d';
     g.fillRect(0, 0, 256, 128);
-    g.fillStyle = '#2c4a58';
+    g.fillStyle = '#2f3746';
     for (let y = 0; y < 4; y++) {
       for (let x = 0; x < 8; x++) {
         if ((x + y) % 2 === 0) g.fillRect(x * 32, y * 32, 32, 32);
@@ -191,9 +192,9 @@ if (speed > _Chapter13MaxVelocity)
   const hatchTile = document.createElement('canvas');
   hatchTile.width = 12; hatchTile.height = 12;
   const hctx = hatchTile.getContext('2d');
-  hctx.fillStyle = '#090d10';
+  hctx.fillStyle = '#0c0e12';
   hctx.fillRect(0, 0, 12, 12);
-  hctx.strokeStyle = '#243138';
+  hctx.strokeStyle = '#202631';
   hctx.lineWidth = 2;
   hctx.beginPath();
   hctx.moveTo(-2, 12); hctx.lineTo(12, -2);
@@ -214,10 +215,10 @@ if (speed > _Chapter13MaxVelocity)
 
   const mainScene = new THREE.Scene();
   const virtualScene = new THREE.Scene();
-  virtualScene.background = new THREE.Color(0x0c1921);
+  virtualScene.background = new THREE.Color(0x090b0e);
 
   function addLights(sc) {
-    sc.add(new THREE.AmbientLight(0xdceff2, 0.74));
+    sc.add(new THREE.AmbientLight(0xe2e8f0, 0.74));
     const dir = new THREE.DirectionalLight(0xfff5e4, 0.95);
     dir.position.set(4, 9, 6);
     sc.add(dir);
@@ -231,7 +232,7 @@ if (speed > _Chapter13MaxVelocity)
   const nearMat = new THREE.MeshStandardMaterial({ map: makeStripeTexture('#e8643c', '#fff2df'), roughness: 0.42 });
   const midMat = new THREE.MeshStandardMaterial({ map: makeStripeTexture('#2487b8', '#d7f3ff'), roughness: 0.45 });
   const wallMat = new THREE.MeshStandardMaterial({ map: makeCheckerWallTexture(), roughness: 0.7 });
-  const floorMat = new THREE.MeshStandardMaterial({ color: 0x152b31, roughness: 0.85 });
+  const floorMat = new THREE.MeshStandardMaterial({ color: 0x151921, roughness: 0.85 });
 
   const pickables = [];
   function populateWorld(sc, recordPickables) {
@@ -241,7 +242,7 @@ if (speed > _Chapter13MaxVelocity)
     sc.add(floor);
 
     if (recordPickables) {
-      const grid = new THREE.GridHelper(16, 16, 0x2e646e, 0x1b3d44);
+      const grid = new THREE.GridHelper(16, 16, 0x2e3645, 0x1b2029);
       grid.position.set(0, 0.01, -0.5);
       sc.add(grid);
     }
@@ -343,8 +344,8 @@ if (speed > _Chapter13MaxVelocity)
     return group;
   }
 
-  const currRig = createCameraRig(0x4ee6b8, true);
-  const prevRig = createCameraRig(0xffad42, false);
+  const currRig = createCameraRig(0x38bdf8, true);
+  const prevRig = createCameraRig(0xf59e0b, false);
 
   function makeLine(colorHex, dashed) {
     const geo = new THREE.BufferGeometry();
@@ -364,11 +365,11 @@ if (speed > _Chapter13MaxVelocity)
     if (line.material.isLineDashedMaterial) line.computeLineDistances();
   }
 
-  const currRayLine = makeLine(0x4ee6b8, false);
-  const prevRayLine = makeLine(0xffad42, false);
+  const currRayLine = makeLine(0x38bdf8, false);
+  const prevRayLine = makeLine(0xf59e0b, false);
   const camMoveLine = makeLine(0xffffff, false);
-  const velOnPlaneLine = makeLine(0xff6b6b, false);
-  const badDLinkLine = makeLine(0xff6b6b, true);
+  const velOnPlaneLine = makeLine(0xf87171, false);
+  const badDLinkLine = makeLine(0xf87171, true);
 
   function makeMarker(radius, colorHex) {
     const m = new THREE.Mesh(
@@ -379,15 +380,15 @@ if (speed > _Chapter13MaxVelocity)
     return m;
   }
 
-  const nailMarker = makeMarker(0.11, 0xffe169);
-  const badDMarker = makeMarker(0.10, 0xff5a5a);
-  const currUvMarker = makeMarker(0.048, 0x4ee6b8);
-  const prevUvMarker = makeMarker(0.048, 0xffad42);
-  const prevOnCurrMarker = makeMarker(0.042, 0xffad42);
+  const nailMarker = makeMarker(0.11, 0xfbbf24);
+  const badDMarker = makeMarker(0.10, 0xf87171);
+  const currUvMarker = makeMarker(0.048, 0x38bdf8);
+  const prevUvMarker = makeMarker(0.048, 0xf59e0b);
+  const prevOnCurrMarker = makeMarker(0.042, 0xf59e0b);
 
   const sampleMarkers = [];
   for (let i = 0; i < 9; i++) {
-    const m = makeMarker(0.036, i === 0 ? 0x4ee6b8 : 0xff6b6b);
+    const m = makeMarker(0.036, i === 0 ? 0x38bdf8 : 0xf87171);
     m.visible = false;
     sampleMarkers.push(m);
   }
@@ -400,12 +401,12 @@ if (speed > _Chapter13MaxVelocity)
     labelsOverlay.appendChild(el);
     return el;
   }
-  const tagCurrCam = createTag('当前相机', '#4ee6b8');
-  const tagPrevCam = createTag('上一帧相机', '#ffad42');
-  const tagWorldPos = createTag('worldPos (W)', '#ffe169');
-  const tagBadD = createTag('未除 D.w 的错位点 D', '#ff7575');
-  const tagCurrUV = createTag('viewportUV', '#4ee6b8');
-  const tagPrevUV = createTag('prevUV', '#ffad42');
+  const tagCurrCam = createTag('当前相机', '#38bdf8');
+  const tagPrevCam = createTag('上一帧相机', '#f59e0b');
+  const tagWorldPos = createTag('worldPos (W)', '#fbbf24');
+  const tagBadD = createTag('未除 D.w 的错位点 D', '#ef4444');
+  const tagCurrUV = createTag('viewportUV', '#38bdf8');
+  const tagPrevUV = createTag('prevUV', '#f59e0b');
 
   const obsCam = new THREE.PerspectiveCamera(40, 2.0, 0.1, 80);
   const orbit = {
@@ -640,13 +641,13 @@ if (speed > _Chapter13MaxVelocity)
       ctxUv.beginPath(); ctxUv.moveTo(px, py); ctxUv.lineTo(cx, cy); ctxUv.stroke();
       ctxUv.setLineDash([]);
 
-      ctxUv.fillStyle = '#ffad42';
+      ctxUv.fillStyle = '#f59e0b';
       ctxUv.beginPath(); ctxUv.arc(px, py, 5, 0, Math.PI * 2); ctxUv.fill();
-      ctxUv.strokeStyle = '#071619'; ctxUv.lineWidth = 1.5; ctxUv.stroke();
+      ctxUv.strokeStyle = '#090b0e'; ctxUv.lineWidth = 1.5; ctxUv.stroke();
     }
 
     if (state.step >= 2) {
-      ctxUv.strokeStyle = trace.overSpeed ? '#ff6b6b' : 'rgba(255, 107, 107, 0.55)';
+      ctxUv.strokeStyle = trace.overSpeed ? '#f87171' : 'rgba(248, 113, 113, 0.55)';
       ctxUv.setLineDash([4, 4]);
       ctxUv.lineWidth = 1.5;
       ctxUv.beginPath();
@@ -656,7 +657,7 @@ if (speed > _Chapter13MaxVelocity)
 
       if (trace.overSpeed && state.velClampEnabled) {
         const [rxEnd, ryEnd] = toPx(trace.uv.x + trace.rawVel.x, trace.uv.y + trace.rawVel.y);
-        ctxUv.strokeStyle = 'rgba(255, 107, 107, 0.45)';
+        ctxUv.strokeStyle = 'rgba(248, 113, 113, 0.45)';
         ctxUv.setLineDash([3, 3]);
         ctxUv.lineWidth = 1.6;
         ctxUv.beginPath(); ctxUv.moveTo(cx, cy); ctxUv.lineTo(rxEnd, ryEnd); ctxUv.stroke();
@@ -664,13 +665,13 @@ if (speed > _Chapter13MaxVelocity)
       }
 
       const [vxEnd, vyEnd] = toPx(trace.uv.x + trace.vel.x, trace.uv.y + trace.vel.y);
-      ctxUv.strokeStyle = '#ff6b6b';
+      ctxUv.strokeStyle = '#f87171';
       ctxUv.lineWidth = 2.4;
       ctxUv.beginPath(); ctxUv.moveTo(cx, cy); ctxUv.lineTo(vxEnd, vyEnd); ctxUv.stroke();
     }
 
     if (state.step >= 3) {
-      ctxUv.strokeStyle = 'rgba(255, 225, 105, 0.85)';
+      ctxUv.strokeStyle = 'rgba(251, 191, 36, 0.85)';
       ctxUv.lineWidth = 2;
       ctxUv.beginPath();
       trace.samples.forEach((s, i) => {
@@ -681,25 +682,25 @@ if (speed > _Chapter13MaxVelocity)
 
       trace.samples.forEach((s, i) => {
         const [sx, sy] = toPx(s.vpU, s.vpV);
-        ctxUv.fillStyle = i === 0 ? '#4ee6b8' : (s.inBlackPad ? '#ff4d4d' : '#ffe169');
+        ctxUv.fillStyle = i === 0 ? '#38bdf8' : (s.inBlackPad ? '#ef4444' : '#fbbf24');
         ctxUv.beginPath(); ctxUv.arc(sx, sy, i === 0 ? 5.5 : 4.2, 0, Math.PI * 2); ctxUv.fill();
-        ctxUv.strokeStyle = '#071619'; ctxUv.lineWidth = 1.3; ctxUv.stroke();
+        ctxUv.strokeStyle = '#090b0e'; ctxUv.lineWidth = 1.3; ctxUv.stroke();
       });
     }
 
-    ctxUv.fillStyle = '#4ee6b8';
+    ctxUv.fillStyle = '#38bdf8';
     ctxUv.beginPath(); ctxUv.arc(cx, cy, 5.5, 0, Math.PI * 2); ctxUv.fill();
-    ctxUv.strokeStyle = '#071619'; ctxUv.lineWidth = 1.6; ctxUv.stroke();
+    ctxUv.strokeStyle = '#090b0e'; ctxUv.lineWidth = 1.6; ctxUv.stroke();
 
     ctxUv.font = 'bold 11.5px "Cascadia Mono", Consolas, monospace';
-    ctxUv.fillStyle = '#4ee6b8';
+    ctxUv.fillStyle = '#38bdf8';
     ctxUv.fillText(`curr (${trace.uv.x.toFixed(2)}, ${trace.uv.y.toFixed(2)})`, 9, 17);
     if (state.step >= 1) {
-      ctxUv.fillStyle = '#ffad42';
+      ctxUv.fillStyle = '#f59e0b';
       ctxUv.fillText(`prev (${trace.prevUV.x.toFixed(2)}, ${trace.prevUV.y.toFixed(2)})`, 9, 33);
     }
     if (state.step >= 2) {
-      ctxUv.fillStyle = '#ff6b6b';
+      ctxUv.fillStyle = '#f87171';
       ctxUv.fillText(`vel  (${trace.vel.x >= 0 ? '+' : ''}${trace.vel.x.toFixed(3)}, ${trace.vel.y >= 0 ? '+' : ''}${trace.vel.y.toFixed(3)})`, 9, 49);
     }
   }
@@ -717,7 +718,7 @@ if (speed > _Chapter13MaxVelocity)
     }
     mechCanvas.style.aspectRatio = `${MECH_W} / ${h}`;
     ctxMech.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctxMech.fillStyle = '#07161b';
+    ctxMech.fillStyle = '#090b0e';
     ctxMech.fillRect(0, 0, MECH_W, h);
     return ctxMech;
   }
@@ -767,11 +768,11 @@ if (speed > _Chapter13MaxVelocity)
     // Left panel: Origin-to-W radial scale bar showing shrinkage D = W / w_c
     const lx = 24, ly = 20, lw = 456, lh = H - 40;
     g.fillStyle = 'rgba(255,255,255,0.03)';
-    g.strokeStyle = '#1f4148';
+    g.strokeStyle = '#252b36';
     g.lineWidth = 1.1;
     g.beginPath(); g.roundRect(lx, ly, lw, lh, 10); g.fill(); g.stroke();
 
-    g.fillStyle = '#eaf5ee';
+    g.fillStyle = '#eceff4';
     g.font = 'bold 13px "Microsoft YaHei UI", sans-serif';
     g.textAlign = 'left';
     g.fillText('空间位置对比：原点 O → 错位点 D → 真实点 W', lx + 16, ly + 26);
@@ -783,24 +784,24 @@ if (speed > _Chapter13MaxVelocity)
     const dx = ox + span * ratio;
 
     // Axis track
-    g.strokeStyle = '#2c5861';
+    g.strokeStyle = '#333d4e';
     g.lineWidth = 2.5;
     g.beginPath(); g.moveTo(ox, axisY); g.lineTo(wx, axisY); g.stroke();
 
     // Ticks
-    g.fillStyle = '#7ba19e';
+    g.fillStyle = '#828d9e';
     g.beginPath(); g.arc(ox, axisY, 5, 0, Math.PI * 2); g.fill();
     g.font = 'bold 11.5px "Cascadia Mono", monospace';
     g.textAlign = 'center';
     g.fillText('O (0,0,0)', ox, axisY + 24);
 
     // Highlighted shrunk segment O -> D
-    g.strokeStyle = state.showBadD ? '#ff6b6b' : '#4ee6b8';
+    g.strokeStyle = state.showBadD ? '#f87171' : '#38bdf8';
     g.lineWidth = 4;
     g.beginPath(); g.moveTo(ox, axisY); g.lineTo(dx, axisY); g.stroke();
 
     // Dashed missing distance D -> W
-    g.strokeStyle = state.showBadD ? 'rgba(255, 107, 107, 0.72)' : 'rgba(78, 230, 184, 0.55)';
+    g.strokeStyle = state.showBadD ? 'rgba(248, 113, 113, 0.72)' : 'rgba(56, 189, 248, 0.55)';
     g.setLineDash([6, 4]);
     g.lineWidth = 2.2;
     g.beginPath(); g.moveTo(dx, axisY); g.lineTo(wx, axisY); g.stroke();
@@ -809,45 +810,45 @@ if (speed > _Chapter13MaxVelocity)
     // Restoration arc D -> W (÷ D.w)
     const arcMidX = (dx + wx) * 0.5;
     const arcTopY = axisY - 56;
-    g.strokeStyle = '#4ee6b8';
+    g.strokeStyle = '#38bdf8';
     g.lineWidth = 2.2;
     g.beginPath();
     g.moveTo(dx, axisY - 10);
     g.quadraticCurveTo(arcMidX, arcTopY, wx - 6, axisY - 11);
     g.stroke();
     const angR = Math.atan2((axisY - 11) - arcTopY, (wx - 6) - arcMidX);
-    drawArrowHead(g, wx - 6, axisY - 11, angR, '#4ee6b8', 8);
+    drawArrowHead(g, wx - 6, axisY - 11, angR, '#38bdf8', 8);
 
-    drawPill(g, arcMidX, arcTopY - 4, `÷ D.w (${dw.toFixed(3)}) = ×${wc.toFixed(2)} 弹回真位`, '#0a2926', '#4ee6b8', '#4ee6b8', MECH_W, H);
+    drawPill(g, arcMidX, arcTopY - 4, `÷ D.w (${dw.toFixed(3)}) = ×${wc.toFixed(2)} 弹回真位`, '#111824', '#38bdf8', '#38bdf8', MECH_W, H);
 
     // Point D (red hollow/solid)
-    g.fillStyle = state.showBadD ? '#ff5a5a' : '#08171b';
-    g.strokeStyle = '#ff6b6b';
+    g.fillStyle = state.showBadD ? '#f87171' : '#090b0e';
+    g.strokeStyle = '#f87171';
     g.lineWidth = 2.2;
     g.beginPath(); g.arc(dx, axisY, 7, 0, Math.PI * 2); g.fill(); g.stroke();
-    g.fillStyle = '#ff9c9c';
+    g.fillStyle = '#fca5a5';
     g.font = 'bold 11.5px "Cascadia Mono", monospace';
     g.textAlign = 'center';
     g.fillText(`D (缩为 1/${wc.toFixed(2)})`, Math.max(ox + 48, dx), axisY + 24);
 
     // Point W (gold solid)
-    g.fillStyle = '#ffe169';
-    g.strokeStyle = '#071619';
+    g.fillStyle = '#fbbf24';
+    g.strokeStyle = '#090b0e';
     g.lineWidth = 2;
     g.beginPath(); g.arc(wx, axisY, 8.5, 0, Math.PI * 2); g.fill(); g.stroke();
-    g.fillStyle = '#ffe169';
+    g.fillStyle = '#fbbf24';
     g.fillText('真实点 W', wx, axisY + 24);
 
     // Bottom comparison callout inside left panel
     const by = ly + lh - 58;
-    g.fillStyle = state.showBadD ? 'rgba(255, 107, 107, 0.14)' : 'rgba(78, 230, 184, 0.10)';
-    g.strokeStyle = state.showBadD ? 'rgba(255, 107, 107, 0.5)' : 'rgba(78, 230, 184, 0.35)';
+    g.fillStyle = state.showBadD ? 'rgba(248, 113, 113, 0.14)' : 'rgba(56, 189, 248, 0.10)';
+    g.strokeStyle = state.showBadD ? 'rgba(248, 113, 113, 0.5)' : 'rgba(56, 189, 248, 0.35)';
     g.lineWidth = 1.1;
     g.beginPath(); g.roundRect(lx + 14, by, lw - 28, 44, 8); g.fill(); g.stroke();
 
     g.textAlign = 'left';
     g.font = 'bold 12px "Microsoft YaHei UI", sans-serif';
-    g.fillStyle = state.showBadD ? '#ff9c9c' : '#4ee6b8';
+    g.fillStyle = state.showBadD ? '#fca5a5' : '#38bdf8';
     g.fillText(
       state.showBadD
         ? `若忘除 D.w：点被压扁向原点，偏差高达 ${errDist.toFixed(2)} m！`
@@ -855,7 +856,7 @@ if (speed > _Chapter13MaxVelocity)
       lx + 26, by + 20
     );
     g.font = '11px "Cascadia Mono", monospace';
-    g.fillStyle = '#cfe7e3';
+    g.fillStyle = '#c2cad6';
     g.fillText(
       `D.xyz = (${s3(trace.D.x)}, ${s3(trace.D.y)}, ${s3(trace.D.z)})   →   W = (${s2(trace.worldPos.x)}, ${s2(trace.worldPos.y)}, ${s2(trace.worldPos.z)})`,
       lx + 26, by + 36
@@ -864,25 +865,25 @@ if (speed > _Chapter13MaxVelocity)
     // Right panel: 4-slot homogeneous tracker showing the 4th component (w)
     const rx = 500, ry = 20, rw = 396, rh = H - 40;
     g.fillStyle = 'rgba(255,255,255,0.03)';
-    g.strokeStyle = '#1f4148';
+    g.strokeStyle = '#252b36';
     g.lineWidth = 1.1;
     g.beginPath(); g.roundRect(rx, ry, rw, rh, 10); g.fill(); g.stroke();
 
-    g.fillStyle = '#eaf5ee';
+    g.fillStyle = '#eceff4';
     g.font = 'bold 13px "Microsoft YaHei UI", sans-serif';
     g.textAlign = 'left';
     g.fillText('盯住第 4 格（齐次分量 w）的变化轨迹', rx + 16, ry + 26);
 
     const rows = [
-      { tag: 'C = M_VP·W', vals: [s2(trace.hitClip.x), s2(trace.hitClip.y), s2(trace.hitClip.z)], wVal: wc.toFixed(2), wNote: 'w_c', hi: '#ffad42' },
-      { tag: 'H = C ÷ w_c', vals: [s2(trace.H.x), s2(trace.H.y), s2(trace.H.z)], wVal: '1.000', wNote: '归一', hi: '#8fb3b0' },
-      { tag: 'D = InvVP·H', vals: [s2(trace.D.x), s2(trace.D.y), s2(trace.D.z)], wVal: dw.toFixed(3), wNote: '1/w_c!', hi: '#ff6b6b' },
-      { tag: 'W = D ÷ D.w', vals: [s2(trace.worldPos.x), s2(trace.worldPos.y), s2(trace.worldPos.z)], wVal: '1.000', wNote: '复原', hi: '#4ee6b8' }
+      { tag: 'C = M_VP·W', vals: [s2(trace.hitClip.x), s2(trace.hitClip.y), s2(trace.hitClip.z)], wVal: wc.toFixed(2), wNote: 'w_c', hi: '#f59e0b' },
+      { tag: 'H = C ÷ w_c', vals: [s2(trace.H.x), s2(trace.H.y), s2(trace.H.z)], wVal: '1.000', wNote: '归一', hi: '#828d9e' },
+      { tag: 'D = InvVP·H', vals: [s2(trace.D.x), s2(trace.D.y), s2(trace.D.z)], wVal: dw.toFixed(3), wNote: '1/w_c!', hi: '#f87171' },
+      { tag: 'W = D ÷ D.w', vals: [s2(trace.worldPos.x), s2(trace.worldPos.y), s2(trace.worldPos.z)], wVal: '1.000', wNote: '复原', hi: '#38bdf8' }
     ];
 
     rows.forEach((r, idx) => {
       const y = ry + 48 + idx * 46;
-      g.fillStyle = '#cfe7e3';
+      g.fillStyle = '#c2cad6';
       g.font = 'bold 11.5px "Cascadia Mono", monospace';
       g.textAlign = 'left';
       g.fillText(r.tag, rx + 16, y + 20);
@@ -893,10 +894,10 @@ if (speed > _Chapter13MaxVelocity)
       r.vals.forEach((v, c) => {
         const cx = startX + c * (cellW + gap);
         g.fillStyle = 'rgba(255,255,255,0.05)';
-        g.strokeStyle = '#254a52';
+        g.strokeStyle = '#2a313e';
         g.lineWidth = 1;
         g.beginPath(); g.roundRect(cx, y + 2, cellW, cellH, 5); g.fill(); g.stroke();
-        g.fillStyle = '#dbeee8';
+        g.fillStyle = '#d7dde6';
         g.font = '11.5px "Cascadia Mono", monospace';
         g.textAlign = 'center';
         g.fillText(v, cx + cellW / 2, y + 21);
@@ -905,7 +906,7 @@ if (speed > _Chapter13MaxVelocity)
       // Highlighted 4th slot (w)
       const wxCell = startX + 3 * (cellW + gap) + 4;
       const wCellW = 84;
-      g.fillStyle = idx === 2 ? 'rgba(255, 107, 107, 0.22)' : (idx === 3 ? 'rgba(78, 230, 184, 0.20)' : 'rgba(255, 173, 66, 0.14)');
+      g.fillStyle = idx === 2 ? 'rgba(248, 113, 113, 0.22)' : (idx === 3 ? 'rgba(56, 189, 248, 0.20)' : 'rgba(255, 173, 66, 0.14)');
       g.strokeStyle = r.hi;
       g.lineWidth = idx >= 2 ? 1.8 : 1.1;
       g.beginPath(); g.roundRect(wxCell, y + 2, wCellW, cellH, 5); g.fill(); g.stroke();
@@ -937,7 +938,7 @@ if (speed > _Chapter13MaxVelocity)
     // Left panel: Top-down XZ diagram
     const lx = 24, ly = 18, lw = 532, lh = H - 36;
     g.fillStyle = 'rgba(255,255,255,0.03)';
-    g.strokeStyle = '#1f4148';
+    g.strokeStyle = '#252b36';
     g.lineWidth = 1.1;
     g.beginPath(); g.roundRect(lx, ly, lw, lh, 10); g.fill(); g.stroke();
 
@@ -946,14 +947,14 @@ if (speed > _Chapter13MaxVelocity)
     const mapZ = z => ly + 30 + ((z - (-5.8)) / (6.0 - (-5.8))) * (lh - 56);
 
     // Subtle depth grid lines
-    g.strokeStyle = 'rgba(78, 230, 184, 0.08)';
+    g.strokeStyle = 'rgba(56, 189, 248, 0.08)';
     g.lineWidth = 1;
     [-4, -1, 2, 5.2].forEach(z => {
       const py = mapZ(z);
       g.beginPath(); g.moveTo(lx + 14, py); g.lineTo(lx + lw - 14, py); g.stroke();
     });
 
-    g.fillStyle = '#eaf5ee';
+    g.fillStyle = '#eceff4';
     g.font = 'bold 12.5px "Microsoft YaHei UI", sans-serif';
     g.textAlign = 'left';
     g.fillText('俯视 XZ 平面：双相机看同一个静止世界点 W', lx + 14, ly + 22);
@@ -972,18 +973,18 @@ if (speed > _Chapter13MaxVelocity)
     g.moveTo(prevCamX, prevCamY); g.lineTo(prevCamX - halfSpanPx, nearPlaneY);
     g.moveTo(prevCamX, prevCamY); g.lineTo(prevCamX + halfSpanPx, nearPlaneY);
     g.stroke();
-    g.strokeStyle = '#ffad42';
+    g.strokeStyle = '#f59e0b';
     g.lineWidth = 3;
     g.beginPath(); g.moveTo(prevCamX - halfSpanPx, nearPlaneY); g.lineTo(prevCamX + halfSpanPx, nearPlaneY); g.stroke();
 
     // Current camera frustum
-    g.strokeStyle = 'rgba(78, 230, 184, 0.35)';
+    g.strokeStyle = 'rgba(56, 189, 248, 0.35)';
     g.lineWidth = 1.3;
     g.beginPath();
     g.moveTo(currCamX, currCamY); g.lineTo(currCamX - halfSpanPx, nearPlaneY);
     g.moveTo(currCamX, currCamY); g.lineTo(currCamX + halfSpanPx, nearPlaneY);
     g.stroke();
-    g.strokeStyle = '#4ee6b8';
+    g.strokeStyle = '#38bdf8';
     g.lineWidth = 3;
     g.beginPath(); g.moveTo(currCamX - halfSpanPx, nearPlaneY); g.lineTo(currCamX + halfSpanPx, nearPlaneY); g.stroke();
 
@@ -1000,17 +1001,17 @@ if (speed > _Chapter13MaxVelocity)
     g.fillStyle = 'rgba(180, 210, 215, 0.45)';
     g.beginPath(); g.arc(rxPx, rzPx, 5, 0, Math.PI * 2); g.fill();
     g.font = '10.5px "Microsoft YaHei UI", sans-serif';
-    g.fillStyle = '#8fb3b0';
+    g.fillStyle = '#828d9e';
     g.textAlign = 'left';
     g.fillText(`对照：${TARGET_PRESETS[refKey].label}`, rxPx + 9, rzPx + 4);
 
     // Active target W rays
     const wxPx = mapX(trace.worldPos.x), wzPx = mapZ(trace.worldPos.z);
-    g.strokeStyle = '#ffad42';
+    g.strokeStyle = '#f59e0b';
     g.lineWidth = 2.1;
     g.beginPath(); g.moveTo(prevCamX, prevCamY); g.lineTo(wxPx, wzPx); g.stroke();
 
-    g.strokeStyle = '#4ee6b8';
+    g.strokeStyle = '#38bdf8';
     g.lineWidth = 2.1;
     g.beginPath(); g.moveTo(currCamX, currCamY); g.lineTo(wxPx, wzPx); g.stroke();
 
@@ -1024,33 +1025,33 @@ if (speed > _Chapter13MaxVelocity)
     }
 
     // Camera dots & labels
-    g.fillStyle = '#ffad42';
+    g.fillStyle = '#f59e0b';
     g.beginPath(); g.arc(prevCamX, prevCamY, 6, 0, Math.PI * 2); g.fill();
-    g.fillStyle = '#4ee6b8';
+    g.fillStyle = '#38bdf8';
     g.beginPath(); g.arc(currCamX, currCamY, 6, 0, Math.PI * 2); g.fill();
 
     g.font = 'bold 11px "Microsoft YaHei UI", sans-serif';
     g.textAlign = 'center';
-    g.fillStyle = '#ffad42';
+    g.fillStyle = '#f59e0b';
     g.fillText('上一帧相机', prevCamX - (state.camDx >= 0 ? 28 : -28), prevCamY + 18);
-    g.fillStyle = '#4ee6b8';
+    g.fillStyle = '#38bdf8';
     g.fillText('当前相机', currCamX + (state.camDx >= 0 ? 28 : -28), currCamY + 18);
 
     // Active worldPos W marker
-    g.fillStyle = '#ffe169';
-    g.strokeStyle = '#071619';
+    g.fillStyle = '#fbbf24';
+    g.strokeStyle = '#090b0e';
     g.lineWidth = 2;
     g.beginPath(); g.arc(wxPx, wzPx, 7.5, 0, Math.PI * 2); g.fill(); g.stroke();
-    drawPill(g, wxPx, wzPx - 20, `W (w_p=${trace.prevCS.w.toFixed(2)}m)`, 'rgba(7,22,25,0.92)', '#ffe169', '#ffe169', lx + lw, H);
+    drawPill(g, wxPx, wzPx - 20, `W (w_p=${trace.prevCS.w.toFixed(2)}m)`, 'rgba(7,22,25,0.92)', '#fbbf24', '#fbbf24', lx + lw, H);
 
     // Right panel: Near vs Far Δu comparison bars
     const rx = 576, ry = 18, rw = 320, rh = H - 36;
     g.fillStyle = 'rgba(255,255,255,0.03)';
-    g.strokeStyle = '#1f4148';
+    g.strokeStyle = '#252b36';
     g.lineWidth = 1.1;
     g.beginPath(); g.roundRect(rx, ry, rw, rh, 10); g.fill(); g.stroke();
 
-    g.fillStyle = '#eaf5ee';
+    g.fillStyle = '#eceff4';
     g.font = 'bold 13px "Microsoft YaHei UI", sans-serif';
     g.textAlign = 'left';
     g.fillText('透视除法 ÷ P_prev.w 的近远视差对比', rx + 16, ry + 26);
@@ -1063,14 +1064,14 @@ if (speed > _Chapter13MaxVelocity)
         title: `当前点 · ${tName}`,
         wp: trace.prevCS.w,
         du: curDu,
-        color: '#ffe169',
+        color: '#fbbf24',
         sub: `curr ${trace.uv.x.toFixed(3)} → prev ${trace.prevUV.x.toFixed(3)}`
       },
       {
         title: `对照点 · ${TARGET_PRESETS[refKey].label}`,
         wp: refPrevClip.w,
         du: refDu,
-        color: '#7ba7b0',
+        color: '#828d9e',
         sub: `curr ${refCurrU.toFixed(3)} → prev ${refPrevU.toFixed(3)}`
       }
     ];
@@ -1094,7 +1095,7 @@ if (speed > _Chapter13MaxVelocity)
       g.beginPath(); g.roundRect(rx + 18, y + 20, fillW, 20, 5); g.fill();
 
       g.textAlign = 'left';
-      g.fillStyle = '#cfe7e3';
+      g.fillStyle = '#c2cad6';
       g.font = '10.5px "Cascadia Mono", monospace';
       g.fillText(`|Δu| = ${it.du.toFixed(3)} · ${it.sub}`, rx + 18, y + 56);
     });
@@ -1105,10 +1106,10 @@ if (speed > _Chapter13MaxVelocity)
           : `对照点屏幕位移是当前点的 ${(refDu / curDu).toFixed(1)} 倍`)
       : '相机静止 (ΔX ≈ 0)，近远位移均为 0';
 
-    g.fillStyle = 'rgba(78, 230, 184, 0.12)';
-    g.strokeStyle = 'rgba(78, 230, 184, 0.35)';
+    g.fillStyle = 'rgba(56, 189, 248, 0.12)';
+    g.strokeStyle = 'rgba(56, 189, 248, 0.35)';
     g.beginPath(); g.roundRect(rx + 16, ry + rh - 44, rw - 32, 32, 7); g.fill(); g.stroke();
-    g.fillStyle = '#4ee6b8';
+    g.fillStyle = '#38bdf8';
     g.font = 'bold 11.5px "Microsoft YaHei UI", sans-serif';
     g.textAlign = 'center';
     g.fillText(ratioTxt, rx + rw / 2, ry + rh - 24);
@@ -1122,11 +1123,11 @@ if (speed > _Chapter13MaxVelocity)
     // Left panel: Polar UV velocity zoom centered on viewportUV
     const lx = 24, ly = 18, lw = 456, lh = H - 36;
     g.fillStyle = 'rgba(255,255,255,0.03)';
-    g.strokeStyle = '#1f4148';
+    g.strokeStyle = '#252b36';
     g.lineWidth = 1.1;
     g.beginPath(); g.roundRect(lx, ly, lw, lh, 10); g.fill(); g.stroke();
 
-    g.fillStyle = '#eaf5ee';
+    g.fillStyle = '#eceff4';
     g.font = 'bold 12.5px "Microsoft YaHei UI", sans-serif';
     g.textAlign = 'left';
     g.fillText('局部 UV 空间（以当前点 viewportUV 为圆心）', lx + 14, ly + 24);
@@ -1146,14 +1147,14 @@ if (speed > _Chapter13MaxVelocity)
 
     // MaxVelocity dashed circle
     const radPx = state.maxVelocity * pxPerUv;
-    g.fillStyle = trace.overSpeed ? 'rgba(255, 107, 107, 0.08)' : 'rgba(78, 230, 184, 0.06)';
-    g.strokeStyle = trace.overSpeed ? '#ff6b6b' : 'rgba(255, 107, 107, 0.65)';
+    g.fillStyle = trace.overSpeed ? 'rgba(248, 113, 113, 0.08)' : 'rgba(56, 189, 248, 0.06)';
+    g.strokeStyle = trace.overSpeed ? '#f87171' : 'rgba(248, 113, 113, 0.65)';
     g.setLineDash([6, 4]);
     g.lineWidth = 1.8;
     g.beginPath(); g.arc(cx, cy, radPx, 0, Math.PI * 2); g.fill(); g.stroke();
     g.setLineDash([]);
 
-    g.fillStyle = '#ff9c9c';
+    g.fillStyle = '#fca5a5';
     g.font = '11px "Cascadia Mono", monospace';
     g.textAlign = 'left';
     g.fillText(`限速圆 R = ${state.maxVelocity.toFixed(2)}`, cx + radPx * 0.68 + 6, cy - radPx * 0.88 - 4);
@@ -1166,7 +1167,7 @@ if (speed > _Chapter13MaxVelocity)
     g.lineWidth = 1.5;
     g.beginPath(); g.moveTo(prevX, prevY); g.lineTo(cx, cy); g.stroke();
     g.setLineDash([]);
-    g.fillStyle = '#ffad42';
+    g.fillStyle = '#f59e0b';
     g.beginPath(); g.arc(prevX, prevY, 5.5, 0, Math.PI * 2); g.fill();
     g.font = 'bold 11px "Cascadia Mono", monospace';
     g.textAlign = 'center';
@@ -1179,16 +1180,16 @@ if (speed > _Chapter13MaxVelocity)
     const velEndY = cy - trace.vel.y * pxPerUv;
 
     if (trace.overSpeed && state.velClampEnabled) {
-      g.strokeStyle = 'rgba(255, 107, 107, 0.45)';
+      g.strokeStyle = 'rgba(248, 113, 113, 0.45)';
       g.setLineDash([5, 4]);
       g.lineWidth = 2.2;
       g.beginPath(); g.moveTo(cx, cy); g.lineTo(rawEndX, rawEndY); g.stroke();
       g.setLineDash([]);
-      g.fillStyle = '#07161b';
-      g.strokeStyle = '#ff6b6b';
+      g.fillStyle = '#090b0e';
+      g.strokeStyle = '#f87171';
       g.lineWidth = 1.8;
       g.beginPath(); g.arc(rawEndX, rawEndY, 5, 0, Math.PI * 2); g.fill(); g.stroke();
-      g.fillStyle = '#ff9c9c';
+      g.fillStyle = '#fca5a5';
       g.font = '10.5px "Cascadia Mono", monospace';
       g.textAlign = 'center';
       g.fillText(`v_raw (${trace.rawSpeed.toFixed(3)})`, rawEndX, rawEndY - 12);
@@ -1196,7 +1197,7 @@ if (speed > _Chapter13MaxVelocity)
 
     // Final output velocity arrow
     if (trace.vel.length() > 0.001) {
-      const col = (!state.velClampEnabled && trace.overSpeed) ? '#ff4444' : '#4ee6b8';
+      const col = (!state.velClampEnabled && trace.overSpeed) ? '#ef4444' : '#38bdf8';
       g.strokeStyle = col;
       g.lineWidth = 3.2;
       g.beginPath(); g.moveTo(cx, cy); g.lineTo(velEndX, velEndY); g.stroke();
@@ -1216,11 +1217,11 @@ if (speed > _Chapter13MaxVelocity)
     }
 
     // Center curr UV dot
-    g.fillStyle = '#4ee6b8';
-    g.strokeStyle = '#071619';
+    g.fillStyle = '#38bdf8';
+    g.strokeStyle = '#090b0e';
     g.lineWidth = 1.8;
     g.beginPath(); g.arc(cx, cy, 6.5, 0, Math.PI * 2); g.fill(); g.stroke();
-    g.fillStyle = '#4ee6b8';
+    g.fillStyle = '#38bdf8';
     g.font = 'bold 11px "Cascadia Mono", monospace';
     g.textAlign = 'center';
     g.fillText('curr', cx, cy - 12);
@@ -1228,11 +1229,11 @@ if (speed > _Chapter13MaxVelocity)
     // Right panel: Speed gauge & clamp ratio + 1D blur-span comparison
     const rx = 500, ry = 18, rw = 396, rh = H - 36;
     g.fillStyle = 'rgba(255,255,255,0.03)';
-    g.strokeStyle = '#1f4148';
+    g.strokeStyle = '#252b36';
     g.lineWidth = 1.1;
     g.beginPath(); g.roundRect(rx, ry, rw, rh, 10); g.fill(); g.stroke();
 
-    g.fillStyle = '#eaf5ee';
+    g.fillStyle = '#eceff4';
     g.font = 'bold 13px "Microsoft YaHei UI", sans-serif';
     g.textAlign = 'left';
     g.fillText('超速判定与缩放倍率', rx + 16, ry + 26);
@@ -1242,25 +1243,25 @@ if (speed > _Chapter13MaxVelocity)
     const limitX = rx + 18 + (state.maxVelocity / meterMax) * meterW;
 
     // Bar 1: Raw speed
-    g.fillStyle = '#cfe7e3';
+    g.fillStyle = '#c2cad6';
     g.font = '11.5px "Cascadia Mono", monospace';
     g.fillText(`原始模长 speed = ${trace.rawSpeed.toFixed(4)}`, rx + 18, ry + 54);
     g.fillStyle = 'rgba(255,255,255,0.08)';
     g.beginPath(); g.roundRect(rx + 18, ry + 62, meterW, 20, 5); g.fill();
-    g.fillStyle = trace.overSpeed ? '#ff6b6b' : '#4ee6b8';
+    g.fillStyle = trace.overSpeed ? '#f87171' : '#38bdf8';
     g.beginPath(); g.roundRect(rx + 18, ry + 62, Math.max(3, (trace.rawSpeed / meterMax) * meterW), 20, 5); g.fill();
 
     // Bar 2: Clamped speed
     const outSpd = trace.vel.length();
-    g.fillStyle = '#cfe7e3';
+    g.fillStyle = '#c2cad6';
     g.fillText(`最终输出 |v|   = ${outSpd.toFixed(4)}`, rx + 18, ry + 108);
     g.fillStyle = 'rgba(255,255,255,0.08)';
     g.beginPath(); g.roundRect(rx + 18, ry + 116, meterW, 20, 5); g.fill();
-    g.fillStyle = (!state.velClampEnabled && trace.overSpeed) ? '#dc2626' : '#4ee6b8';
+    g.fillStyle = (!state.velClampEnabled && trace.overSpeed) ? '#dc2626' : '#38bdf8';
     g.beginPath(); g.roundRect(rx + 18, ry + 116, Math.max(3, (outSpd / meterMax) * meterW), 20, 5); g.fill();
 
     // Vertical threshold marker segmented on each bar (never crosses label text!)
-    g.strokeStyle = '#ffe169';
+    g.strokeStyle = '#fbbf24';
     g.setLineDash([4, 3]);
     g.lineWidth = 1.9;
     g.beginPath();
@@ -1268,7 +1269,7 @@ if (speed > _Chapter13MaxVelocity)
     g.moveTo(limitX, ry + 113); g.lineTo(limitX, ry + 143);
     g.stroke();
     g.setLineDash([]);
-    g.fillStyle = '#ffe169';
+    g.fillStyle = '#fbbf24';
     g.font = 'bold 11px "Cascadia Mono", monospace';
     g.textAlign = 'center';
     g.fillText(`▲ 上限 ${state.maxVelocity.toFixed(2)}`, Math.max(rx + 60, Math.min(rx + rw - 54, limitX)), ry + 157);
@@ -1276,14 +1277,14 @@ if (speed > _Chapter13MaxVelocity)
     // Status box
     const isDanger = !state.velClampEnabled && trace.overSpeed;
     const isClamped = state.velClampEnabled && trace.overSpeed;
-    g.fillStyle = isDanger ? 'rgba(220, 38, 38, 0.22)' : (isClamped ? 'rgba(255, 225, 105, 0.14)' : 'rgba(78, 230, 184, 0.12)');
-    g.strokeStyle = isDanger ? '#ff6b6b' : (isClamped ? '#ffe169' : '#4ee6b8');
+    g.fillStyle = isDanger ? 'rgba(220, 38, 38, 0.22)' : (isClamped ? 'rgba(251, 191, 36, 0.14)' : 'rgba(56, 189, 248, 0.12)');
+    g.strokeStyle = isDanger ? '#f87171' : (isClamped ? '#fbbf24' : '#38bdf8');
     g.lineWidth = 1.2;
     g.beginPath(); g.roundRect(rx + 16, ry + rh - 68, rw - 32, 52, 8); g.fill(); g.stroke();
 
     g.textAlign = 'left';
     g.font = 'bold 12px "Microsoft YaHei UI", sans-serif';
-    g.fillStyle = isDanger ? '#ff9c9c' : (isClamped ? '#ffe169' : '#4ee6b8');
+    g.fillStyle = isDanger ? '#fca5a5' : (isClamped ? '#fbbf24' : '#38bdf8');
     const ratio = trace.rawSpeed > 0.0001 ? (state.maxVelocity / trace.rawSpeed) : 1;
     g.fillText(
       isDanger
@@ -1294,7 +1295,7 @@ if (speed > _Chapter13MaxVelocity)
       rx + 28, ry + rh - 46
     );
     g.font = '11px "Microsoft YaHei UI", sans-serif';
-    g.fillStyle = '#dbeee8';
+    g.fillStyle = '#d7dde6';
     g.fillText(
       isDanger
         ? '抬头看上方「整屏实时模糊」，甩头已撕裂拖影'
@@ -1317,10 +1318,10 @@ if (speed > _Chapter13MaxVelocity)
 
     // 1. Hatched unused black padding across [0,1]^2
     const pat = g.createPattern(hatchTile, 'repeat');
-    g.fillStyle = pat || '#0b0f12';
+    g.fillStyle = pat || '#0c0e12';
     g.fillRect(boxX, boxY, boxW, boxH);
 
-    g.strokeStyle = '#5c7278';
+    g.strokeStyle = '#586274';
     g.setLineDash([5, 4]);
     g.lineWidth = 1.5;
     g.strokeRect(boxX, boxY, boxW, boxH);
@@ -1337,16 +1338,16 @@ if (speed > _Chapter13MaxVelocity)
     g.rect(innerX, innerY, innerW, innerH);
     g.clip();
     g.drawImage(nearPlaneCanvas, innerX, innerY, innerW, innerH);
-    g.fillStyle = 'rgba(6, 18, 22, 0.25)';
+    g.fillStyle = 'rgba(9, 11, 14, 0.25)';
     g.fillRect(innerX, innerY, innerW, innerH);
     g.restore();
 
-    g.strokeStyle = '#4ee6b8';
+    g.strokeStyle = '#38bdf8';
     g.lineWidth = 2.4;
     g.strokeRect(innerX, innerY, innerW, innerH);
 
     g.font = 'bold 11px "Cascadia Mono", "Microsoft YaHei UI", monospace';
-    g.fillStyle = '#8fa9ab';
+    g.fillStyle = '#828d9e';
     g.textAlign = 'left';
     g.fillText('(0, 0)', boxX, boxY + boxH + 17);
     g.textAlign = 'right';
@@ -1354,15 +1355,15 @@ if (speed > _Chapter13MaxVelocity)
 
     if (scale <= 0.94) {
       const padMidY = boxY + (boxH - innerH) / 2;
-      drawPill(g, boxX + boxW * 0.58, padMidY, '未使用黑边留白 (RGB = 0,0,0)', 'rgba(15, 22, 26, 0.94)', '#ff9c9c', 'rgba(255, 107, 107, 0.5)', boxX + boxW, H);
+      drawPill(g, boxX + boxW * 0.58, padMidY, '未使用黑边留白 (RGB = 0,0,0)', 'rgba(15, 18, 23, 0.94)', '#fca5a5', 'rgba(248, 113, 113, 0.5)', boxX + boxW, H);
     }
 
     const cornerX = toX(scale);
     const cornerY = toY(scale);
-    g.fillStyle = '#4ee6b8';
+    g.fillStyle = '#38bdf8';
     g.beginPath(); g.arc(cornerX, cornerY, 4.8, 0, Math.PI * 2); g.fill();
     g.font = 'bold 11px "Cascadia Mono", monospace';
-    g.fillStyle = '#4ee6b8';
+    g.fillStyle = '#38bdf8';
     g.textAlign = 'right';
     g.fillText(`_BlitScaleBias (${scale.toFixed(2)}, ${scale.toFixed(2)})`, cornerX - 10, cornerY + 17);
 
@@ -1371,7 +1372,7 @@ if (speed > _Chapter13MaxVelocity)
     const clampVisX = tu => Math.max(boxX - 12, Math.min(boxX + boxW + 12, toX(tu)));
     const clampVisY = tv => Math.max(boxY - 12, Math.min(boxY + boxH + 12, toY(tv)));
 
-    g.strokeStyle = 'rgba(255, 225, 105, 0.72)';
+    g.strokeStyle = 'rgba(251, 191, 36, 0.72)';
     g.setLineDash([4, 3]);
     g.lineWidth = 1.8;
     g.beginPath();
@@ -1396,16 +1397,16 @@ if (speed > _Chapter13MaxVelocity)
       const ux = clampVisX(s.usedTexU), uy = clampVisY(s.usedTexV);
 
       if (k === 0) {
-        g.fillStyle = '#4ee6b8';
+        g.fillStyle = '#38bdf8';
         g.beginPath(); g.arc(rx, ry, 6.5, 0, Math.PI * 2); g.fill();
-        g.strokeStyle = '#071619'; g.lineWidth = 2; g.stroke();
+        g.strokeStyle = '#090b0e'; g.lineWidth = 2; g.stroke();
       } else if (!s.hitWall) {
-        g.fillStyle = '#ffe169';
+        g.fillStyle = '#fbbf24';
         g.beginPath(); g.arc(rx, ry, 5.5, 0, Math.PI * 2); g.fill();
-        g.strokeStyle = '#071619'; g.lineWidth = 1.5; g.stroke();
+        g.strokeStyle = '#090b0e'; g.lineWidth = 1.5; g.stroke();
       } else if (state.clampEnabled) {
-        g.fillStyle = '#08171b';
-        g.strokeStyle = '#ff6b6b';
+        g.fillStyle = '#090b0e';
+        g.strokeStyle = '#f87171';
         g.lineWidth = 2.2;
         g.beginPath(); g.arc(rx, ry, 5.2, 0, Math.PI * 2); g.fill(); g.stroke();
 
@@ -1414,7 +1415,7 @@ if (speed > _Chapter13MaxVelocity)
         const midX = (rx + cx) * 0.5;
         const midY = (ry + cy) * 0.5 - arcLift;
         const ax = cx + (rx > cx ? 3 : -3), ay = cy - 3;
-        g.strokeStyle = '#ffe169';
+        g.strokeStyle = '#fbbf24';
         g.lineWidth = 1.9;
         g.beginPath();
         g.moveTo(rx, ry - 4);
@@ -1423,12 +1424,12 @@ if (speed > _Chapter13MaxVelocity)
 
         if (dist > 4) {
           const ang = Math.atan2(ay - midY, ax - midX);
-          drawArrowHead(g, ax, ay, ang, '#ffe169', 7.5);
+          drawArrowHead(g, ax, ay, ang, '#fbbf24', 7.5);
         }
 
-        g.fillStyle = '#ffe169';
+        g.fillStyle = '#fbbf24';
         g.beginPath(); g.arc(cx, cy, 5.6, 0, Math.PI * 2); g.fill();
-        g.strokeStyle = '#071619'; g.lineWidth = 1.6; g.stroke();
+        g.strokeStyle = '#090b0e'; g.lineWidth = 1.6; g.stroke();
       } else {
         g.fillStyle = '#dc2626';
         g.beginPath(); g.arc(ux, uy, 6.5, 0, Math.PI * 2); g.fill();
@@ -1449,7 +1450,7 @@ if (speed > _Chapter13MaxVelocity)
         const tag = s.hitWall
           ? (state.clampEnabled ? `${prefix}: 弹回(${s.clampedTexU.toFixed(2)},${s.clampedTexV.toFixed(2)})` : `${prefix}: 采黑边(0,0,0)!`)
           : `${prefix}: (${s.usedTexU.toFixed(2)},${s.usedTexV.toFixed(2)})`;
-        drawPill(g, tx, ty - 20, tag, '#071619', s.inBlackPad ? '#ff8a8a' : '#ffe169', '#4ee6b8', boxX + boxW, H);
+        drawPill(g, tx, ty - 20, tag, '#090b0e', s.inBlackPad ? '#fca5a5' : '#fbbf24', '#38bdf8', boxX + boxW, H);
       } else if (k === 0 || k === samples.length - 1) {
         g.fillStyle = '#ffffff';
         g.font = 'bold 10.5px "Cascadia Mono", "Microsoft YaHei UI", monospace';
@@ -1462,11 +1463,11 @@ if (speed > _Chapter13MaxVelocity)
     // 4. Right side panel: Legend + Per-sample RGB swatch strip + Firewall status
     const sx = 520, sw = 374;
     g.fillStyle = 'rgba(255, 255, 255, 0.035)';
-    g.strokeStyle = '#21444a';
+    g.strokeStyle = '#252b36';
     g.lineWidth = 1.1;
     g.beginPath(); g.roundRect(sx, boxY, sw, boxH, 10); g.fill(); g.stroke();
 
-    g.fillStyle = '#eaf5ee';
+    g.fillStyle = '#eceff4';
     g.font = 'bold 13px "Microsoft YaHei UI", sans-serif';
     g.textAlign = 'left';
     g.fillText('图例 · 采样色带 · 防火墙状态', sx + 16, boxY + 25);
@@ -1483,19 +1484,19 @@ if (speed > _Chapter13MaxVelocity)
       const lx = sx + 22 + col * 176;
       const ly = boxY + 49 + row * 24;
       if (item.type === 'cyan') {
-        g.fillStyle = '#4ee6b8'; g.beginPath(); g.arc(lx, ly, 4.8, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#38bdf8'; g.beginPath(); g.arc(lx, ly, 4.8, 0, Math.PI * 2); g.fill();
       } else if (item.type === 'gold') {
-        g.fillStyle = '#ffe169'; g.beginPath(); g.arc(lx, ly, 4.8, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#fbbf24'; g.beginPath(); g.arc(lx, ly, 4.8, 0, Math.PI * 2); g.fill();
       } else if (item.type === 'hollow') {
-        g.fillStyle = '#08171b'; g.strokeStyle = '#ff6b6b'; g.lineWidth = 1.8;
+        g.fillStyle = '#090b0e'; g.strokeStyle = '#f87171'; g.lineWidth = 1.8;
         g.beginPath(); g.arc(lx, ly, 4.8, 0, Math.PI * 2); g.fill(); g.stroke();
       } else if (item.type === 'badx') {
         g.fillStyle = '#dc2626'; g.beginPath(); g.arc(lx, ly, 5.2, 0, Math.PI * 2); g.fill();
       } else {
-        g.fillStyle = pat || '#111'; g.strokeStyle = '#5c7278'; g.lineWidth = 1;
+        g.fillStyle = pat || '#111'; g.strokeStyle = '#586274'; g.lineWidth = 1;
         g.fillRect(lx - 5, ly - 5, 10, 10); g.strokeRect(lx - 5, ly - 5, 10, 10);
       }
-      g.fillStyle = '#cfe7e3';
+      g.fillStyle = '#c2cad6';
       g.font = '11.5px "Microsoft YaHei UI", sans-serif';
       g.textAlign = 'left';
       g.fillText(item.text, lx + 12, ly + 4);
@@ -1503,7 +1504,7 @@ if (speed > _Chapter13MaxVelocity)
 
     // Live per-iteration RGB swatch bar -> average color box
     const swY = boxY + 102;
-    g.fillStyle = '#8fb3b0';
+    g.fillStyle = '#828d9e';
     g.font = '11px "Microsoft YaHei UI", sans-serif';
     g.fillText(`本次 ${samples.length} 次采得颜色 → 求平均:`, sx + 16, swY);
 
@@ -1513,11 +1514,11 @@ if (speed > _Chapter13MaxVelocity)
       const bx = sx + 16 + k * (eachW + 4);
       const by = swY + 10;
       g.fillStyle = `rgb(${s.rgb[0]},${s.rgb[1]},${s.rgb[2]})`;
-      g.strokeStyle = s.inBlackPad ? '#ff4d4d' : (state.focusIter === k ? '#ffffff' : 'rgba(255,255,255,0.28)');
+      g.strokeStyle = s.inBlackPad ? '#ef4444' : (state.focusIter === k ? '#ffffff' : 'rgba(255,255,255,0.28)');
       g.lineWidth = state.focusIter === k || s.inBlackPad ? 2 : 1;
       g.beginPath(); g.roundRect(bx, by, eachW, 34, 5); g.fill(); g.stroke();
 
-      g.fillStyle = '#dbeee8';
+      g.fillStyle = '#d7dde6';
       g.font = '10px "Cascadia Mono", "Microsoft YaHei UI", monospace';
       g.textAlign = 'center';
       g.fillText(k === 0 ? '起' : `${k}`, bx + eachW / 2, by + 47);
@@ -1526,16 +1527,16 @@ if (speed > _Chapter13MaxVelocity)
     // Arrow & average color preview
     const avgX = sx + sw - 74;
     const avgY = swY + 10;
-    g.fillStyle = '#8fb3b0';
+    g.fillStyle = '#828d9e';
     g.font = 'bold 16px "Cascadia Mono", Consolas, monospace';
     g.textAlign = 'center';
     g.fillText('→', avgX - 16, avgY + 22);
 
     g.fillStyle = `rgb(${trace.avgRGB[0]},${trace.avgRGB[1]},${trace.avgRGB[2]})`;
-    g.strokeStyle = blackCount > 0 ? '#ff6b6b' : '#4ee6b8';
+    g.strokeStyle = blackCount > 0 ? '#f87171' : '#38bdf8';
     g.lineWidth = 2.2;
     g.beginPath(); g.roundRect(avgX, avgY, 56, 34, 6); g.fill(); g.stroke();
-    g.fillStyle = blackCount > 0 ? '#ff9c9c' : '#4ee6b8';
+    g.fillStyle = blackCount > 0 ? '#fca5a5' : '#38bdf8';
     g.font = 'bold 10.5px "Cascadia Mono", monospace';
     g.fillText('均值', avgX + 28, avgY + 47);
 
@@ -1543,21 +1544,21 @@ if (speed > _Chapter13MaxVelocity)
     const vy = boxY + 186;
     const isDanger = blackCount > 0;
     const isBounced = hitCount > 0 && state.clampEnabled;
-    g.fillStyle = isDanger ? 'rgba(220, 38, 38, 0.24)' : (isBounced ? 'rgba(255, 225, 105, 0.14)' : 'rgba(78, 230, 184, 0.12)');
-    g.strokeStyle = isDanger ? '#ff6b6b' : (isBounced ? '#ffe169' : '#4ee6b8');
+    g.fillStyle = isDanger ? 'rgba(220, 38, 38, 0.24)' : (isBounced ? 'rgba(251, 191, 36, 0.14)' : 'rgba(56, 189, 248, 0.12)');
+    g.strokeStyle = isDanger ? '#f87171' : (isBounced ? '#fbbf24' : '#38bdf8');
     g.lineWidth = 1.4;
     g.beginPath(); g.roundRect(sx + 14, vy, sw - 28, 60, 8); g.fill(); g.stroke();
 
     g.textAlign = 'center';
     g.font = 'bold 12.5px "Microsoft YaHei UI", sans-serif';
-    g.fillStyle = isDanger ? '#ff9c9c' : (isBounced ? '#ffe169' : '#4ee6b8');
+    g.fillStyle = isDanger ? '#fca5a5' : (isBounced ? '#fbbf24' : '#38bdf8');
     g.fillText(
       isDanger ? `反例警告：${blackCount} / ${samples.length} 点采到黑边！`
         : (isBounced ? `防火墙拦截：${hitCount} / ${samples.length} 点撞墙弹回内框` : `安全：0 / ${samples.length} 点越界`),
       sx + sw / 2, vy + 24
     );
     g.font = '11.5px "Microsoft YaHei UI", sans-serif';
-    g.fillStyle = '#dbeee8';
+    g.fillStyle = '#d7dde6';
     g.fillText(
       isDanger ? '黑边 (0,0,0) 直接把平均色拉黑染脏'
         : (isBounced ? `所有越界 UV 已被 clamp 锁在 [0, ${scale.toFixed(2)}]` : '点下方「一键演练：贴边撞黑边」查看撞墙弹回'),
@@ -1821,7 +1822,8 @@ if (speed > _Chapter13MaxVelocity)
       `<span><b>当前 UV：</b>(${trace.uv.x.toFixed(3)}, ${trace.uv.y.toFixed(3)})</span>` +
       `<span><b>距镜头深度：</b>w_c = ${wcStr} m</span>` +
       `<span><b>横移：</b>ΔX = ${s2(state.camDx)} m</span>` +
-      `<span><b>参数：</b>N=${state.sampleCount} · _BlurSize=${state.blurSize.toFixed(2)} · _MaxVel=${state.maxVelocity.toFixed(2)} · _BlitScaleBias.xy=${state.blitScale.toFixed(2)}</span>`;
+      `<span><b>参数：</b>_SampleCount=${state.sampleCount} · _BlurSize=${state.blurSize.toFixed(2)} · _MaxVelocity=${state.maxVelocity.toFixed(2)} · _BlitScaleBias.xy=${state.blitScale.toFixed(2)}</span>` +
+      `<span style="color:var(--faint)">（内部按完整浮点计算，展示四舍五入，末位可能差 0.001）</span>`;
 
     stepCounter.textContent = `${state.step + 1} / 4`;
     btnPrev.disabled = state.step === 0;
@@ -2031,7 +2033,7 @@ if (speed > _Chapter13MaxVelocity)
         ${cwRow(68,
           `<span class="k">half3</span> <span class="v">sum</span> = <span class="fn">SAMPLE_TEXTURE2D_X</span>(_BlitTexture, sampler_LinearClamp, sampleUV).rgb;`,
           `sum = ${sw(s0.rgb)}`,
-          '先采下起点颜色放进累加器 <code>sum</code>，所以下面 <code>for</code> 从 <code>it = 1</code> 开始（不是 0）。')}
+          '从当前帧清晰画面的起点 UV 实际采样 RGB，放进累加器 <code>sum</code>，所以下面 <code>for</code> 从 <code>it = 1</code> 开始（不是 0）。')}
 
         <div class="cw-sec">
           <span>③ for 循环：沿 stepUV 再采 ${N - 1} 次</span>

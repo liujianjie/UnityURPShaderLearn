@@ -1,0 +1,96 @@
+/* ============================================================================
+   UnityURPShaderLearn — Shared Interactive Tutorial Theme (Dark Studio)
+   Locked palette (Linear / RenderDoc / VS Code Dark+ aesthetic).
+   Do NOT invent ad-hoc hex colors or revive legacy yellow/teal palettes.
+   ============================================================================ */
+:root {
+  color-scheme: dark;
+
+  /* Neutral Surfaces (pure charcoal graphite — zero yellow/green cast) */
+  --bg: #0c0e12;
+  --surface: #13161c;
+  --surface-2: #191d25;
+  --surface-hover: #202631;
+  --canvas: #090b0e;
+  --code-bg: #0f1217;
+
+  /* Borders (restrained 1px hairlines) */
+  --line: #252b36;
+  --line-soft: #1c212a;
+  --line-strong: #353e4d;
+
+  /* Typography */
+  --ink: #eceff4;
+  --ink-2: #c2cad6;
+  --muted: #828d9e;
+  --faint: #586274;
+
+  /* Single Primary Accent (crisp studio blue) */
+  --accent: #3b82f6;
+  --accent-hi: #60a5fa;
+  --accent-hover: #2563eb;
+  --accent-soft: rgba(59, 130, 246, 0.14);
+  --accent-line: rgba(96, 165, 250, 0.36);
+
+  /* Semantic / Diagram Accents (balanced, non-neon) */
+  --ok: #34d399;
+  --ok-soft: rgba(52, 211, 153, 0.12);
+  --ok-line: rgba(52, 211, 153, 0.34);
+
+  --warn: #f59e0b;
+  --warn-hi: #fbbf24;
+  --warn-soft: rgba(245, 158, 11, 0.12);
+  --warn-line: rgba(251, 191, 36, 0.36);
+
+  --danger: #ef4444;
+  --danger-hi: #f87171;
+  --danger-soft: rgba(239, 68, 68, 0.13);
+  --danger-line: rgba(248, 113, 113, 0.38);
+
+  --cyan: #38bdf8;
+  --amber: #f59e0b;
+  --gold: #fbbf24;
+  --rose: #f87171;
+
+  /* HLSL / C# Syntax Tokens */
+  --syn-kw: #7dd3fc;
+  --syn-var: #e2e8f0;
+  --syn-fn: #6ee7b7;
+  --syn-com: #64748b;
+
+  /* Font Stacks */
+  --sans: "Inter", "Microsoft YaHei UI", "PingFang SC", "Noto Sans CJK SC", system-ui, -apple-system, sans-serif;
+  --serif: "Noto Serif SC", "Source Han Serif SC", Georgia, serif;
+  --mono: "Cascadia Mono", "JetBrains Mono", "IBM Plex Mono", Consolas, ui-monospace, monospace;
+  --math: "Cambria Math", "STIX Two Math", "Times New Roman", Georgia, serif;
+
+  /* Radii & Shadows */
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 14px;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 10px 30px rgba(0, 0, 0, 0.42);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  color: var(--ink);
+  background: var(--bg);
+  font-family: var(--sans);
+  font-size: 14.5px;
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+}
+a { color: var(--accent-hi); text-decoration: none; text-underline-offset: .22em; }
+a:hover { text-decoration: underline; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:focus-visible, input:focus-visible, summary:focus-visible, a:focus-visible {
+  outline: 2px solid var(--accent-hi);
+  outline-offset: 2px;
+}
+code, output, .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+h1, h2, h3, p, pre { margin: 0; }
