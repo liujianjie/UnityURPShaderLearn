@@ -500,7 +500,7 @@
       display: flex;
       align-items: center;
       gap: 9px;
-      flex: 0 1 280px;
+      flex: 0 1 330px;
       font-size: 12.5px;
       color: var(--ink);
       background: rgba(255, 255, 255, .86);
@@ -508,6 +508,7 @@
       border-radius: 8px;
       padding: 5px 12px;
     }
+    .inline-slider span { white-space: nowrap; }
     .inline-slider input[type="range"] { flex: 1; accent-color: var(--accent); margin: 0; min-width: 80px; }
     .inline-slider output { font-weight: 700; color: var(--accent); }
     .iter-pills { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); }
@@ -712,6 +713,132 @@
     .focus-code-cap { font-size: 12px; color: #7cc4b4; margin-bottom: 6px; font-family: var(--sans); font-weight: 700; }
     .focus-code pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 
+    /* Step 4: Line-by-line Code Walkthrough (replaces abstract math cards) */
+    .code-walk {
+      border: 1px solid #cfd5c5;
+      border-radius: 12px;
+      overflow: hidden;
+      background: #fff;
+    }
+    .cw-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px 14px;
+      padding: 10px 16px;
+      background: #eceae0;
+      border-bottom: 1px solid #cfd5c5;
+      font-size: 13px;
+      color: var(--ink);
+    }
+    .cw-head b { font-family: var(--mono); font-size: 12.5px; }
+    .cw-head span { font-size: 12px; color: var(--muted); }
+    .cw-sec {
+      padding: 6px 16px;
+      background: #f4f2e8;
+      border-top: 1px solid #d7dccd;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--accent);
+      letter-spacing: .02em;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+    .cw-sec:first-of-type { border-top: 0; }
+    .cw-sec-tag {
+      font: 600 11.5px var(--mono);
+      color: #465b53;
+      background: #e5e8dc;
+      padding: 1px 8px;
+      border-radius: 999px;
+    }
+    .cw-sec-tag.locked { background: var(--accent); color: #fff; }
+    .cw-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1.06fr) minmax(0, 0.94fr);
+      border-top: 1px solid rgba(24, 52, 45, .09);
+    }
+    .cw-code {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 14px;
+      background: #0f1d22;
+      color: #e9f7f3;
+      font: 12.5px/1.6 var(--mono);
+      min-width: 0;
+    }
+    .cw-code code {
+      background: transparent;
+      padding: 0;
+      border: 0;
+      color: inherit;
+      font: inherit;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    .cw-row.is-indented .cw-code code { padding-left: 18px; }
+    .cw-row.is-skipped .cw-code code { color: #8c9ea3; text-decoration: line-through; }
+    .cw-ln {
+      color: #5c7c82;
+      user-select: none;
+      flex-shrink: 0;
+      width: 22px;
+      text-align: right;
+      font-size: 11.5px;
+    }
+    .cw-code .k { color: #7dd3fc; }
+    .cw-code .v { color: #fde68a; }
+    .cw-code .fn { color: #6ee7b7; }
+    .cw-val {
+      padding: 9px 15px;
+      background: #faf9f3;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 3px;
+      min-width: 0;
+      border-left: 1px solid rgba(24, 52, 45, .08);
+    }
+    .cw-row.is-hit .cw-val { background: #fffaf0; }
+    .cw-row.is-bad .cw-val { background: #fef4f4; }
+    .cw-row.is-out .cw-val { background: #eff8f4; }
+    .cw-live {
+      font: 600 12.5px/1.55 var(--mono);
+      color: var(--ink);
+      overflow-wrap: anywhere;
+    }
+    .cw-why {
+      font-size: 12.5px;
+      line-height: 1.5;
+      color: var(--muted);
+    }
+    .cw-why strong { color: var(--ink); }
+    .cw-trace {
+      padding: 10px 14px 12px;
+      background: #f8f7f0;
+      border-top: 1px dashed #cfd5c5;
+      overflow-x: auto;
+    }
+    .cw-trace-cap {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 7px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    table.comp-tbl tr.init-row td { background: #f2f4ee; color: #3c514a; }
+    table.comp-tbl tr.click-row { cursor: pointer; transition: background .12s; }
+    table.comp-tbl tr.click-row:hover td { background: #e8f3ee; }
+    table.comp-tbl tr.bad-row.click-row:hover td { background: #fdd4d4; }
+    table.comp-tbl tr.hit-row.click-row:hover td { background: #ffefc2; }
+
     details.fold-box {
       border: 1px solid var(--line);
       border-radius: 10px;
@@ -774,6 +901,10 @@
       .steps-dock { grid-template-columns: 1fr; }
       .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .jump-stage-btn { display: none; }
+    }
+    @media (max-width: 860px) {
+      .cw-row { grid-template-columns: 1fr; }
+      .cw-val { border-left: 0; border-top: 1px solid rgba(24, 52, 45, .08); }
     }
     @media (max-width: 620px) {
       .frame { width: calc(100% - 20px); }
@@ -993,6 +1124,6 @@ return half4(sum / count, 1.0);</pre>
   </main>
 
   <script src="assets/three-shadowlab.js"></script>
-  <script src="assets/chapter13-depth-motionblur-3d.js?v=8"></script>
+  <script src="assets/chapter13-depth-motionblur-3d.js?v=9"></script>
 </body>
 </html>

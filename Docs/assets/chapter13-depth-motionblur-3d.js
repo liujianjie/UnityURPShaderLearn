@@ -57,21 +57,14 @@ if (speed > _Chapter13MaxVelocity)
     velocity *= _Chapter13MaxVelocity / speed;`
     },
     {
-      badge: 'STEP 4 / 4 · _BlitScaleBias & clamp 采样',
-      title: '为什么要乘 _BlitScaleBias.xy，且每次循环都 clamp？',
-      lead: '两把尺子要先对齐：速度 v 还在 [0, 1] 整屏视口尺子上，而 _BlitTexture 里有效画面只占 [0, _BlitScaleBias.xy]（其余是 RTHandle 留白）。把 v 乘 _BlitScaleBias.xy 换算进内框，再按 N−1 等分迈步并用 clamp 拦在内框边界，才不会迈错步长或采到黑边。',
-      premise: '<b>什么是 <code>_BlitScaleBias</code>？</b>它是 <code>Blit.hlsl</code> 预声明的 <code>float4(scaleX, scaleY, biasX, biasY)</code>，无需自己声明或赋值——调用 <code>Blitter.BlitCameraTexture</code> 时，URP 自动把有效画面占整张显存贴图的宽/高比例写入 <code>.xy</code>（未缩放时为 <code>(1, 1)</code>），<code>.zw</code> 补 <code>(0, 0)</code> 偏移。因 URP 的 <code>RTHandle</code> 显存池只扩不缩（如先开 1920×1080，缩窗/动态分辨率到 78% 时只画 <code>[0, 0.78]</code> 内框，外侧留白），<code>Vert()</code> 已先算出 <code>input.texcoord = uv × .xy + .zw</code>。',
-      mechTitle: '_BlitTexture 显存黑边 vs 有效内框 · for 迈步与 clamp 撞墙弹回',
+      badge: 'STEP 4 / 4 · 逐行读采样代码',
+      title: '怎么沿速度采样，且不采到 RTHandle 黑边？',
+      lead: '这段没有复杂矩阵推导，就是 11 行普通 HLSL：先算单步步距 stepUV，循环前先采起点，再用 for 循环迈步并用 clamp 拦在 _BlitScaleBias.xy 内框里，最后 sum / count 求平均。',
+      premise: '<b>先认识 <code>_BlitScaleBias</code>：</b><code>Blit.hlsl</code> 预声明的 <code>float4(scaleX, scaleY, biasX, biasY)</code>，无需自己声明或赋值。调用 <code>Blitter.BlitCameraTexture</code> 时，URP 自动把有效画面占整张显存贴图的比例写入 <code>.xy</code>（未缩放时为 <code>(1, 1)</code>），<code>.zw</code> 补 <code>(0, 0)</code>。因 <code>RTHandle</code> 显存池只扩不缩（缩窗/动态分辨率时外侧留白），<code>Vert()</code> 已先算出 <code>input.texcoord = uv * .xy + .zw</code>。',
+      mechTitle: '_BlitTexture 显存黑边 vs 有效内框 · sampleUV 迈步与 clamp 弹回',
       mechHeight: 316,
-      codeTitle: '本步核心代码（折算贴图步距 + for 循环 + clamp 防黑边）',
-      code:
-`float2 texVelocity = velocity * _BlitScaleBias.xy;
-float2 stepUV = (2.0 * texVelocity * _Chapter13BlurSize) / (count - 1);
-for (int it = 1; it < count; it++) {
-    sampleUV += stepUV;
-    float2 clampedUV = clamp(sampleUV, 0.0, _BlitScaleBias.xy);
-    sum += SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, clampedUV).rgb;
-}`
+      codeTitle: '',
+      code: ''
     }
   ];
 
@@ -1452,15 +1445,16 @@ for (int it = 1; it < count; it++) {
         g.strokeStyle = '#ffffff';
         g.lineWidth = 2.2;
         g.beginPath(); g.arc(tx, ty, 10.5, 0, Math.PI * 2); g.stroke();
+        const prefix = k === 0 ? '起点' : `it=${k}`;
         const tag = s.hitWall
-          ? (state.clampEnabled ? `it=${k}: 弹回(${s.clampedTexU.toFixed(2)},${s.clampedTexV.toFixed(2)})` : `it=${k}: 采黑边(0,0,0)!`)
-          : `it=${k}: (${s.usedTexU.toFixed(2)},${s.usedTexV.toFixed(2)})`;
+          ? (state.clampEnabled ? `${prefix}: 弹回(${s.clampedTexU.toFixed(2)},${s.clampedTexV.toFixed(2)})` : `${prefix}: 采黑边(0,0,0)!`)
+          : `${prefix}: (${s.usedTexU.toFixed(2)},${s.usedTexV.toFixed(2)})`;
         drawPill(g, tx, ty - 20, tag, '#071619', s.inBlackPad ? '#ff8a8a' : '#ffe169', '#4ee6b8', boxX + boxW, H);
       } else if (k === 0 || k === samples.length - 1) {
         g.fillStyle = '#ffffff';
-        g.font = 'bold 10.5px "Cascadia Mono", monospace';
+        g.font = 'bold 10.5px "Cascadia Mono", "Microsoft YaHei UI", monospace';
         g.textAlign = 'center';
-        g.fillText(`${k}`, rx, ry + 16);
+        g.fillText(k === 0 ? '起' : `${k}`, rx, ry + 16);
       }
       g.restore();
     });
@@ -1478,7 +1472,7 @@ for (int it = 1; it < count; it++) {
     g.fillText('图例 · 采样色带 · 防火墙状态', sx + 16, boxY + 25);
 
     const legend = [
-      { type: 'cyan', text: 'it=0 起点 texcoord' },
+      { type: 'cyan', text: '起点 sampleUV (循环前)' },
       { type: 'gold', text: '有效采样 / 弹回点' },
       { type: state.clampEnabled ? 'hollow' : 'badx', text: state.clampEnabled ? '越界点 → 弹回内框' : '越界采黑边 (0,0,0)' },
       { type: 'hatch', text: 'RTHandle 黑边留白' }
@@ -1524,9 +1518,9 @@ for (int it = 1; it < count; it++) {
       g.beginPath(); g.roundRect(bx, by, eachW, 34, 5); g.fill(); g.stroke();
 
       g.fillStyle = '#dbeee8';
-      g.font = '10px "Cascadia Mono", monospace';
+      g.font = '10px "Cascadia Mono", "Microsoft YaHei UI", monospace';
       g.textAlign = 'center';
-      g.fillText(`${k}`, bx + eachW / 2, by + 47);
+      g.fillText(k === 0 ? '起' : `${k}`, bx + eachW / 2, by + 47);
     });
 
     // Arrow & average color preview
@@ -1730,7 +1724,8 @@ for (int it = 1; it < count; it++) {
       const isGhostMode = state.sampleCount === 3 && state.blurSize >= 1.1;
       let iterBtns = `<button type="button" class="iter-pill ${state.focusIter === -1 ? 'active' : ''}" data-iter="-1">全部</button>`;
       for (let i = 0; i < state.sampleCount; i++) {
-        iterBtns += `<button type="button" class="iter-pill ${state.focusIter === i ? 'active' : ''}" data-iter="${i}">it=${i}</button>`;
+        const lbl = i === 0 ? '循环前' : `it=${i}`;
+        iterBtns += `<button type="button" class="iter-pill ${state.focusIter === i ? 'active' : ''}" data-iter="${i}">${lbl}</button>`;
       }
 
       mechControls.innerHTML = `
@@ -1810,8 +1805,14 @@ for (int it = 1; it < count; it++) {
     } else {
       coordPremise.hidden = true;
     }
-    focusCodeTitle.textContent = info.codeTitle;
-    focusCodeBody.textContent = info.code;
+    const focusCodeBox = focusCodeBody.closest('.focus-code');
+    if (info.code) {
+      focusCodeBox.hidden = false;
+      focusCodeTitle.textContent = info.codeTitle;
+      focusCodeBody.textContent = info.code;
+    } else {
+      focusCodeBox.hidden = true;
+    }
 
     // Clean, single-line current-state premise bar (zero orphan numbers!)
     const wcStr = trace.hitClip.w.toFixed(3);
@@ -1948,75 +1949,150 @@ for (int it = 1; it < count; it++) {
       matDetails.hidden = true;
       const N = state.sampleCount;
       const sc = state.blitScale;
-      const rExpr = trace.samples.map(s => s.rgb[0]).join('+');
-      const gExpr = trace.samples.map(s => s.rgb[1]).join('+');
-      const bExpr = trace.samples.map(s => s.rgb[2]).join('+');
+      const scStr = sc.toFixed(2);
       const blackCnt = trace.samples.filter(s => s.inBlackPad).length;
+      const firstSpecial = trace.samples.findIndex((s, i) => i >= 1 && (s.inBlackPad || s.hitWall));
+      const isLockedIter = state.focusIter >= 1 && state.focusIter < N;
+      const curIt = isLockedIter ? state.focusIter : (firstSpecial !== -1 ? firstSpecial : 1);
+      const s0 = trace.samples[0];
+      const sPrev = trace.samples[curIt - 1];
+      const sCur = trace.samples[curIt];
+      const sLast = trace.samples[N - 1];
+      const sw = rgb => `<i class="mini-sw" style="background:rgb(${rgb[0]},${rgb[1]},${rgb[2]})"></i>(${rgb[0]}, ${rgb[1]}, ${rgb[2]})`;
+      const cwRow = (ln, codeHtml, liveHtml, whyHtml, cls) => `
+        <div class="cw-row ${cls || ''}">
+          <div class="cw-code"><span class="cw-ln">${ln}</span><code>${codeHtml}</code></div>
+          <div class="cw-val">
+            <div class="cw-live">${liveHtml}</div>
+            ${whyHtml ? `<div class="cw-why">${whyHtml}</div>` : ''}
+          </div>
+        </div>`;
 
-      html += fvCard(
-        1,
-        '把 [0, 1] 速度折算进有效内框，并按 (N − 1) 等分步距',
-        `<i>S</i><sub>bias</sub> = _BlitScaleBias.xy , &nbsp; uv<sub>0</sub> = viewportUV · <i>S</i><sub>bias</sub> , &nbsp; <i>v</i><sub>tex</sub> = <i>v</i> · <i>S</i><sub>bias</sub> , &nbsp; Δuv = ${frac('2 · <i>v</i><sub>tex</sub> · BlurSize', '<i>N</i> − 1')}`,
-        `起点 uv<sub>0</sub>（即 Vert() 已算好的 <code>input.texcoord</code>）= (${trace.uv.x.toFixed(3)}, ${trace.uv.y.toFixed(3)}) × ${sc.toFixed(2)} = (${trace.texStart.x.toFixed(3)}, ${trace.texStart.y.toFixed(3)})<br>` +
-        `<i>v</i><sub>tex</sub> = (${s3(trace.vel.x)}, ${s3(trace.vel.y)}) × ${sc.toFixed(2)} = (${s3(trace.texVel.x)}, ${s3(trace.texVel.y)})<br>` +
-        `Δuv = ${frac(`2 × (${s3(trace.texVel.x)}, ${s3(trace.texVel.y)}) × ${state.blurSize.toFixed(2)}`, `${N} − 1`)} = (<span class="em">${s3(trace.stepUV.x)}</span>, <span class="em">${s3(trace.stepUV.y)}</span>)`,
-        `速度是偏移向量，只乘 <code>.xy</code> 缩放、不加 <code>.zw</code> 偏移；总跨度锁定为 <code>2·v_tex·BlurSize</code>，调高 <code>N</code> 只会把步距 <code>Δuv</code> 变小、点排更密，不拉长尾巴。`
-      );
+      const clampRowCls = !state.clampEnabled
+        ? (sCur.inBlackPad ? 'is-indented is-skipped is-bad' : 'is-indented is-skipped')
+        : (sCur.hitWall ? 'is-indented is-hit' : 'is-indented');
+      const clampLive = !state.clampEnabled
+        ? `（已关 clamp 反例）直接使用 <span class="${sCur.inBlackPad ? 'em-bad' : 'em-warn'}">(${sCur.usedTexU.toFixed(3)}, ${sCur.usedTexV.toFixed(3)})</span>`
+        : (sCur.hitWall
+          ? `clampedUV = <span class="em-warn">(${sCur.clampedTexU.toFixed(3)}, ${sCur.clampedTexV.toFixed(3)})</span>（被按回边界）`
+          : `clampedUV = <span class="em">(${sCur.clampedTexU.toFixed(3)}, ${sCur.clampedTexV.toFixed(3)})</span>（未越界）`);
+      const clampWhy = !state.clampEnabled
+        ? (sCur.inBlackPad ? '越过 <code>' + scStr + '</code> 后 <code>sampler_LinearClamp</code> 拦不住，直接踩进黑边留白 <code>(0, 0, 0)</code>！' : '当前这轮还没越界；点上方「一键演练：贴边撞黑边」就能看到踩黑边。')
+        : '<code>sampler_LinearClamp</code> 只拦到 <code>1.0</code>，必须手动 <code>clamp</code> 在 <code>[0, ' + scStr + ']</code> 内框里防踩黑边。';
 
       const rows = trace.samples.map((s, k) => {
         const cls = [
+          'click-row',
+          k === 0 ? 'init-row' : '',
           s.inBlackPad ? 'bad-row' : (s.hitWall ? 'hit-row' : ''),
           state.focusIter === k ? 'focus-row' : ''
         ].filter(Boolean).join(' ');
-        const stateTxt = k === 0 ? '起点' : (s.inBlackPad ? '采黑边!' : (s.hitWall ? '撞墙弹回' : '内框'));
+        const roundLbl = k === 0 ? '循环前' : `it = ${k}`;
+        const stateTxt = k === 0 ? '起点 (L66)' : (s.inBlackPad ? '采黑边!' : (s.hitWall ? '撞墙弹回' : '内框安全'));
         const usedStr = state.clampEnabled
           ? `(${s.clampedTexU.toFixed(3)}, ${s.clampedTexV.toFixed(3)})`
           : `(${s.usedTexU.toFixed(3)}, ${s.usedTexV.toFixed(3)})`;
-        const sw = `<i class="mini-sw" style="background:rgb(${s.rgb[0]},${s.rgb[1]},${s.rgb[2]})"></i>${s.rgb[0]}, ${s.rgb[1]}, ${s.rgb[2]}`;
-        return `<tr class="${cls}">
-          <td>${k}</td>
+        const sumTxt = `(${s.sumRGB[0]}, ${s.sumRGB[1]}, ${s.sumRGB[2]})`;
+        return `<tr class="${cls}" data-trace-iter="${k}">
+          <td><b>${roundLbl}</b></td>
           <td>(${s.rawTexU.toFixed(3)}, ${s.rawTexV.toFixed(3)})</td>
-          <td class="${s.hitWall && state.clampEnabled ? 'res-col' : ''}">${usedStr}</td>
+          <td class="${s.hitWall && state.clampEnabled ? 'res-col' : ''}">${k === 0 ? '—（同左）' : usedStr}</td>
           <td>${stateTxt}</td>
-          <td>${sw}</td>
+          <td>${sw(s.rgb)} → <b>${sumTxt}</b></td>
         </tr>`;
       }).join('');
 
-      html += `<div class="fv-card ${blackCnt > 0 ? 'danger' : ''}">
-        <div class="fv-head"><span class="fv-num">2</span><span>for (it = 0..${N - 1}) 逐次迈步与 clamp 防火墙</span></div>
-        <div class="fv-row formula-row">
-          <span class="fv-tag sym">公式</span>
-          <div class="math-expr">uv<sub><i>k</i></sub> = uv<sub>0</sub> + <i>k</i> · Δuv , &nbsp; uv<sub><i>k</i></sub><sup>safe</sup> = clamp(uv<sub><i>k</i></sub>, (0, 0), <i>S</i><sub>bias</sub>)</div>
+      const outCls = blackCnt > 0 ? 'is-bad' : 'is-out';
+      html = `<div class="code-walk">
+        <div class="cw-head">
+          <b>Chapter13-MotionBlurWithDepthTexture.shader · L61–L75</b>
+          <span>左：真实代码 · 右：实时值与白话（RGB 按 0–255 便于心算）</span>
         </div>
-        <div class="tbl-wrap">
+
+        <div class="cw-sec"><span>① 准备步长（循环前）</span></div>
+        ${cwRow(61,
+          `<span class="k">int</span> <span class="v">count</span> = <span class="fn">max</span>(_Chapter13SampleCount, 2);`,
+          `count = max(${N}, 2) = <span class="em">${N}</span>`,
+          '至少采 2 次，防止下一行分母 <code>count - 1</code> 变成 0。')}
+        ${cwRow(62,
+          `<span class="k">float2</span> <span class="v">texVelocity</span> = velocity * _BlitScaleBias.xy;`,
+          `(${s3(trace.vel.x)}, ${s3(trace.vel.y)}) * ${scStr} = <span class="em">(${s3(trace.texVel.x)}, ${s3(trace.texVel.y)})</span>`,
+          '<code>velocity</code> 还在 <code>[0, 1]</code> 视口尺子上，乘 <code>.xy</code> 换算进 <code>[0, ' + scStr + ']</code> 贴图内框（速度是偏移量，只缩放不加 <code>.zw</code>）。')}
+        ${cwRow(63,
+          `<span class="k">float2</span> <span class="v">stepUV</span> = (2.0 * texVelocity * _Chapter13BlurSize) / (count - 1);`,
+          `(2 * (${s3(trace.texVel.x)}, ${s3(trace.texVel.y)}) * ${state.blurSize.toFixed(2)}) / ${N - 1} = <span class="em">(${s3(trace.stepUV.x)}, ${s3(trace.stepUV.y)})</span>`,
+          '总跨度锁死为 <code>2 * texVelocity * BlurSize</code>，均分成 <code>count - 1</code> 步——<strong>调大 count 只插密、不拉长拖尾</strong>。')}
+
+        <div class="cw-sec"><span>② 采第 1 个点（循环前初始化）</span></div>
+        ${cwRow(65,
+          `<span class="k">float2</span> <span class="v">sampleUV</span> = input.texcoord;`,
+          `sampleUV = (${trace.uv.x.toFixed(3)}, ${trace.uv.y.toFixed(3)}) * ${scStr} = <span class="em">(${s0.rawTexU.toFixed(3)}, ${s0.rawTexV.toFixed(3)})</span>`,
+          '当前像素在贴图里的起点；<code>Vert()</code> 已先用 <code>viewportUV * .xy + .zw</code> 算好。')}
+        ${cwRow(66,
+          `<span class="k">half3</span> <span class="v">sum</span> = <span class="fn">SAMPLE_TEXTURE2D_X</span>(_BlitTexture, sampler_LinearClamp, sampleUV).rgb;`,
+          `sum = ${sw(s0.rgb)}`,
+          '先采下起点颜色放进累加器 <code>sum</code>，所以下面 <code>for</code> 从 <code>it = 1</code> 开始（不是 0）。')}
+
+        <div class="cw-sec">
+          <span>③ for 循环：沿 stepUV 再采 ${N - 1} 次</span>
+          <span class="cw-sec-tag ${isLockedIter ? 'locked' : ''}">${isLockedIter ? `当前锁定 it = ${curIt}` : `下 3 行以 it = ${curIt} 为例 · 点下表切换`}</span>
+        </div>
+        ${cwRow(67,
+          `<span class="k">for</span> (<span class="k">int</span> <span class="v">it</span> = 1; it &lt; count; it++) {`,
+          `it 依次取 ${Array.from({ length: N - 1 }, (_, i) => i + 1).join(', ')}（共跑 ${N - 1} 轮）`,
+          '加上循环前的起点，总共采样正好 <code>' + N + '</code> 次。')}
+        ${cwRow(69,
+          `sampleUV += stepUV;`,
+          `(${sPrev.rawTexU.toFixed(3)}, ${sPrev.rawTexV.toFixed(3)}) + (${s3(trace.stepUV.x)}, ${s3(trace.stepUV.y)}) = <span class="em">(${sCur.rawTexU.toFixed(3)}, ${sCur.rawTexV.toFixed(3)})</span>`,
+          `第 <code>it = ${curIt}</code> 轮：顺着拖尾方向往前迈一步（注意是累加未钳制的 <code>sampleUV</code>，每步间距均匀）。`,
+          'is-indented')}
+        ${cwRow(71,
+          `<span class="k">float2</span> <span class="v">clampedUV</span> = <span class="fn">clamp</span>(sampleUV, <span class="k">float2</span>(0.0, 0.0), _BlitScaleBias.xy);`,
+          clampLive,
+          clampWhy,
+          clampRowCls)}
+        ${cwRow(72,
+          `sum += <span class="fn">SAMPLE_TEXTURE2D_X</span>(_BlitTexture, sampler_LinearClamp, clampedUV).rgb;`,
+          `(${sPrev.sumRGB.join(', ')}) + ${sw(sCur.rgb)} = <span class="${sCur.inBlackPad ? 'em-bad' : 'em'}">(${sCur.sumRGB.join(', ')})</span>`,
+          sCur.inBlackPad ? '<strong>这一轮踩到黑边 (0, 0, 0)</strong>，累加后把平均色直接拉暗！' : '把本轮采到的颜色累进 <code>sum</code>。',
+          sCur.inBlackPad ? 'is-indented is-bad' : 'is-indented')}
+        ${cwRow(73, `}`, `循环结束：sum = (${sLast.sumRGB.join(', ')})`, '')}
+
+        <div class="cw-trace">
+          <div class="cw-trace-cap">
+            <span><b>完整执行记录</b>（点击任意一行可高亮上方画布落点，并把上 3 行代码切到该轮数值）</span>
+            <span>${state.focusIter === -1 ? '当前：显示全部' : (state.focusIter === 0 ? '已选中：循环前起点（再点取消）' : `已选中：it = ${state.focusIter}（再点取消）`)}</span>
+          </div>
           <table class="comp-tbl">
             <thead>
-              <tr><th>it</th><th>未钳制 uv<sub>k</sub></th><th>实际采样 UV</th><th>状态</th><th>采得 RGB</th></tr>
+              <tr><th>执行阶段</th><th>sampleUV（钳制前）</th><th>clampedUV（实际采样）</th><th>状态</th><th>本轮采样 → 累加 sum</th></tr>
             </thead>
             <tbody>${rows}</tbody>
           </table>
         </div>
-      </div>`;
 
-      html += `<div class="fv-card ${blackCnt > 0 ? 'danger' : 'hl'}">
-        <div class="fv-head"><span class="fv-num">3</span><span>${N} 个采样颜色求平均 → 输出最终像素</span></div>
-        <div class="fv-row formula-row">
-          <span class="fv-tag sym">公式</span>
-          <div class="math-expr"><i>C</i><sub>out</sub> = ${frac('1', '<i>N</i>')} ∑ Tex(uv<sub><i>k</i></sub><sup>safe</sup>)</div>
-        </div>
-        <div class="fv-row value-row">
-          <span class="fv-tag val">代入</span>
-          <div class="val-expr">R = ${frac(rExpr, N)} = <span class="${blackCnt > 0 ? 'em-bad' : 'em'}">${trace.avgRGB[0]}</span> , &nbsp; G = ${frac(gExpr, N)} = <span class="${blackCnt > 0 ? 'em-bad' : 'em'}">${trace.avgRGB[1]}</span> , &nbsp; B = ${frac(bExpr, N)} = <span class="${blackCnt > 0 ? 'em-bad' : 'em'}">${trace.avgRGB[2]}</span></div>
-        </div>
-        <div class="avg-bar">
-          <div class="avg-box" style="background:rgb(${trace.avgRGB[0]},${trace.avgRGB[1]},${trace.avgRGB[2]})"></div>
-          <span>最终输出 RGB (${trace.avgRGB[0]}, ${trace.avgRGB[1]}, ${trace.avgRGB[2]})</span>
-          ${blackCnt > 0 ? `<span style="color:#dc2626;">← 含 ${blackCnt} 次黑边 (0,0,0)，明显被染暗！</span>` : ''}
-        </div>
+        <div class="cw-sec"><span>④ 求平均输出</span></div>
+        ${cwRow(75,
+          `<span class="k">return half4</span>(sum / count, 1.0);`,
+          `(${sLast.sumRGB.join(', ')}) / ${N} = <span class="${blackCnt > 0 ? 'em-bad' : 'em'}">${sw(trace.avgRGB)}</span>`,
+          blackCnt > 0
+            ? `含 <strong>${blackCnt} 次黑边 (0, 0, 0)</strong>，输出明显变暗；点上方恢复 <code>clamp</code> 对比。`
+            : `除以总次数 <code>${N}</code>：静止时 ${N} 次全采原地、原色不变；运动时自动融成拖尾。`,
+          outCls)}
       </div>`;
     }
 
     derivSteps.innerHTML = html;
+
+    if (state.step === 3) {
+      derivSteps.querySelectorAll('tr[data-trace-iter]').forEach(tr => {
+        tr.addEventListener('click', () => {
+          const k = parseInt(tr.dataset.traceIter, 10);
+          state.focusIter = state.focusIter === k ? -1 : k;
+          recomputeAndDraw();
+        });
+      });
+    }
 
     if (!state.clampEnabled) {
       previewTag.textContent = '已关 clamp · 右缘渗黑边!';
@@ -2115,7 +2191,7 @@ for (int it = 1; it < count; it++) {
         rawTexU, rawTexV, clampedTexU, clampedTexV, usedTexU, usedTexV,
         vpU: Math.max(0, Math.min(1, usedTexU / sc)),
         vpV: Math.max(0, Math.min(1, usedTexV / sc)),
-        hitWall, inBlackPad, rgb
+        hitWall, inBlackPad, rgb, sumRGB: [sr, sg, sb]
       });
     }
     const avgRGB = [Math.round(sr / N), Math.round(sg / N), Math.round(sb / N)];
