@@ -524,6 +524,26 @@
     }
     .callout strong { color: var(--ink); }
 
+    /* Role-split strip for interpolatedRay vs linearDepth */
+    .role-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .role-card {
+      padding: 10px 14px;
+      background: var(--code-bg);
+      border: 1px solid var(--line-soft);
+      border-left: 3px solid var(--c-ray);
+      border-radius: 0 var(--r-sm) var(--r-sm) 0;
+      font-size: 13px;
+      line-height: 1.6;
+      color: var(--ink-2);
+    }
+    .role-card.is-depth { border-left-color: var(--c-depth); }
+    .role-card strong { color: var(--ink); }
+
     /* Interactive code editor box */
     .code-panel {
       background: var(--code-bg);
@@ -710,7 +730,7 @@
     }
 
     @media (max-width: 960px) {
-      .split-2, .split-code, .split-eq { grid-template-columns: 1fr; }
+      .split-2, .split-code, .split-eq, .role-grid { grid-template-columns: 1fr; }
       .flow-strip { grid-template-columns: 1fr; }
       .flow-arrow { transform: rotate(90deg); margin: -4px 0; }
       .ts-row { grid-template-columns: 64px 42px minmax(0, 1fr) 72px; }
@@ -954,70 +974,93 @@
           如果直接拿“长度为 1 的方向向量”去乘 2 米，右上角只会沿斜边走 2 米就停下，根本摸不到那堵墙！因此，我们要先构造一条<strong>“被拉长过的角射线”</strong> <span class="t-ray">interpolatedRay</span>，让它满足：每往前跨出 1 米垂直深度，斜边刚好拉长到对应倍数。
         </p>
 
-        <h3>2.2 用相似三角形推导（先构造，再试算）</h3>
+        <h3>2.2 两个核心变量的分工 + 相似三角形推导</h3>
         <p>
-          为了方便心算，下面设一个纯几何基准：相机世界位置 <code>C = (0, 0, 0)</code>，目标墙面上待求的 3D 世界坐标点记作 <span class="t-world">W</span>，竖直视野角 <code>fov = 90°</code>，宽高比 <code>1:1</code>（所以 <code>tan(45°) = 1</code>），近平面距离 <code>near = 1.0 m</code>。请顺着右边 4 步推导往下看，再把<strong>上方开关</strong>切到「漏乘 scale」看 3D 画面怎么变弯：
+          为了同时看清“方向”和“海拔”，下面用<strong>侧视图</strong>（横轴是距镜头前向深度 <code>+Z</code>，纵轴是 3D 世界海拔 <code>+Y</code>）。设相机在 <code>C = (0, 3.0, 0)</code>（和第三层代码一致），目标墙面上待求的世界坐标点记作 <span class="t-world">W</span>，竖直视野角 <code>fov = 90°</code>（<code>tan(45°) = 1</code>），近平面在 <code>near = 1.0 m</code>：
         </p>
       </div>
 
-      <!-- LAB D: Math diagram + 4-step explicit derivation + live 3D bowl comparison -->
+      <!-- LAB D: Side-view showing interpolatedRay (1-step direction) × linearDepth (repeat count) + live 3D -->
       <div class="lab-wrap">
         <div class="lab">
           <div class="lab-head">
             <div>
-              <div class="lab-title">实验 4｜相似三角形推导 + 漏乘 scale 的 3D 真实后果</div>
-              <div class="lab-sub">左边看几何截面与真实 3D 画面，右边看每一步怎么推出来</div>
+              <div class="lab-title">实验 4｜<code class="t-ray">interpolatedRay</code> × <code class="t-depth">linearDepth</code> 到底怎么联手锁定 3D 海拔？</div>
+              <div class="lab-sub">分别拖动下面两个滑块：一个改“往哪儿伸”，一个改“连走几步”</div>
             </div>
             <div class="btn-row">
-              <button class="pill" id="labD_ok" aria-pressed="true">正确：乘 scale</button>
-              <button class="pill danger" id="labD_bad" aria-pressed="false">反例：漏乘 scale（单位向量）</button>
-              <label class="inline-slider">
-                <span>墙面深度</span>
-                <input id="labD_z" type="range" min="1.2" max="4.4" step="0.2" value="2.0" />
-                <output id="labD_zOut">2.0 m</output>
-              </label>
+              <button class="pill" id="labD_ok" aria-pressed="true">正常：步子校准到 z=1</button>
+              <button class="pill danger" id="labD_bad" aria-pressed="false">反例：漏乘 scale（步子太短）</button>
             </div>
+          </div>
+
+          <div class="role-grid">
+            <div class="role-card">
+              <strong class="t-ray">interpolatedRay · 管「往哪儿伸」</strong><br />
+              每个像素自带一根专属“1 米基准步子”：决定瞄准屏幕哪一行（塔尖还是谷底），且校准为每步前向刚好走 1 m。<strong>只有它，定不住远近</strong>（只是一根无限长的线）。
+            </div>
+            <div class="role-card is-depth">
+              <strong class="t-depth">linearDepth · 管「伸多远停」</strong><br />
+              深度图读出的前向米数，决定把上面那根 1 米步子<strong>首尾相接重复几倍</strong>。<strong>只有它，不知道哪一格</strong>（只知道在几米那堵竖直墙上）。
+            </div>
+          </div>
+
+          <div class="btn-row" style="justify-content:space-between; gap:14px 24px; margin-bottom:14px; padding:10px 14px; background:var(--code-bg); border:1px solid var(--line-soft); border-radius:var(--r-sm);">
+            <label class="inline-slider" style="flex:1; min-width:220px;">
+              <span><strong class="t-ray">瞄准像素 v</strong>（下沿→上沿）</span>
+              <input id="labD_v" type="range" min="0.0" max="1.0" step="0.1" value="0.0" style="flex:1;" />
+              <output id="labD_vOut" class="t-ray">0.0 (下沿)</output>
+            </label>
+            <label class="inline-slider" style="flex:1; min-width:220px;">
+              <span><strong class="t-depth">linearDepth</strong>（连走几步）</span>
+              <input id="labD_z" type="range" min="1.0" max="3.0" step="0.2" value="2.0" style="flex:1;" />
+              <output id="labD_zOut" class="t-depth">2.0 步</output>
+            </label>
           </div>
 
           <div class="split-2">
             <div>
               <div class="c-frame" style="margin-bottom:12px;">
-                <canvas id="rayCv" width="560" height="320"></canvas>
+                <canvas id="rayCv" width="560" height="350"></canvas>
               </div>
               <div class="c-frame">
                 <canvas id="ray3dCv" width="560" height="190"></canvas>
               </div>
               <div id="ray3dCap" class="note-text" style="font-size:12.5px; color:var(--muted); margin-top:6px;">
-                上方同款 3D 山谷（左：原图，右：当前算出的雾效）。切到「反例：漏乘 scale」观察左右山坡与塔底的雾面边缘。
+                3D 山谷对照（左：乘 scale 基准，右：当前设置），琥珀色横线标出你正在瞄准的屏幕高度 <code>v</code>。
               </div>
             </div>
 
             <div class="deriv-list">
               <div class="deriv-item">
-                <div class="di-tag">推导 1 · 先算出近平面右上角向量 corner</div>
-                <div class="di-sym">halfHeight = near × tan(fov / 2) = 1.0 × 1 = 1.0</div>
-                <div class="di-val">corner = forward×1 + up×1 + right×1 = (1, 1, 1)</div>
-                <div class="di-why">因为 fov = 90° 且 1:1，半高与半宽都等于 near，3D 斜边长 |corner| = √(1²+1²+1²) = √3 ≈ 1.732。</div>
+                <div class="di-tag">推导 1 · 算出近平面上的瞄准点 corner（定方向）</div>
+                <div class="di-sym">halfHeight = near × tan(45°) = 1.0，r<sub>y</sub> = 2v − 1</div>
+                <div id="diCornerVal" class="di-val"></div>
+                <div class="di-why">换屏幕上下位置 <code>v</code> 时，只有 <code>corner</code> 的仰俯角在变（注：若是屏幕右上角 <code>(1,1,1)</code>，3D 斜边为 √3 ≈ 1.732，原理完全相同）。</div>
               </div>
               <div class="deriv-item">
-                <div class="di-tag">推导 2 · 列相似三角形，求出拉伸倍数 scale</div>
-                <div class="di-sym">|W − C| / |corner| = z / near &nbsp;⇒&nbsp; |W − C| = z × (|corner| / near)</div>
-                <div class="di-val">scale = |corner| / near = 1.732 / 1.0 = 1.732</div>
-                <div class="di-why">小三角形（到近平面）和大三角形（到目标墙）相似：斜边之比等于直角边之比。</div>
-              </div>
-              <div class="deriv-item">
-                <div class="di-tag">推导 3 · 乘回单位方向（点破原书的抵消）</div>
-                <div class="di-sym"><span class="t-ray">ray</span> = (corner / |corner|) × (|corner| / near) = corner / near</div>
+                <div class="di-tag">推导 2 · 用相似三角形校准“1 步步长” scale</div>
+                <div class="di-sym"><span class="t-ray">interpolatedRay</span> = (corner / |corner|) × (|corner| / near) = corner / near</div>
                 <div id="diRayVal" class="di-val"></div>
-                <div class="di-why">原书 C# 先 <code>Normalize()</code> 再乘 <code>scale</code>，分子分母的模长刚好抵消！本质就是把 <code>corner</code> 的前向 <code>z</code> 分量拉成刚好 <strong>1 m</strong>。</div>
+                <div class="di-why">原书 C# 先 <code>Normalize()</code> 再乘 <code>scale</code>，分子分母模长刚好抵消！目的就是让图中<strong>第 1 步箭头的水平跨度刚好 = 1 m</strong>。</div>
               </div>
               <div class="deriv-item">
-                <div class="di-tag">推导 4 · 代入当前墙面深度试算</div>
-                <div class="di-sym"><span class="t-world">W</span> = C + <span class="t-depth">linearDepth</span> × <span class="t-ray">ray</span></div>
+                <div class="di-tag">推导 3 · 把这根步子连走 <span class="t-depth">linearDepth</span> 次，钉死 W</div>
+                <div class="di-sym"><span class="t-world">W</span> = C + <span class="t-depth">linearDepth</span> × <span class="t-ray">interpolatedRay</span></div>
                 <div id="diWorldVal" class="di-val"></div>
                 <div id="diWorldWhy" class="di-why"></div>
               </div>
+              <div class="deriv-item">
+                <div class="di-tag">推导 4 · 直接读出海拔 W.y，查雾浓度（接回实战）</div>
+                <div id="diFogSym" class="di-sym"></div>
+                <div id="diFogVal" class="di-val"></div>
+                <div class="di-why">这就是我们大费周章还原 <code>W</code> 的全部目的：拿到 <code>W.y</code>，看看这个像素落在图中蓝色雾层的哪一高度！</div>
+              </div>
             </div>
+          </div>
+
+          <div class="try-box">
+            <strong>试试这样做：</strong>① 先固定 <code>linearDepth = 2.0 步</code>，拖动<strong>瞄准像素 v</strong> 从 <code>0.0</code>（塔底）拉到 <code>1.0</code>（塔尖）——看琥珀色步子如何上下摆动，绿点 <code>W</code> 从雾底一路升出雾顶；② 再固定 <code>v = 0.0</code>，把 <strong>linearDepth</strong> 从 <code>1.0</code> 拖到 <code>3.0</code>——数一数琥珀色步子首尾相接变成了 3 段；③ 最后点红色「反例：漏乘 scale」，看每一步变短后如何停在半路够不到目标墙！
           </div>
         </div>
       </div>
@@ -1609,124 +1652,221 @@ col.rgb = <span class="cl-fn">lerp</span>(col.rgb, _FogColor.rgb, fogFactor);
       document.getElementById('labC_end').addEventListener('input', (e) => { labC.end = parseFloat(e.target.value); document.getElementById('labC_endOut').textContent = labC.end.toFixed(1) + ' m'; renderLabC(); });
       document.getElementById('labC_dens').addEventListener('input', (e) => { labC.dens = parseFloat(e.target.value); document.getElementById('labC_densOut').textContent = labC.dens.toFixed(2); renderLabC(); });
 
-      // ==================== LAB D: Ray geometry + live 3D scale preview ====================
-      const labD = { bad: false, z: 2.0 };
+      // ==================== LAB D: Side-view ray stepping + live 3D ====================
+      const labD = { bad: false, v: 0.0, z: 2.0 };
       const rayCv = document.getElementById('rayCv');
       const ray3dCv = document.getElementById('ray3dCv');
       const rctx = rayCv.getContext('2d');
 
+      function drawArrow(ctx, x1, y1, x2, y2, color, width, headLen = 9) {
+        const dx = x2 - x1, dy = y2 - y1;
+        const len = Math.hypot(dx, dy);
+        if (len < 2) return;
+        const ux = dx / len, uy = dy / len;
+        ctx.strokeStyle = color; ctx.lineWidth = width;
+        ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2 - ux * (headLen * 0.6), y2 - uy * (headLen * 0.6)); ctx.stroke();
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(x2, y2);
+        ctx.lineTo(x2 - ux * headLen - uy * (headLen * 0.48), y2 - uy * headLen + ux * (headLen * 0.48));
+        ctx.lineTo(x2 - ux * headLen + uy * (headLen * 0.48), y2 - uy * headLen - ux * (headLen * 0.48));
+        ctx.closePath(); ctx.fill();
+      }
+
       function renderLabD() {
         const W = rayCv.width, H = rayCv.height;
         rctx.clearRect(0, 0, W, H);
+        const camY = 3.0, near = 1.0, fogStart = 0.8, fogEnd = 4.2;
+        const ryRaw = 2 * labD.v - 1; // -1 bottom .. +1 top
+        const cLen = Math.hypot(ryRaw, near);
+        const scale = cLen / near;
         const z = labD.z;
-        const sqrt3 = Math.sqrt(3);
-        const scale = labD.bad ? 1 / sqrt3 : 1.0;
-        const wz = z * scale, wx = z * scale;
 
-        const ox = 66, oy = H - 56, pxPerM = 92;
-        const toX = (mz) => ox + mz * pxPerM;
-        const toY = (mx) => oy - mx * (pxPerM * 0.56);
+        // 1-step vector: interpolatedRay (calibrated so rz=1) vs unit vector (missing scale)
+        const stepY = labD.bad ? (ryRaw / cLen) : (ryRaw / near);
+        const stepZ = labD.bad ? (near / cLen) : 1.0;
 
-        // Grid
-        rctx.strokeStyle = css('--line-soft');
-        rctx.lineWidth = 1;
-        for (let m = 0; m <= 5; m++) {
-          rctx.beginPath(); rctx.moveTo(toX(m), 28); rctx.lineTo(toX(m), oy + 10); rctx.stroke();
-        }
-        // Axis
-        rctx.strokeStyle = css('--line-strong');
-        rctx.beginPath(); rctx.moveTo(ox, oy); rctx.lineTo(toX(4.8), oy); rctx.stroke();
-        rctx.fillStyle = css('--muted'); rctx.font = '12px sans-serif';
-        rctx.fillText('相机正前方 (+Z，米)', toX(3.55), oy + 26);
+        const wz = z * stepZ;
+        const wy = camY + z * stepY;
+        const trueWy = camY + z * (ryRaw / near);
 
-        // Near plane z=1
-        rctx.strokeStyle = css('--muted'); rctx.setLineDash([4, 4]);
-        rctx.beginPath(); rctx.moveTo(toX(1), toY(-0.1)); rctx.lineTo(toX(1), toY(1.35)); rctx.stroke();
+        // Coordinate mapping: z in [0, 3.5] -> x in [58, 468], y in [0, 6.0] -> y in [292, 40]
+        const ox = 58, oy = 292, pxZ = 117, pxY = 42;
+        const toX = (mz) => ox + mz * pxZ;
+        const toY = (my) => oy - my * pxY;
+
+        // Translucent fog band (0.8m dense -> 4.2m clear)
+        const fgGrad = rctx.createLinearGradient(0, toY(fogStart), 0, toY(fogEnd));
+        fgGrad.addColorStop(0, 'rgba(96, 165, 250, 0.30)');
+        fgGrad.addColorStop(1, 'rgba(96, 165, 250, 0.02)');
+        rctx.fillStyle = fgGrad;
+        rctx.fillRect(ox, toY(fogEnd), toX(3.5) - ox, toY(0) - toY(fogEnd));
+        rctx.strokeStyle = 'rgba(96, 165, 250, 0.55)';
+        rctx.setLineDash([4, 4]); rctx.lineWidth = 1;
+        rctx.beginPath(); rctx.moveTo(ox, toY(fogEnd)); rctx.lineTo(toX(3.5), toY(fogEnd)); rctx.stroke();
         rctx.setLineDash([]);
-        rctx.fillText('近平面 z=1', toX(1) - 28, oy + 42);
+        rctx.fillStyle = css('--c-fog'); rctx.font = '12px sans-serif';
+        rctx.fillText('雾顶 4.2m', toX(3.5) + 6, toY(fogEnd) + 4);
 
-        // Target plane z=linearDepth
-        const topY = Math.max(46, toY(z + 0.35));
+        // Grid & axes
+        rctx.strokeStyle = css('--line-soft'); rctx.lineWidth = 1;
+        for (let mz = 1; mz <= 3; mz++) {
+          rctx.beginPath(); rctx.moveTo(toX(mz), toY(6)); rctx.lineTo(toX(mz), oy); rctx.stroke();
+        }
+        for (let my = 1; my <= 6; my++) {
+          rctx.beginPath(); rctx.moveTo(ox, toY(my)); rctx.lineTo(toX(3.5), toY(my)); rctx.stroke();
+        }
+        rctx.strokeStyle = css('--line-strong'); rctx.lineWidth = 1.5;
+        rctx.beginPath(); rctx.moveTo(ox, toY(6)); rctx.lineTo(ox, oy); rctx.lineTo(toX(3.5), oy); rctx.stroke();
+
+        // Axis ticks
+        rctx.fillStyle = css('--muted'); rctx.font = '12px monospace';
+        for (let my = 0; my <= 6; my++) { rctx.fillText(`${my}m`, 22, toY(my) + 4); }
+        for (let mz = 0; mz <= 3; mz++) { rctx.fillText(`${mz}m`, toX(mz) - 8, oy + 14); }
+        rctx.font = '12px sans-serif';
+        rctx.fillText('海拔 +Y', 12, 26);
+
+        // Top title
+        rctx.fillStyle = css('--muted');
+        rctx.fillText('侧视图：每走 1 步 = interpolatedRay，共走 linearDepth 步', 82, 20);
+
+        // Near-plane screen bar at z = 1 (y from 2 to 4)
+        rctx.strokeStyle = css('--ink-2'); rctx.lineWidth = 3;
+        rctx.beginPath(); rctx.moveTo(toX(1), toY(2)); rctx.lineTo(toX(1), toY(4)); rctx.stroke();
+        rctx.fillStyle = css('--ink-2'); rctx.font = '12px sans-serif';
+        rctx.fillText('屏幕 z=1', toX(1) - 24, ryRaw < 0 ? toY(4) - 8 : toY(2) + 16);
+
+        // Faint FOV cone lines
+        rctx.strokeStyle = css('--line-strong'); rctx.setLineDash([3, 3]); rctx.lineWidth = 1;
+        rctx.beginPath();
+        rctx.moveTo(ox, toY(camY)); rctx.lineTo(toX(3.0), toY(6.0));
+        rctx.moveTo(ox, toY(camY)); rctx.lineTo(toX(3.0), toY(0.0));
+        rctx.stroke(); rctx.setLineDash([]);
+
+        // Target vertical wall at z = linearDepth
         rctx.strokeStyle = css('--c-depth'); rctx.lineWidth = 2;
-        rctx.beginPath(); rctx.moveTo(toX(z), toY(-0.1)); rctx.lineTo(toX(z), topY); rctx.stroke();
+        rctx.beginPath(); rctx.moveTo(toX(z), toY(0)); rctx.lineTo(toX(z), toY(6)); rctx.stroke();
         rctx.fillStyle = css('--c-depth'); rctx.font = 'bold 12px monospace';
-        rctx.fillText(`目标墙 z=${z.toFixed(1)}m`, clamp(toX(z) - 46, 12, W - 118), topY - 8);
+        rctx.fillText(`目标墙 z=${z.toFixed(1)}m`, clamp(toX(z) - 44, 68, W - 110), 34);
 
-        // Center ray
-        rctx.strokeStyle = css('--muted'); rctx.lineWidth = 1.5;
-        rctx.beginPath(); rctx.moveTo(ox, oy); rctx.lineTo(toX(z), oy); rctx.stroke();
+        // linearDepth double-headed horizontal bracket below +Z axis
+        const by = oy + 28;
+        rctx.strokeStyle = css('--c-depth'); rctx.lineWidth = 2;
+        rctx.beginPath(); rctx.moveTo(ox, by - 4); rctx.lineTo(ox, by + 4); rctx.moveTo(toX(z), by - 4); rctx.lineTo(toX(z), by + 4); rctx.stroke();
+        drawArrow(rctx, (ox + toX(z)) / 2, by, ox + 1, by, css('--c-depth'), 2, 7);
+        drawArrow(rctx, (ox + toX(z)) / 2, by, toX(z) - 1, by, css('--c-depth'), 2, 7);
+        rctx.fillStyle = css('--c-depth'); rctx.font = 'bold 12px monospace';
+        const bText = `linearDepth = ${z.toFixed(1)} (连走 ${z.toFixed(1)} 步)`;
+        rctx.fillText(bText, clamp((ox + toX(z)) / 2 - 96, 56, W - 210), oy + 47);
 
-        // Spherical arc when bad
+        // Reference dashed full true ray + hollow true W when bad
         if (labD.bad) {
-          rctx.strokeStyle = css('--c-err'); rctx.setLineDash([5, 4]); rctx.lineWidth = 1.5;
+          rctx.strokeStyle = css('--line-strong'); rctx.setLineDash([5, 4]); rctx.lineWidth = 1.5;
+          rctx.beginPath(); rctx.moveTo(ox, toY(camY)); rctx.lineTo(toX(z), toY(trueWy)); rctx.stroke();
+          // Red circle arc of radius z (showing why unit vector falls short)
+          rctx.strokeStyle = 'rgba(248, 113, 113, 0.45)';
           rctx.beginPath();
-          for (let a = 0; a <= 1.001; a += 0.05) {
-            const len = Math.hypot(a, a, 1);
-            const px = toX(z / len), py = toY(z * a / len);
-            if (a === 0) rctx.moveTo(px, py); else rctx.lineTo(px, py);
+          for (let a = -1; a <= 1.001; a += 0.08) {
+            const al = Math.hypot(a, 1);
+            const px = toX(z / al), py = toY(camY + z * a / al);
+            a === -1 ? rctx.moveTo(px, py) : rctx.lineTo(px, py);
           }
           rctx.stroke(); rctx.setLineDash([]);
+          rctx.beginPath(); rctx.arc(toX(z), toY(trueWy), 6, 0, Math.PI * 2);
+          rctx.strokeStyle = css('--c-world'); rctx.lineWidth = 2; rctx.stroke();
+          rctx.fillStyle = css('--c-world'); rctx.font = '12px monospace';
+          rctx.fillText(`真实 y=${trueWy.toFixed(1)}m`, clamp(toX(z) + 9, 60, W - 92), clamp(toY(trueWy) + 4, 48, oy - 6));
         }
 
-        // True ray
-        const ty = Math.max(48, toY(z));
-        rctx.strokeStyle = labD.bad ? css('--line-strong') : css('--c-ray');
-        rctx.lineWidth = labD.bad ? 1.5 : 2.6;
-        if (labD.bad) rctx.setLineDash([5, 4]);
-        rctx.beginPath(); rctx.moveTo(ox, oy); rctx.lineTo(toX(z), ty); rctx.stroke();
+        // Draw segmented stepping arrows: Step 1 (interpolatedRay), Step 2, Step 3...
+        const stepCol = labD.bad ? css('--c-err') : css('--c-ray');
+        let rem = z, curZ = 0, curY = camY, segIdx = 1;
+        while (rem > 1e-4) {
+          const frac = Math.min(1, rem);
+          const nextZ = curZ + stepZ * frac;
+          const nextY = curY + stepY * frac;
+          drawArrow(rctx, toX(curZ), toY(curY), toX(nextZ), toY(nextY), stepCol, segIdx === 1 ? 3.2 : 2.4, segIdx === 1 ? 10 : 8);
+          if (segIdx === 1) {
+            rctx.fillStyle = stepCol; rctx.font = 'bold 12px monospace';
+            const mx = (toX(curZ) + toX(nextZ)) / 2;
+            const my = (toY(curY) + toY(nextY)) / 2;
+            rctx.fillText(labD.bad ? '1步(过短)' : '1×ray', clamp(mx - 24, 62, W - 80), ryRaw >= 0 ? my - 12 : my + 18);
+          } else if (frac > 0.35) {
+            rctx.fillStyle = stepCol; rctx.font = '12px monospace';
+            const mx = (toX(curZ) + toX(nextZ)) / 2;
+            const my = (toY(curY) + toY(nextY)) / 2;
+            rctx.fillText(`第${segIdx}步`, mx - 16, ryRaw >= 0 ? my - 10 : my + 16);
+          }
+          // Joint tick
+          if (rem > 1 + 1e-4) {
+            rctx.fillStyle = css('--ink');
+            rctx.beginPath(); rctx.arc(toX(nextZ), toY(nextY), 3, 0, Math.PI * 2); rctx.fill();
+          }
+          curZ = nextZ; curY = nextY; rem -= frac; segIdx++;
+        }
+
+        // Pixel dot on near-plane screen
+        rctx.fillStyle = css('--c-ray');
+        rctx.beginPath(); rctx.arc(toX(1), toY(camY + ryRaw), 4.5, 0, Math.PI * 2); rctx.fill();
+
+        // Horizontal dashed readout line from W to Y axis (altitude!)
+        const wCol = labD.bad && Math.abs(ryRaw) > 0.01 ? css('--c-err') : css('--c-world');
+        rctx.strokeStyle = wCol; rctx.setLineDash([4, 4]); rctx.lineWidth = 1.2;
+        rctx.beginPath(); rctx.moveTo(ox, toY(wy)); rctx.lineTo(toX(wz), toY(wy)); rctx.stroke();
         rctx.setLineDash([]);
 
-        // Actual bad ray
-        if (labD.bad) {
-          rctx.strokeStyle = css('--c-err'); rctx.lineWidth = 2.8;
-          rctx.beginPath(); rctx.moveTo(ox, oy); rctx.lineTo(toX(wz), toY(wx)); rctx.stroke();
-          rctx.fillStyle = css('--c-err');
-          rctx.beginPath(); rctx.arc(toX(wz), toY(wx), 6, 0, Math.PI * 2); rctx.fill();
-          rctx.font = 'bold 12px monospace';
-          rctx.fillText(`错落点 z=${wz.toFixed(2)}`, clamp(toX(wz) + 8, 10, W - 118), toY(wx) + 20);
-        }
+        // Final point W
+        rctx.fillStyle = wCol;
+        rctx.beginPath(); rctx.arc(toX(wz), toY(wy), 6.5, 0, Math.PI * 2); rctx.fill();
+        const fogPct = Math.round(clamp01((fogEnd - wy) / (fogEnd - fogStart)) * 100);
+        rctx.font = 'bold 12px monospace';
+        const wLabel = `W.y=${wy.toFixed(2)}m (雾${fogPct}%)`;
+        const wlx = (labD.bad && Math.abs(ryRaw) > 0.05) ? clamp(toX(wz) - 110, 62, W - 140) : clamp(toX(wz) + 10, 62, W - 138);
+        const wly = (labD.bad && Math.abs(ryRaw) > 0.05) ? clamp(toY(wy) + (ryRaw < 0 ? 18 : -12), 48, oy - 6) : clamp(toY(wy) + 4, 48, oy - 6);
+        rctx.fillText(wLabel, wlx, wly);
 
-        // Corner dot
-        rctx.fillStyle = css('--c-ray');
-        rctx.beginPath(); rctx.arc(toX(1), toY(1), 5, 0, Math.PI * 2); rctx.fill();
-        rctx.font = '12px monospace';
-        rctx.fillText('corner', toX(1) - 46, toY(1) - 10);
-
-        // True point
-        rctx.beginPath(); rctx.arc(toX(z), ty, 6, 0, Math.PI * 2);
-        if (labD.bad) { rctx.strokeStyle = css('--c-world'); rctx.lineWidth = 2; rctx.stroke(); }
-        else { rctx.fillStyle = css('--c-world'); rctx.fill(); }
-        rctx.fillStyle = css('--c-world'); rctx.font = '12px monospace';
-        rctx.fillText(labD.bad ? '真实点' : `W z=${z.toFixed(1)}`, clamp(toX(z) + 10, 10, W - 76), ty + 4);
-
-        // Camera
+        // Camera dot
         rctx.fillStyle = css('--ink');
-        rctx.beginPath(); rctx.arc(ox, oy, 5, 0, Math.PI * 2); rctx.fill();
-        rctx.fillText('相机 C', ox - 18, oy + 22);
+        rctx.beginPath(); rctx.arc(ox, toY(camY), 5.5, 0, Math.PI * 2); rctx.fill();
+        rctx.font = '12px sans-serif';
+        rctx.fillText('相机 C(0,3,0)', ox + 6, ryRaw < 0 ? toY(camY) - 10 : toY(camY) + 18);
 
-        rctx.fillStyle = css('--muted'); rctx.font = '12px sans-serif';
-        rctx.fillText('顶视截面示意（右上角斜边已计入 3D 高度分量）', 12, 20);
-
-        // Derivation text readouts
-        const rv = labD.bad ? (1 / sqrt3).toFixed(3) : '1.000';
+        // 4 Derivation readouts
+        document.getElementById('diCornerVal').textContent =
+          `v = ${labD.v.toFixed(1)} → corner = (0, ${ryRaw.toFixed(1)}, 1.0)，斜边长 |corner| = ${cLen.toFixed(3)}`;
         document.getElementById('diRayVal').textContent = labD.bad
-          ? `未乘 scale：ray = (${rv}, ${rv}, ${rv})（前向 z 只有 ${rv} < 1！）`
-          : `已乘 scale：ray = (1.000, 1.000, 1.000)（前向 z 恰好 = 1）`;
+          ? `未乘 scale：ray = (0, ${stepY.toFixed(3)}, ${stepZ.toFixed(3)})（每步前向只有 ${stepZ.toFixed(3)} < 1 m！）`
+          : `scale = ${scale.toFixed(3)} → ray = (0, ${stepY.toFixed(3)}, 1.000)（每步前向恰好 1 m）`;
         document.getElementById('diWorldVal').textContent =
-          `W = (0,0,0) + ${z.toFixed(1)} × (${rv}, ${rv}, ${rv}) = (${wx.toFixed(2)}, ${wx.toFixed(2)}, ${wz.toFixed(2)})`;
-        document.getElementById('diWorldWhy').innerHTML = labD.bad
-          ? `<span class="t-err">漏乘 scale 后，右上角前向深度只有 ${wz.toFixed(2)} m，比真实墙面短了 ${(z - wz).toFixed(2)} m——平墙被算弯成球壳！</span>`
-          : `验算：算出的 z = ${wz.toFixed(2)} m 恰好等于目标墙，真实斜线距离为 ${(z * sqrt3).toFixed(2)} m。`;
+          `W = (0, 3.0, 0) + ${z.toFixed(1)} × (0, ${stepY.toFixed(2)}, ${stepZ.toFixed(2)}) = (0, ${wy.toFixed(2)}, ${wz.toFixed(2)})`;
+        document.getElementById('diWorldWhy').innerHTML = (labD.bad && Math.abs(ryRaw) > 0.01)
+          ? `<span class="t-err">漏乘 scale：同样连走 ${z.toFixed(1)} 步，却停在 z = ${wz.toFixed(2)} m，比目标墙短了 ${(z - wz).toFixed(2)} m！</span>`
+          : `验算：连走 ${z.toFixed(1)} 步后，前向 z = ${wz.toFixed(2)} m 恰好戳中目标墙。`;
 
-        // Live 3D side-by-side comparison (normal vs current)
+        const trueFogPct = Math.round(clamp01((fogEnd - trueWy) / (fogEnd - fogStart)) * 100);
+        document.getElementById('diFogSym').textContent =
+          `f = saturate((4.2 − ${wy.toFixed(2)}) ÷ 3.4)`;
+        document.getElementById('diFogVal').innerHTML = (labD.bad && Math.abs(ryRaw) > 0.01)
+          ? `<span class="t-err">错算雾浓度 ${fogPct}%（真实应为 ${trueFogPct}%，因为海拔从 ${trueWy.toFixed(2)} m 被拉偏到了 ${wy.toFixed(2)} m！）</span>`
+          : `海拔 W.y = ${wy.toFixed(2)} m → 最终雾浓度 <strong>${fogPct}%</strong>`;
+
+        // Live 3D side-by-side comparison + amber scanline at current v
         const gb = getGBuffer(280, 190, 0);
-        const left = shadeFog(gb, { mode: 'height', fogStart: 0.8, fogEnd: 4.2 });
-        const right = shadeFog(gb, { mode: labD.bad ? 'noScale' : 'height', fogStart: 0.8, fogEnd: 4.2 });
+        const left = shadeFog(gb, { mode: 'height', fogStart, fogEnd });
+        const right = shadeFog(gb, { mode: labD.bad ? 'noScale' : 'height', fogStart, fogEnd });
         const ctx3 = ray3dCv.getContext('2d');
         ctx3.putImageData(new ImageData(left.outColor, 280, 190), 0, 0);
         ctx3.putImageData(new ImageData(right.outColor, 280, 190), 280, 0);
         ctx3.strokeStyle = css('--line-strong'); ctx3.lineWidth = 2;
         ctx3.beginPath(); ctx3.moveTo(280, 0); ctx3.lineTo(280, 190); ctx3.stroke();
+        // Scanline matching slider v (v=0 bottom -> y=184, v=1 top -> y=6)
+        const sy3 = clamp((1 - labD.v) * 190, 6, 184);
+        ctx3.strokeStyle = 'rgba(245, 158, 11, 0.78)'; ctx3.setLineDash([4, 3]); ctx3.lineWidth = 1.5;
+        ctx3.beginPath(); ctx3.moveTo(0, sy3); ctx3.lineTo(560, sy3); ctx3.stroke();
+        ctx3.setLineDash([]);
+        ctx3.fillStyle = css('--c-ray');
+        ctx3.beginPath(); ctx3.arc(140, sy3, 4, 0, Math.PI * 2); ctx3.arc(420, sy3, 4, 0, Math.PI * 2); ctx3.fill();
+
         ctx3.fillStyle = 'rgba(12,14,18,0.72)';
         ctx3.fillRect(8, 8, 92, 22);
         ctx3.fillRect(288, 8, labD.bad ? 132 : 92, 22);
@@ -1738,7 +1878,13 @@ col.rgb = <span class="cl-fn">lerp</span>(col.rgb, _FogColor.rgb, fogFactor);
 
       document.getElementById('labD_ok').addEventListener('click', (e) => { labD.bad = false; e.target.setAttribute('aria-pressed', 'true'); document.getElementById('labD_bad').setAttribute('aria-pressed', 'false'); renderLabD(); });
       document.getElementById('labD_bad').addEventListener('click', (e) => { labD.bad = true; e.target.setAttribute('aria-pressed', 'true'); document.getElementById('labD_ok').setAttribute('aria-pressed', 'false'); renderLabD(); });
-      document.getElementById('labD_z').addEventListener('input', (e) => { labD.z = parseFloat(e.target.value); document.getElementById('labD_zOut').textContent = labD.z.toFixed(1) + ' m'; renderLabD(); });
+      document.getElementById('labD_v').addEventListener('input', (e) => {
+        labD.v = parseFloat(e.target.value);
+        const tag = labD.v <= 0.15 ? '下沿' : (labD.v >= 0.85 ? '上沿' : (Math.abs(labD.v - 0.5) < 0.08 ? '正中' : '中偏'));
+        document.getElementById('labD_vOut').textContent = `${labD.v.toFixed(1)} (${tag})`;
+        renderLabD();
+      });
+      document.getElementById('labD_z').addEventListener('input', (e) => { labD.z = parseFloat(e.target.value); document.getElementById('labD_zOut').textContent = `${labD.z.toFixed(1)} 步`; renderLabD(); });
 
       // ==================== LAB E: Distance fog curves ====================
       const curveCv = document.getElementById('curveCv');
