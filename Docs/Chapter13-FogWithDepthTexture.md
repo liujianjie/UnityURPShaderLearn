@@ -153,9 +153,9 @@ $$\vec{r}(u, v) = (1-u)(1-v)\vec{r}_{\text{BL}} + u(1-v)\vec{r}_{\text{BR}} + uv
 
 ## 第三层：源码对照与工程避坑（URP 14.0.12）
 
-> 说明：本节仅对照与剖析仓库现有代码并给出 URP 14 避坑，**本次未修改任何 C#、Shader 或场景文件**。
+> 参考来源：《Unity Shader 入门精要》13.3 节及知乎 URP 移植帖（[`zhuanlan.zhihu.com/p/575265708`](https://zhuanlan.zhihu.com/p/575265708)）。本项目已落地 URP 14.0.12 版本（[FogWithDepthTextureVolume.cs](../Assets/Scripts/Chapter13/FogWithDepthTextureVolume.cs)、[FogWithDepthTextureFeature.cs](../Assets/Scripts/Chapter13/FogWithDepthTextureFeature.cs)、[Chapter13-FogWithDepthTexture.shader](../Assets/Shaders/Chapter13/Chapter13-FogWithDepthTexture.shader)），并保留原 Built-in 脚本 [FogWithDepthTexture.cs](../Assets/Scripts/Chapter13/FogWithDepthTexture.cs) 供下方 Bug 与原理对照。
 
-### 1. 本项目 Built-in 源码映射
+### 1. 本项目原 Built-in 源码映射（历史对照）
 
 1. **C# 端构造 4 角射线**：见 [FogWithDepthTexture.cs](../Assets/Scripts/Chapter13/FogWithDepthTexture.cs#L61-L92)
    ```csharp
@@ -175,7 +175,7 @@ $$\vec{r}(u, v) = (1-u)(1-v)\vec{r}_{\text{BL}} + u(1-v)\vec{r}_{\text{BR}} + uv
    frustumCorners.SetRow(3, topLeft);
    ```
    - **【实测发现的源码 Bug】** 第 89 行 `frustumCorners.SetRow(2, toRight);` 把右上角射线错写成了水平偏移向量 `toRight`（缺少 `forward * near` 与 `toTop` 且未乘 `scale`），会导致屏幕右上象限的插值射线整体塌陷（可在配套 HTML 第 4 步一键切换对比）。修复只需改为 `topRight`。
-2. **Shader 端“采样深度 → 还原海拔 → 混雾”**：见 [Chapter13-FogWithDepthTexture.shader](../Assets/Shaders/Chapter13/Chapter13-FogWithDepthTexture.shader#L68-L86)
+2. **原 Built-in Shader 端“采样深度 → 还原海拔 → 混雾”**（现该文件已原地升级为 URP 14 版本，见第 3 节）：
    ```hlsl
    float d = SAMPLE_DEPTH_TEXTURE(_CameraDepthTexture, i.uv_depth);
    float linearDepth = LinearEyeDepth(d);
@@ -200,29 +200,12 @@ $$\vec{r}(u, v) = (1-u)(1-v)\vec{r}_{\text{BL}} + u(1-v)\vec{r}_{\text{BR}} + uv
    - 天空盒剔除须兼容 `UNITY_REVERSED_Z`（DX11/Metal/Vulkan 远平面深度约为 `0`，OpenGL 约为 `1`）。
    - 若面板误将 `_FogEnd` 设为等于 `_FogStart`，分母为 `0` 会产生异常像素，需加下限保护。
 
-### 3. URP 14 核心片元参考片段（对接 `Blit.hlsl`）
+### 3. 已落地的 URP 14 实现与知乎原文差异
 
-```hlsl
-// 需引入 Core.hlsl、DeclareDepthTexture.hlsl 与 Blit.hlsl
-float2 viewportUV = input.positionCS.xy / _ScaledScreenParams.xy;
-float rawDepth = SampleSceneDepth(viewportUV);
+当前实际代码见 [Chapter13-FogWithDepthTexture.shader](../Assets/Shaders/Chapter13/Chapter13-FogWithDepthTexture.shader#L24-L59) 与 [FogWithDepthTextureFeature.cs](../Assets/Scripts/Chapter13/FogWithDepthTextureFeature.cs#L79-L115)。相比知乎原文（URP 12 风格），本次落地做了 5 处适配与修正：
 
-// 跳过天空盒像素（DX11 Reversed-Z 远平面≈0，OpenGL 远平面≈1）
-#if UNITY_REVERSED_Z
-    if (rawDepth <= 1e-5) return SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, input.texcoord);
-#else
-    if (rawDepth >= 1.0 - 1e-5) return SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, input.texcoord);
-    // OpenGL 深度纹理存 [0, 1]，须重映射到裁剪空间 Z（[-1, 1]）再传入 ComputeWorldSpacePosition
-    rawDepth = lerp(UNITY_NEAR_CLIP_VALUE, 1.0, rawDepth);
-#endif
-
-float3 worldPos = ComputeWorldSpacePosition(viewportUV, rawDepth, UNITY_MATRIX_I_VP);
-
-// 要求 _FogEnd > _FogStart（防除零且避免设反时意外倒置）
-float span = max(_FogEnd - _FogStart, 1e-5);
-float fogFactor = saturate(((_FogEnd - worldPos.y) / span) * _FogDensity);
-
-half4 col = SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, input.texcoord);
-col.rgb = lerp(col.rgb, _FogColor.rgb, fogFactor);
-return col;
-```
+1. **替换废弃 API**：将 `RenderTargetHandle`、`cameraColorTarget` 与 `Blit(cmd, ...)` 改为 URP 14 的 `RTHandle`、`cameraColorTargetHandle` 与 `Blitter.BlitCameraTexture`。
+2. **用显式 GPU 逆矩阵替代 4 角射线判角**：`Blitter` 使用 3 顶点全屏三角形，无法照搬 4 顶点 `if` 判角；同时在 C# 端经 `GL.GetGPUProjectionMatrix(cameraData.GetProjectionMatrix(), true)` 算出 `_Chapter13FogVPInverse` 传给 `ComputeWorldSpacePosition`（沿用 13.2 做法，避免后处理阶段 `UNITY_MATRIX_I_VP` 与中间 RT 的 Reversed-Z / Y 翻转不一致，并删去了原文未使用的 `_ViewProjectionInverseMatrix`）。
+3. **自动声明深度输入与命令流传参**：在 Pass 构造中调用 `ConfigureInput(ScriptableRenderPassInput.Depth)`（无需手动勾选 URP Asset 的 `Depth Texture`），并用 `cmd.SetGlobal*` 传参避免 `Game` 与 `SceneView` 同帧交替渲染时互相覆盖。
+4. **允许 `fogStart` 为负数**：将原文的 `MinFloatParameter(0f, 0f)` 改为 `FloatParameter`（默认 `fogStart = -1.5`、`fogEnd = 3.0`），因为 `Scene_13_3` 地面位于 `y = -1.5`，下限锁 `0` 会调不到原场景雾底。
+5. **天空盒剔除与防除零**：按 `UNITY_REVERSED_Z` 跳过最远深度背景，并在分母加 `max(_Chapter13FogEnd - _Chapter13FogStart, 1e-5)` 防止设相等时除零。
