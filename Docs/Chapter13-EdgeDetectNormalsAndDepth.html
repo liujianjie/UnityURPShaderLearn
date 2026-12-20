@@ -181,6 +181,55 @@
     .v-rb { color: var(--c-roberts-b); font-weight: 600; }
     .v-safe { color: var(--c-safe); font-weight: 600; }
 
+    /* Mainline goal strip + collapsible deep-dive (keeps hierarchy clear without deleting rigor) */
+    .step-goal {
+      padding: 9px 14px;
+      margin: 0 0 14px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-left: 3px solid var(--accent-hi);
+      border-radius: 0 var(--r-sm) var(--r-sm) 0;
+      font-size: 14.5px;
+      color: var(--ink);
+    }
+    .step-goal strong { color: var(--accent-hi); }
+    details.deep-dive {
+      margin: 10px 0 4px;
+      padding: 8px 14px;
+      background: var(--code-bg);
+      border: 1px solid var(--line-soft);
+      border-left: 3px solid var(--line-strong);
+      border-radius: 0 var(--r-sm) var(--r-sm) 0;
+      font-size: 13.5px;
+      color: var(--ink-2);
+    }
+    details.deep-dive[open] {
+      border-left-color: var(--accent-hi);
+      padding-bottom: 12px;
+    }
+    details.deep-dive summary {
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-weight: 600;
+      color: var(--ink);
+      font-size: 13.5px;
+      list-style: none;
+    }
+    details.deep-dive summary::-webkit-details-marker { display: none; }
+    details.deep-dive summary::after {
+      content: "展开细节 ▾";
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--accent-hi);
+      font-weight: 500;
+      white-space: nowrap;
+    }
+    details.deep-dive[open] summary::after { content: "收起 ▴"; }
+    details.deep-dive .dd-body { margin-top: 8px; line-height: 1.72; }
+
     /* Callout notes */
     .note-box {
       padding: 12px 16px;
@@ -869,10 +918,10 @@
         </p>
       </div>
 
-      <!-- Prerequisite Illustrated Glossary (<details open>) -->
+      <!-- Prerequisite Illustrated Glossary (collapsible so readers who know basics can skim straight to math) -->
       <div class="lab-wrap">
-        <details class="glossary" open>
-          <summary>前置名词词典 / 零基础扩展阅读（进入推导前先认全这 5 组基础概念）</summary>
+        <details class="glossary">
+          <summary>前置名词词典 / 零基础扩展阅读（卡壳时点此展开这 5 组基础概念配图）</summary>
           <div class="glossary-grid">
             <!-- G1 -->
             <div class="glossary-card">
@@ -996,19 +1045,20 @@
       <!-- STEP 3 -->
       <div class="prose">
         <h3>第 3 步：为什么改用 Roberts 交叉算子只采 4 个斜角点？</h3>
-        <p>
-          深度和法线存在两张独立贴图里。如果照搬上一章 Sobel 的 <code>3×3</code> 九宫格，每个像素要读 9 次深度 + 9 次法线 = <strong>18 次贴图读取</strong>；而 <strong>Roberts 交叉算子</strong>把中间十字全部省掉，只比对<strong>两条交叉对角线上的 4 个斜角邻居</strong>（每像素只需 4 次深度 + 4 次法线 = <strong>8 次读取</strong>，开销直接砍掉一半以上）：
-        </p>
+        <div class="step-goal"><strong>本步核心：</strong>省掉 Sobel 九宫格中间十字，只比对 <strong>4 个斜角点组成的两条交叉对角线</strong>（每像素从 18 次采样砍到 8 次），横边、竖边、45° 斜边依然全覆盖。</div>
         <ul>
-          <li><span class="v-ra">对角线 1（橙）</span>：右上 <code>uv1</code>（偏移 <code>(+1, +1)</code>）配 左下 <code>uv2</code>（偏移 <code>(-1, -1)</code>）</li>
-          <li><span class="v-rb">对角线 2（绿）</span>：左上 <code>uv3</code>（偏移 <code>(-1, +1)</code>）配 右下 <code>uv4</code>（偏移 <code>(+1, -1)</code>）</li>
+          <li><span class="v-ra">对角线 1（橙）</span>：右上 <code>uv1 (+1, +1)</code> 配 左下 <code>uv2 (-1, -1)</code></li>
+          <li><span class="v-rb">对角线 2（绿）</span>：左上 <code>uv3 (-1, +1)</code> 配 右下 <code>uv4 (+1, -1)</code></li>
         </ul>
         <p>
-          <strong>为什么 4 个斜角点不会漏掉横边、竖边和斜边？</strong>遇到纯竖边时，左边的 <code>uv3、uv2</code> 和右边的 <code>uv1、uv4</code> 分居两侧，两条对角线全都跨过竖边；遇到纯横边时，上边的 <code>uv3、uv1</code> 和下边的 <code>uv2、uv4</code> 分居上下，两条对角线同样全跨过；遇到 <code>45°</code> 斜边时，即便其中一条顺着边走，垂直于它的另一条对角线正好横跨过去！
+          <strong>步长为什么控制粗细？</strong>采样距离 <code>_SampleDistance</code> 往外跨 <code>2–3</code> 格后，离轮廓 <code>2–3</code> 格远的像素也能把探针跨界踩到另一侧，多圈像素一起亮灯，线条就变粗了。
         </p>
-        <p>
-          <strong>为什么 <code>_SampleDistance</code> 调大到 2 或 3 会让描边变粗？</strong>采样探针往外跨 <code>2–3</code> 格后，原本离真实轮廓线还有 <code>2–3</code> 格远的像素也能把探针跨过边界踩到另一侧，于是轮廓周围多出几圈像素一起亮灯被涂成描边色，线条就变宽了。
-        </p>
+        <details class="deep-dive">
+          <summary>想追问：为什么 4 个斜角点不会漏掉纯竖边、纯横边和 45° 斜边？</summary>
+          <div class="dd-body">
+            <p>遇到纯竖边时，左边的 <code>uv3、uv2</code> 和右边的 <code>uv1、uv4</code> 分居两侧，两条对角线全都跨过竖边；遇到纯横边时，上边的 <code>uv3、uv1</code> 和下边的 <code>uv2、uv4</code> 分居上下，两条对角线同样全跨过；遇到 <code>45°</code> 斜边时，即便其中一条顺着边走，垂直于它的另一条对角线正好横跨过去！</p>
+          </div>
+        </details>
 
         <div class="deriv-item">
           <div class="di-head">
@@ -1074,52 +1124,41 @@
       <!-- STEP 4A -->
       <div class="prose">
         <h3>第 4A 步：为什么不能直接减原始深度？用 <code>Linear01Depth</code> 拉直</h3>
+        <div class="step-goal"><strong>本步核心：</strong>硬件深度图 <code>rawDepth</code> 是按 <code>1/z</code> 压扁的弹簧（近处 <code>1 m</code> 吃掉一半刻度、远处隔 <code>30 m</code> 仅差 <code>0.0076</code>，且 DX11 方向相反），必须先经 <code>Linear01Depth(rawDepth, _ZBufferParams)</code> 拉直成均匀的 <code>z / far</code>。</div>
         <p>
-          用 URP 内置函数 <code>SampleSceneDepth(uv)</code> 传入整屏视口坐标，读出来的是硬件深度缓冲里的原始非线性数字 <code>rawDepth</code>。显卡为了把有限精度留给眼前物体，按倒数 <code>1 / z</code> 把实际垂直距离 <code>z</code> 压扁存储。在 OpenGL（近 <code>0</code> 远 <code>1</code>）下，硬件写入的原始深度公式为：
-        </p>
-        <p style="font-family:var(--mono);background:var(--code-bg);padding:8px 12px;border-radius:6px;border:1px solid var(--line);">
-          rawDepth = (far / (far - near)) × (1 - near / z)
-        </p>
-        <p>
-          代入 <code>near = 1 m, far = 100 m</code> 算几个点，立刻能看到压缩有多极端：
-        </p>
-        <ul>
-          <li><code>z = 1 m</code>（近平面）：<code>(100 / 99) × (1 - 1 / 1) = 0</code></li>
-          <li><code>z = 2 m</code>（仅往外走 <code>1 m</code>！）：<code>(100 / 99) × (1 - 1 / 2) = 50 / 99 ≈ 0.505</code> —— <strong>近处短短 1 米就吃掉一半刻度！</strong></li>
-          <li><code>z = 50 m</code>：<code>(100 / 99) × (1 - 1 / 50) = 98 / 99 ≈ 0.9899</code></li>
-          <li><code>z = 80 m</code>：<code>(100 / 99) × (1 - 1 / 80) = 395 / 396 ≈ 0.9975</code> —— <strong>远处隔整整 30 米，原始差值却只有 <code>0.0076</code>，比近处 1 米暴跌了 66 倍！</strong></li>
-          <li><code>z = 100 m</code>（远平面）：<code>(100 / 99) × (1 - 1 / 100) = 1.0</code></li>
-        </ul>
-        <p>
-          <strong>DX11 / Metal / Vulkan（Reversed-Z）同样不能直接相减：</strong>硬件存的是反转值 <code>rawDepth_rev = 1 - rawDepth</code>（近 <code>1</code> 远 <code>0</code>），不仅与 OpenGL 方向相反、无法共用一套判定规则，而且远处值极度贴近 <code>0</code>（<code>50 m → 1/99 ≈ 0.0101</code>、<code>80 m → 1/396 ≈ 0.0025</code>），后续做相对比较时门槛会趋近于 <code>0</code>，轻微精度抖动就会炸出满屏远景噪点假边。
+          代入 <code>near = 1 m, far = 100 m</code> 看反差：OpenGL 下 <code>1 m → 2 m</code> 仅走 1 米原始值就暴涨 <code>0.505</code>，而 <code>50 m → 80 m</code> 隔整整 30 米原始差却暴跌到 <code>0.0076</code>（缩小 66 倍）；DX11 Reversed-Z（近 <code>1</code> 远 <code>0</code>）则方向相反且远景挤贴 <code>0</code>（<code>0.0101 / 0.0025</code>），门槛趋零极易炸噪点。拉直后两大平台统一还原为 <code>50 m → 0.50</code>、<code>80 m → 0.80</code>。
         </p>
 
         <div class="deriv-item">
           <div class="di-head">
-            <span class="di-title">拉直公式与通用分数反解（唯一新量：线性深度 <code>d</code>）</span>
+            <span class="di-title">拉直公式（唯一新量：线性深度 <code>d</code>）</span>
             <span class="di-code">URP Core Common.hlsl · L1148</span>
           </div>
           <p style="font-size:13.5px;margin-bottom:8px;">
-            URP 自动把当前相机 <code>near / far</code> 与平台方向算进 4 维系数 <code>_ZBufferParams</code>（本课只需前两位 <code>.x / .y</code>，后两位供其他深度函数使用），调用 <code>d = Linear01Depth(rawDepth, _ZBufferParams) = 1.0 / (_ZBufferParams.x * rawDepth + _ZBufferParams.y)</code>。以下纯分数约分对<strong>任意</strong> <code>near、far、z</code> 恒成立：
+            <code>d = Linear01Depth(rawDepth, _ZBufferParams) = 1.0 / (_ZBufferParams.x * rawDepth + _ZBufferParams.y)</code>（<code>_ZBufferParams</code> 由 Unity 按相机 <code>near/far</code> 与平台自动填入，本课用前两位 <code>.x/.y</code>），对任意 <code>near、far、z</code> 恒等于 <code>z / far</code>。
           </p>
-          <div class="formula-pair">
-            <div class="f-box">
-              <span class="f-label">OpenGL 通用推导（.x = 1 - far/near, .y = far/near）</span>
-              1. 化为分式：.x = -(far - near) / near<br/>
-              2. 乘 rawDepth：(-(far-near)/near) × (far/(far-near)) × (1 - near/z)<br/>
-                 约掉 (far-near) 得 (-far/near) × (1 - near/z)<br/>
-              3. 展开加 .y：-far/near + far/z + far/near = far/z<br/>
-              4. 取倒数：d = 1 / (far / z) = z / far
+          <details class="deep-dive">
+            <summary>展开通用分数证明：OpenGL 与 DX11 Reversed-Z 如何约分得到 <code>d = z / far</code></summary>
+            <div class="dd-body">
+              <p style="font-size:13px;">OpenGL 硬件公式：<code>rawDepth = (far / (far - near)) × (1 - near / z)</code>（<code>z=1→0, z=2→0.505, z=50→0.9899, z=80→0.9975, z=100→1</code>）；DX11 反转值为 <code>1 - rawDepth</code>。</p>
+              <div class="formula-pair">
+                <div class="f-box">
+                  <span class="f-label">OpenGL（.x = 1 - far/near, .y = far/near）</span>
+                  1. .x = -(far - near) / near<br/>
+                  2. 乘 rawDepth 约掉 (far-near) 得 (-far/near) × (1 - near/z)<br/>
+                  3. 展开加 .y：-far/near + far/z + far/near = far/z<br/>
+                  4. 取倒数：d = 1 / (far / z) = z / far
+                </div>
+                <div class="f-box">
+                  <span class="f-label">DX11 Reversed-Z（.x = far/near - 1, .y = 1）</span>
+                  1. 通分 1 - rawDepth = (near / (far - near)) × (far/z - 1)<br/>
+                  2. 乘 (far - near) / near 约分得 far/z - 1<br/>
+                  3. 加 .y (+1) 得 far/z<br/>
+                  4. 取倒数：d = 1 / (far / z) = z / far
+                </div>
+              </div>
             </div>
-            <div class="f-box">
-              <span class="f-label">DX11 Reversed-Z 通用推导（.x = far/near - 1, .y = 1）</span>
-              1. 化简 1 - rawDepth = (near / (far - near)) × (far/z - 1)<br/>
-              2. 乘 .x = (far - near) / near：<br/>
-                 near 与 (far-near) 同时约掉，得 far/z - 1<br/>
-              3. 加上 .y (+1)：far/z - 1 + 1 = far/z<br/>
-              4. 取倒数：d = 1 / (far / z) = z / far
-            </div>
-          </div>
+          </details>
         </div>
       </div>
 
@@ -1155,14 +1194,9 @@
       <!-- STEP 4B -->
       <div class="prose">
         <h3>第 4B 步：深度差怎么判？为什么门槛必须乘上 <code>d1</code>？</h3>
+        <div class="step-goal"><strong>本步核心：</strong>把深度差放大后与<strong>相对门槛 <code>0.1 × d1</code></strong> 比较（小于门槛得 <code>1</code> 表示平地，否则得 <code>0</code> 表示深度断崖）——乘 <code>d1</code> 是因为扇形视线到远处开口变宽，必须同步放宽门槛才不会把远斜墙涂黑。</div>
         <p>
-          把两个角点拉直成线性深度 <code>d1、d2</code> 之后，先把差值取绝对值（代码写作 <code>abs(d1 - d2)</code>）再乘上深度灵敏度 <code>_Sensitivity.y</code>，得到 <code>diffDepth</code>，接着和<strong>相对门槛 <code>0.1 × d1</code></strong> 比较，判定它们是不是同一平面（条件成立转整数 <code>1</code> 表示够像/不是边；不成立转 <code>0</code> 表示遇到深度断崖）。
-        </p>
-        <p>
-          回头核对第 4A 步的 <code>50 m</code> 与 <code>80 m</code> 远墙（<code>_Sensitivity.y = 1.0</code>）：如果没拉直直接用 OpenGL 原始值，<code>0.0076 &lt; 0.1 × 0.9899 = 0.0990</code>，30 米大断崖彻底漏描；拉直成 <code>d1 = 0.50, d2 = 0.80</code> 后，<code>diffDepth = |0.50 - 0.80| × 1.0 = 0.30</code>，门槛 <code>0.1 × 0.50 = 0.05</code>，<code>0.30 &lt; 0.05</code> 不成立 → <code>isSameDepth = 0</code>，精准命中！
-        </p>
-        <p>
-          <strong>为什么门槛必须乘上 <code>d1</code>，而不是写死固定常数（比如 <code>0.02</code>）？</strong>把<strong>同一块与视线成固定倾角的斜墙</strong>分别摆在 <code>10 m</code>（近）和 <code>60 m</code>（远 <code>6</code> 倍）：从相机眼睛射向相邻两个像素的两条视线呈<strong>扇形</strong>往外张开，离镜头远 <code>6</code> 倍时，两条相邻视线在墙面上的开口宽度正好扩大 <code>6</code> 倍，因此斜切过同倾角墙面产生的相邻像素深度差也会同步扩大 <code>6</code> 倍——近斜墙 <code>d1 = 0.10 → 0.105</code>（差 <code>0.005</code>），远斜墙 <code>d1 = 0.60 → 0.630</code>（差 <code>0.030</code>）。若门槛写死 <code>0.02</code>，远斜墙表面会被涂满杂黑斑；乘上 <code>d1</code> 让门槛同步从 <code>0.010</code> 放宽到 <code>0.060</code>，远近光滑斜墙就能全部干净过关！
+          把同一块固定倾角的斜墙从 <code>10 m</code> 挪到 <code>6</code> 倍远的 <code>60 m</code> 处，相邻两像素的扇形视线开口扩大 <code>6</code> 倍，深度差也同步从 <code>0.005</code> 扩大 <code>6</code> 倍到 <code>0.030</code>。门槛写死 <code>0.02</code> 会把远斜墙涂满黑斑；乘上 <code>d1</code> 让门槛同步放宽到 <code>0.060</code> 后，远近光滑斜墙全过关，而真断崖（如 <code>0.20 → 0.50</code> 差 <code>0.30 &gt; 0.02</code>）依然稳稳抓出。
         </p>
 
         <div class="deriv-item">
@@ -1222,15 +1256,13 @@
       <!-- STEP 5A -->
       <div class="prose">
         <h3>第 5A 步：法线差怎么判？为什么 URP 必须比全 3 个分量且门槛不乘 <code>d1</code>？</h3>
-        <p>
-          在 URP 14 里，调用内置函数 <code>SampleSceneNormals(uv)</code> 直接返回该像素在世界空间里的 3D 表面法线 <strong><code>float3</code></strong>（把 3 个小数 <code>(x, y, z)</code> 打成的包）。我们用前置词典第 4 项的三分量曼哈顿差，量两根箭头的差异并乘上法线灵敏度 <code>_Sensitivity.x</code>，再与门槛 <code>0.1</code> 比较得到 <code>isSameNormal</code>。
-        </p>
-        <p>
-          <strong>反例：为什么不能照搬旧版 Built-in 只比 <code>.xy</code>？</strong>旧版 Built-in 为了把深度和法线挤进同一张贴图，把法线硬压成了 2 个数，所以老代码只算 <code>diffNormal.x + diffNormal.y</code>。但在 URP 14 里拿的是完整 3D 箭头 <code>(x, y, z)</code>——面对沿 Z 轴翻折的两块斜面 <code>n1 = (0.6, 0, +0.8)</code> 与 <code>n2 = (0.6, 0, -0.8)</code>（长度 <code>√(0.6² + 0² + 0.8²) = √(0.36 + 0.64) = 1.0</code>，合法单位法线），只比 <code>.xy</code> 会算出 <code>|0.6 - 0.6| + |0 - 0| = 0.0 &lt; 0.1</code> 彻底漏描；把 <code>.z</code> 加上得 <code>0 + 0 + 1.6 = 1.6 &gt; 0.1</code>，折棱立刻抓出！
-        </p>
-        <p>
-          <strong>为什么法线门槛固定写 <code>0.1</code>，不用像深度那样乘 <code>d1</code>？</strong>因为法线是长度永远为 <code>1</code> 的纯方向箭头——立方体顶面 <code>(0, 1, 0)</code> 和正面 <code>(0, 0, -1)</code> 不管摆在 <code>10 m</code> 还是 <code>60 m</code> 处，方向差永远是 <code>2.0</code>，不随离镜头的远近缩放。
-        </p>
+        <div class="step-goal"><strong>本步核心：</strong>URP <code>SampleSceneNormals</code> 返回完整世界空间 3D 法线 <code>float3</code>，必须把 <strong><code>.x + .y + .z</code> 三分量绝对差全相加</strong>再比固定门槛 <code>0.1</code>（只比 <code>.xy</code> 会漏 Z 轴折角；法线长度恒为 1 不随距离变，所以不乘 <code>d1</code>）。</div>
+        <details class="deep-dive">
+          <summary>想追问：旧版 Built-in 为何只比 <code>.xy</code>？URP 照搬会漏哪种折棱？</summary>
+          <div class="dd-body">
+            <p>旧版 Built-in 为了把深度和法线挤进同一张贴图，把法线硬压成 2 个数，所以老代码只算 <code>diffNormal.x + diffNormal.y</code>。URP 14 返回的是完整 3D 箭头，面对沿 Z 轴翻折的两个合法单位斜面 <code>(0.6, 0, +0.8)</code> 与 <code>(0.6, 0, -0.8)</code>（长度 <code>√(0.6²+0²+0.8²) = 1.0</code>），只比 <code>.xy</code> 得 <code>0.0 &lt; 0.1</code> 彻底漏描；加上 <code>.z</code> 得 <code>1.6 &gt; 0.1</code> 立刻抓出！</p>
+          </div>
+        </details>
 
         <div class="deriv-item">
           <div class="di-head">
@@ -1283,18 +1315,13 @@
       <!-- STEP 5B -->
       <div class="prose">
         <h3>第 5B 步：把深度、法线与两条对角线用乘法合成最终 <code>edge</code></h3>
-        <p>
-          现在每条对角线已经算出了 <code>isSameDepth</code> 和 <code>isSameNormal</code>（只取 <code>1</code> = 够像/平地，或 <code>0</code> = 突变/边缘）。把单条对角线封装成函数 <code>CheckSame(d1, n1, d2, n2)</code>：
-        </p>
+        <div class="step-goal"><strong>本步核心：</strong>把 4 项 <code>0/1</code> 检查全部连乘（<code>CheckSame1 × CheckSame2</code>）——实现“一票否决”：<strong>只要任意 1 条对角线在深度或法线上突变（出现 <code>0</code>），最终 <code>edge</code> 立刻归 <code>0.0</code> 画描边</strong>。</div>
         <p style="font-family:var(--mono);background:var(--code-bg);padding:8px 12px;border-radius:6px;border:1px solid var(--line);">
           CheckSame = (isSameDepth * isSameNormal) ? 1.0 : 0.0<br/>
           edge = 1.0 * CheckSame(d1, n1, d2, n2) * CheckSame(d3, n3, d4, n4)
         </p>
         <p>
-          <strong>乘法“一票否决”规则：</strong>Shader 的三元式 <code>条件 ? 真值 : 假值</code> 在条件位填整数时，非 <code>0</code>（即 <code>1</code>）视作真返回小数 <code>1.0</code>，<code>0</code> 视作假返回 <code>0.0</code>。因为任何数乘 <code>0</code> 都等于 <code>0</code>，所以<strong>单条对角线里只要深度跳了（<code>0</code>）或法线拐了（<code>0</code>）任意一项发生，<code>CheckSame</code> 立刻返回 <code>0.0</code></strong>；按照完全相同的“乘 <code>0</code> 归零”规则，两条对角线里只要任意一条返回 <code>0.0</code>，最终 <code>edge</code> 立刻变 <code>0.0</code>（画描边），只有四项检查全部为 <code>1</code> 时 <code>edge</code> 才维持 <code>1.0</code>（平地保留原画）。
-        </p>
-        <p>
-          <strong>明确 4 角落位复算（案例 A：像素正好骑在立方体 <code>45°</code> 斜向折棱上）：</strong>折棱从左上偏下斜穿到右下，右上 <code>uv1</code>、左上 <code>uv3</code>、右下 <code>uv4</code> 落在顶面（<code>d = 0.20, n = (0, 1, 0)</code>），只有左下 <code>uv2</code> 跨进正面（<code>d = 0.20, n = (0, 0, -1)</code>）。对角线 1 得 <code>1 × 0 → 0.0</code>，对角线 2 得 <code>1 × 1 → 1.0</code>，合并 <code>edge = 1.0 × 0.0 × 1.0 = 0.0</code>——即使只有一条对角线跨过折棱，依然一票否决成功描出！
+          以骑在 <code>45°</code> 斜向折棱上的像素为例：仅左下 <code>uv2</code> 跨进正面，对角线 1 得 <code>1 × 0 → 0.0</code>、对角线 2 得 <code>1 × 1 → 1.0</code>，合并 <code>1.0 × 0.0 × 1.0 = 0.0</code>，依然精准描出！（Shader 三元式条件位填整数时，非 <code>0</code> 视作真返 <code>1.0</code>，<code>0</code> 视作假返 <code>0.0</code>。）
         </p>
       </div>
 
@@ -1330,12 +1357,13 @@
         <h2>第三层：URP 14 核心 Shader 逐行对照与半透明时机</h2>
 
         <h3>第 6 步：URP 14 完整片元代码逐行对照（行内改数实时联动）</h3>
-        <p>
-          把前面所有步骤放进 URP 14 后处理 Shader 时，会通过 <code>#include</code> 引入 3 个 <strong><code>.hlsl</code>（Shader 共享代码库文件）</strong>：<code>Blit.hlsl</code>（提供 3 顶点全屏三角形顶点函数 <code>Vert</code> 与上一阶段原画 <code>_BlitTexture</code>）、<code>DeclareDepthTexture.hlsl</code>（提供 <code>SampleSceneDepth</code>）和 <code>DeclareNormalsTexture.hlsl</code>（提供 <code>SampleSceneNormals</code>）。
-        </p>
-        <p>
-          <strong>先看最容易踩的 UV 分裂反例：为什么原画用 <code>input.texcoord</code>，而深度/法线必须用 <code>viewportUV</code>？</strong>假设把游戏窗口拉小一半，<code>_BlitScaleBias = (0.5, 0.5, 0, 0)</code>：有效原画只占大显存贴图左下角 <code>[0, 0.5] × [0, 0.5]</code>，屏幕任意位置 <code>(u, v)</code> 的 <code>input.texcoord</code> 已被顶点函数缩成 <code>(0.5u, 0.5v)</code>——用它采原画 <code>_BlitTexture</code> 刚好对准有效画面。但如果偷懒把 <code>(0.5u, 0.5v)</code> 喂给期待 <code>[0, 1]</code> 整屏坐标的 <code>SampleSceneDepth / SampleSceneNormals</code>，屏幕中心 <code>(0.50, 0.50)</code> 会错读 <code>(0.25, 0.25)</code>；反过来，原画正中 <code>(0.50, 0.50)</code> 的立方体轮廓要等到屏幕画到<strong>右上角 <code>(1.0, 1.0)</code></strong>（因为 <code>0.5 × 1.0 = 0.5</code>）才被读出来——结果是左下角四分之一画面的描边被<strong>放大 2 倍并往右上角漂移</strong>，与原画彻底错位！
-        </p>
+        <div class="step-goal"><strong>本步核心：</strong>采原画 <code>_BlitTexture</code> 用缩放过的 <code>input.texcoord</code>，采深度和法线必须改用整屏 <code>viewportUV</code> 与 <code>_ScaledScreenParams.zw - 1.0</code>；最后 3 行 <code>lerp</code> 控制原画叠边或纯线稿。</div>
+        <details class="deep-dive">
+          <summary>展开反例细算：为什么缩窗一半时错把 <code>input.texcoord</code> 喂给深度图会让描边放大 2 倍漂向右上角？</summary>
+          <div class="dd-body">
+            <p>URP 通过 <code>#include</code> 引入 3 个 <code>.hlsl</code> 代码库：<code>Blit.hlsl</code>（提供 <code>Vert</code> 与 <code>_BlitTexture</code>）、<code>DeclareDepthTexture.hlsl</code>、<code>DeclareNormalsTexture.hlsl</code>。窗口拉小一半时 <code>_BlitScaleBias = (0.5, 0.5, 0, 0)</code>，屏幕任意位置 <code>(u, v)</code> 的 <code>input.texcoord = (0.5u, 0.5v)</code>。若误喂给期待 <code>[0, 1]</code> 整屏坐标的深度/法线采样函数，屏幕正中 <code>(0.50, 0.50)</code> 会错读 <code>(0.25, 0.25)</code>，而原画正中 <code>(0.50, 0.50)</code> 的立方体要等到屏幕画到右上角 <code>(1.0, 1.0)</code>（<code>0.5×1.0=0.5</code>）才被读出——描边整体放大 2 倍并往右上角漂移！</p>
+          </div>
+        </details>
       </div>
 
       <!-- Lab 6: Live URP 14 Frag code + real-time value bubbles + color swatches + BlitScaleBias counterexample -->
