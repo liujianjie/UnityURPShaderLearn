@@ -1,0 +1,1450 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>基于法线和深度纹理的边缘检测：原理、3D 视口与 URP 14 实现 · Ch 13.4</title>
+  <link rel="stylesheet" href="assets/tutorial-theme.css" />
+  <style>
+    :root {
+      --c-depth: #f87171;
+      --c-normal: #38bdf8;
+      --c-edge: #a78bfa;
+      --c-roberts-a: #fbbf24;
+      --c-roberts-b: #34d399;
+      --c-safe: var(--ok);
+    }
+
+    body {
+      font-size: 15.5px;
+      line-height: 1.8;
+      color: var(--ink-2);
+    }
+
+    .prose {
+      width: min(720px, calc(100% - 36px));
+      margin: 0 auto;
+    }
+    .lab-wrap {
+      width: min(1120px, calc(100% - 36px));
+      margin: 26px auto 38px;
+    }
+    .nav-wrap {
+      width: min(1120px, calc(100% - 36px));
+      margin: 0 auto;
+    }
+
+    /* Sticky top bar */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: var(--bg);
+      border-bottom: 1px solid var(--line);
+    }
+    .topbar .nav-wrap {
+      min-height: 52px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 6px 0;
+      flex-wrap: wrap;
+    }
+    .brand {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--ink);
+      white-space: nowrap;
+    }
+    .layer-nav {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .layer-nav a {
+      font-size: 13px;
+      color: var(--muted);
+      padding: 4px 10px;
+      border-radius: var(--r-sm);
+      border: 1px solid transparent;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .layer-nav a:hover { color: var(--ink); background: var(--surface-2); }
+    .layer-nav a.is-active {
+      color: var(--ink);
+      background: var(--accent-soft);
+      border-color: var(--accent-line);
+      font-weight: 600;
+    }
+    .back-links { display: flex; gap: 14px; font-size: 12.5px; }
+    .back-links a { color: var(--muted); }
+    .back-links a:hover { color: var(--ink); }
+
+    /* Hero */
+    .hero {
+      padding: 48px 0 32px;
+      border-bottom: 1px solid var(--line-soft);
+    }
+    .eyebrow {
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--accent-hi);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+    h1 {
+      font-family: var(--serif);
+      font-size: clamp(25px, 3.5vw, 37px);
+      line-height: 1.25;
+      color: var(--ink);
+      margin-bottom: 16px;
+    }
+    .tldr {
+      font-size: 16.5px;
+      line-height: 1.75;
+      color: var(--ink);
+      padding: 14px 18px;
+      border-left: 3px solid var(--accent);
+      background: var(--surface);
+      border-radius: 0 var(--r-md) var(--r-md) 0;
+      margin-bottom: 14px;
+    }
+    .hero-sub { font-size: 14px; color: var(--muted); }
+
+    /* Known params compact bar */
+    .params-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 16px;
+      margin-top: 16px;
+      padding: 10px 14px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--r-md);
+      font-family: var(--mono);
+      font-size: 12.5px;
+      color: var(--ink-2);
+    }
+    .params-bar span b { color: var(--ink); }
+
+    /* Layers & prose */
+    section.layer {
+      padding: 52px 0 24px;
+      border-bottom: 1px solid var(--line-soft);
+      scroll-margin-top: 68px;
+    }
+    .layer-tag {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--cyan);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+    h2 {
+      font-family: var(--serif);
+      font-size: clamp(22px, 2.8vw, 30px);
+      line-height: 1.3;
+      color: var(--ink);
+      margin-bottom: 12px;
+    }
+    h3 {
+      font-size: 19px;
+      line-height: 1.4;
+      color: var(--ink);
+      margin: 34px 0 12px;
+    }
+    .prose p { margin-bottom: 14px; }
+    .prose ul, .prose ol { margin: 0 0 16px; padding-left: 22px; }
+    .prose li { margin-bottom: 8px; }
+    .prose code, .lab code, .glossary-card code {
+      font-family: var(--mono);
+      font-size: 0.88em;
+      background: var(--surface-2);
+      border: 1px solid var(--line-soft);
+      border-radius: 4px;
+      padding: 1px 5px;
+      color: var(--ink);
+      overflow-wrap: anywhere;
+    }
+
+    /* Color-stable variable tokens */
+    .v-depth { color: var(--c-depth); font-weight: 600; }
+    .v-normal { color: var(--c-normal); font-weight: 600; }
+    .v-edge { color: var(--c-edge); font-weight: 600; }
+    .v-ra { color: var(--c-roberts-a); font-weight: 600; }
+    .v-rb { color: var(--c-roberts-b); font-weight: 600; }
+    .v-safe { color: var(--c-safe); font-weight: 600; }
+
+    /* Callout notes */
+    .note-box {
+      padding: 12px 16px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-left: 3px solid var(--warn);
+      border-radius: 0 var(--r-md) var(--r-md) 0;
+      margin: 16px 0;
+      font-size: 14.5px;
+    }
+    .note-box.info { border-left-color: var(--accent); }
+    .note-box.ok { border-left-color: var(--ok); }
+    .note-box strong { color: var(--ink); }
+
+    /* Interactive lab shell */
+    .lab {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--r-lg);
+      padding: 18px 20px 20px;
+      box-shadow: var(--shadow-sm);
+      scroll-margin-top: 68px;
+    }
+    .lab-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+    .lab-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+    .lab-try {
+      font-size: 13.5px;
+      color: var(--ink-2);
+      background: var(--surface-2);
+      border: 1px solid var(--line);
+      border-left: 3px solid var(--accent);
+      border-radius: 0 var(--r-sm) var(--r-sm) 0;
+      padding: 7px 12px;
+      margin-bottom: 14px;
+    }
+    .lab-try b { color: var(--accent-hi); }
+
+    /* Controls */
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .btn {
+      padding: 6px 13px;
+      border-radius: var(--r-sm);
+      border: 1px solid var(--line-strong);
+      background: var(--surface-2);
+      color: var(--ink-2);
+      font-size: 13px;
+      font-weight: 500;
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
+    }
+    .btn:hover { background: var(--surface-hover); color: var(--ink); }
+    .btn.is-active {
+      background: var(--accent-soft);
+      border-color: var(--accent-hi);
+      color: var(--ink);
+      font-weight: 600;
+    }
+    .btn.is-warn.is-active {
+      background: var(--danger-soft);
+      border-color: var(--danger-hi);
+      color: var(--ink);
+    }
+
+    .ctrl-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 12px 18px;
+      margin-top: 12px;
+    }
+    .ctrl-item {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-size: 13px;
+    }
+    .ctrl-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .ctrl-top output {
+      font-weight: 700;
+      color: var(--ink);
+      background: var(--code-bg);
+      padding: 1px 7px;
+      border-radius: 4px;
+      border: 1px solid var(--line);
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    input[type="range"].r-depth { accent-color: var(--c-depth); }
+    input[type="range"].r-normal { accent-color: var(--c-normal); }
+    input[type="range"].r-edge { accent-color: var(--c-edge); }
+
+    /* Canvas frames */
+    .canvas-frame {
+      background: var(--canvas);
+      border: 1px solid var(--line);
+      border-radius: var(--r-md);
+      overflow: hidden;
+      position: relative;
+    }
+    .canvas-frame canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+    .trio-labels {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 8px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--ink);
+      text-align: center;
+    }
+    .trio-labels span {
+      background: var(--surface-2);
+      border: 1px solid var(--line);
+      border-radius: var(--r-sm);
+      padding: 5px 8px;
+    }
+
+    /* 3D viewport */
+    .viewport-3d {
+      width: 100%;
+      height: 360px;
+      background: var(--canvas);
+      border: 1px solid var(--line);
+      border-radius: var(--r-md);
+      position: relative;
+      overflow: hidden;
+    }
+    .viewport-3d canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+    }
+    .vp-badge {
+      position: absolute;
+      left: 12px;
+      bottom: 10px;
+      background: rgba(9, 11, 14, 0.86);
+      border: 1px solid var(--line);
+      border-radius: var(--r-sm);
+      padding: 4px 10px;
+      font-size: 12px;
+      color: var(--ink-2);
+      pointer-events: none;
+    }
+
+    /* Status strip */
+    .status-strip {
+      margin-top: 12px;
+      padding: 10px 14px;
+      background: var(--code-bg);
+      border: 1px solid var(--line);
+      border-radius: var(--r-md);
+      font-size: 13.5px;
+      color: var(--ink-2);
+      line-height: 1.65;
+    }
+    .status-strip strong { color: var(--ink); }
+
+    /* 1D Slice layout */
+    .slice-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+      gap: 16px;
+      align-items: stretch;
+    }
+    .slice-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .slice-row {
+      display: grid;
+      grid-template-columns: 54px 72px 74px 1fr 78px;
+      gap: 8px;
+      align-items: center;
+      padding: 7px 10px;
+      background: var(--code-bg);
+      border: 1px solid var(--line);
+      border-radius: var(--r-sm);
+      font-size: 12.5px;
+    }
+    .slice-row.is-edge {
+      border-color: var(--c-edge);
+      background: rgba(167, 139, 250, 0.1);
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      font-weight: 600;
+      border: 1px solid var(--line);
+      white-space: nowrap;
+    }
+    .pill.on-depth { background: var(--danger-soft); border-color: var(--danger-line); color: var(--c-depth); }
+    .pill.on-normal { background: rgba(56, 189, 248, 0.14); border-color: rgba(56, 189, 248, 0.4); color: var(--c-normal); }
+    .pill.on-ok { background: var(--ok-soft); border-color: var(--ok-line); color: var(--ok); }
+    .pill.on-edge { background: rgba(167, 139, 250, 0.18); border-color: rgba(167, 139, 250, 0.45); color: var(--c-edge); }
+    .pill.off { color: var(--muted); background: var(--surface-2); }
+
+    /* Glossary */
+    details.glossary {
+      background: var(--surface);
+      border: 1px solid var(--line-strong);
+      border-radius: var(--r-lg);
+      padding: 16px 20px;
+      margin: 22px 0 30px;
+    }
+    details.glossary summary {
+      cursor: pointer;
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--ink);
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    details.glossary summary::after {
+      content: "收起 / 展开";
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--accent-hi);
+      font-weight: 500;
+    }
+    .glossary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+      gap: 14px;
+      margin-top: 16px;
+    }
+    .glossary-grid > *, .slice-grid > *, .split-2 > *, .code-live-wrap > *, .formula-pair > *, .ctrl-grid > * {
+      min-width: 0;
+    }
+    .glossary-card {
+      background: var(--code-bg);
+      border: 1px solid var(--line);
+      border-radius: var(--r-md);
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .glossary-card h4 {
+      margin: 0;
+      font-size: 14px;
+      color: var(--ink);
+    }
+    .glossary-card p {
+      font-size: 13.5px;
+      line-height: 1.65;
+      color: var(--ink-2);
+    }
+    .glossary-svg {
+      width: 100%;
+      height: auto;
+      background: var(--canvas);
+      border: 1px solid var(--line-soft);
+      border-radius: var(--r-sm);
+      display: block;
+    }
+
+    /* Derivation cards (.deriv-item required by contract) */
+    .deriv-item {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--r-md);
+      padding: 14px 16px;
+      margin: 16px 0;
+    }
+    .di-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+    }
+    .di-title { font-weight: 700; color: var(--ink); font-size: 14.5px; }
+    .di-code {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--syn-fn);
+      background: var(--code-bg);
+      padding: 2px 8px;
+      border-radius: 4px;
+      border: 1px solid var(--line);
+    }
+    .formula-pair {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 10px;
+      margin-top: 8px;
+    }
+    .f-box {
+      background: var(--code-bg);
+      border: 1px solid var(--line-soft);
+      border-radius: var(--r-sm);
+      padding: 10px 12px;
+      font-family: var(--mono);
+      font-size: 13px;
+      line-height: 1.7;
+      color: var(--ink);
+      overflow-x: auto;
+    }
+    .f-box .f-label {
+      display: block;
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    /* Split lab layout (diagram + live readout) */
+    .split-2 {
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+      gap: 16px;
+      align-items: start;
+    }
+    .readout-box {
+      background: var(--code-bg);
+      border: 1px solid var(--line);
+      border-radius: var(--r-md);
+      padding: 12px 14px;
+      font-family: var(--mono);
+      font-size: 13px;
+      line-height: 1.75;
+      color: var(--ink-2);
+    }
+    .readout-box .row-kv {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      border-bottom: 1px dashed var(--line-soft);
+      padding: 4px 0;
+    }
+    .readout-box .row-kv:last-child { border-bottom: none; }
+    .readout-box .k { color: var(--muted); }
+    .readout-box .v { color: var(--ink); font-weight: 600; text-align: right; }
+
+    /* Step 6 code line-by-line table */
+    .code-live-wrap {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+    .code-bottom-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+      gap: 16px;
+      align-items: start;
+    }
+    .code-bottom-grid > * { min-width: 0; }
+    .code-lines {
+      background: var(--code-bg);
+      border: 1px solid var(--line);
+      border-radius: var(--r-md);
+      overflow-x: auto;
+      max-width: 100%;
+      padding: 10px 0;
+      font-family: var(--mono);
+      font-size: 12.5px;
+      line-height: 1.7;
+    }
+    .cline {
+      display: grid;
+      grid-template-columns: 36px minmax(0, 1fr);
+      gap: 8px;
+      padding: 2px 12px;
+      border-left: 2px solid transparent;
+    }
+    .cline.hl {
+      background: rgba(59, 130, 246, 0.1);
+      border-left-color: var(--accent-hi);
+    }
+    .cln { color: var(--faint); user-select: none; text-align: right; }
+    .ccode { color: var(--ink); white-space: pre-wrap; word-break: break-word; }
+    .ccom { color: var(--syn-com); }
+    .ckw { color: var(--syn-kw); }
+    .cfn { color: var(--syn-fn); }
+    .cval {
+      display: inline-block;
+      margin-left: 8px;
+      padding: 0 6px;
+      border-radius: 4px;
+      background: var(--surface-2);
+      border: 1px solid var(--line-strong);
+      color: var(--warn-hi);
+      font-size: 11.5px;
+    }
+
+    .swatch-row {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .swatch-card {
+      background: var(--surface-2);
+      border: 1px solid var(--line);
+      border-radius: var(--r-sm);
+      padding: 8px 10px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 12px;
+    }
+    .swatch-chip {
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      border: 1px solid var(--line-strong);
+      flex-shrink: 0;
+    }
+
+    /* Pipeline bar for Step 7 */
+    .pipe-stages {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .pipe-stage {
+      background: var(--code-bg);
+      border: 1px solid var(--line);
+      border-radius: var(--r-md);
+      padding: 10px 12px;
+      font-size: 13px;
+      position: relative;
+    }
+    .pipe-stage .ps-num {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .pipe-stage .ps-name { font-weight: 700; color: var(--ink); margin: 2px 0; }
+    .pipe-stage .ps-badge {
+      display: inline-block;
+      margin-top: 6px;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+    .pipe-stage.is-target-ok { border-color: var(--ok-line); background: var(--ok-soft); }
+    .pipe-stage.is-target-err { border-color: var(--danger-line); background: var(--danger-soft); }
+
+    footer.doc-foot {
+      padding: 36px 0 56px;
+      font-size: 13.5px;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    @media (max-width: 860px) {
+      .slice-grid, .split-2, .code-live-wrap, .code-bottom-grid, .pipe-stages { grid-template-columns: 1fr; }
+      .trio-labels { font-size: 11.5px; }
+      .slice-row { grid-template-columns: 46px 60px 60px 1fr 66px; font-size: 11.5px; gap: 5px; padding: 6px 7px; }
+      .viewport-3d { height: 290px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="nav-wrap">
+      <div class="brand">Ch 13.4 · 深度与法线边缘检测</div>
+      <nav class="layer-nav" aria-label="章节导航">
+        <a href="#layer1" class="is-active">第一层 · 直觉与 3D 观察</a>
+        <a href="#layer2">第二层 · Roberts 与双悬崖推导</a>
+        <a href="#layer3">第三层 · URP 14 源码与时序</a>
+      </nav>
+      <div class="back-links">
+        <a href="Chapter13-EdgeDetectNormalsAndDepth.md">配套笔记 (.md)</a>
+        <a href="README.md">笔记索引</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- Hero -->
+    <section class="hero">
+      <div class="prose">
+        <div class="eyebrow">Chapter 13.4 · Screen-Space Edge Detection (Normals &amp; Depth)</div>
+        <h1>基于法线和深度纹理的边缘检测</h1>
+        <div class="tldr">
+          <strong>一句话顿悟：</strong>基于深度和法线的边缘检测不看画面明暗颜色，而是对着屏幕像素分别查两张“几何体检表”——用<span class="v-depth">深度差</span>抓前后物体的遮挡轮廓、用<span class="v-normal">法线差</span>抓同一物体表面的锐利折角，再用 <strong>Roberts 交叉对角线</strong>比对周围 4 个斜角邻居，只要任意一对对角线在深度或法线上出现“断崖”，就标成<span class="v-edge">描边</span>。
+        </div>
+        <p class="hero-sub">
+          本页按「纯直觉与 3D 场景观察 → 零跳步公式推导 → URP 14 逐行源码联动与渲染时序」三层展开，所有数值贯穿同一组可口算试算点。完整 URP 14 C# 三件套与 Built-in 迁移详情见 <a href="Chapter13-EdgeDetectNormalsAndDepth.md">配套 Markdown 笔记</a>。
+        </p>
+        <div class="params-bar" id="paramsBar">
+          <span>分辨率 <b>1000 × 500</b></span>
+          <span><code>texelSize</code> <b>(0.001, 0.002)</b></span>
+          <span>中心 <code>viewportUV</code> <b>(0.500, 0.500)</b></span>
+          <span><code>near / far</code> <b>1 m / 100 m</b></span>
+          <span><code>_SampleDistance</code> <b>1.0</b></span>
+          <span><code>_Sensitivity</code> <b>(1.0, 1.0)</b></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= LAYER 1 ================= -->
+    <section class="layer" id="layer1">
+      <div class="prose">
+        <div class="layer-tag">Layer 01 · Pure Intuition &amp; 3D Visuals（零公式、零代码 · 通用原理）</div>
+        <h2>第一层：为什么颜色描边会画花？深度和法线怎么补漏？</h2>
+
+        <h3>第 1 步：把“看明暗颜色”换成查两张“几何体检表”</h3>
+        <p>
+          先说清我们处在渲染的哪个阶段：<strong>后处理</strong>，就是把整幅 3D 场景先画成一张完整屏幕成品图，再对着这张成品图统一加一层全局滤镜或描边。
+        </p>
+        <p>
+          盯住下方左图里那个贴满黑白斑马纹的立方体和地面斜影：如果像上一章那样在后处理阶段只用 <code>3×3</code> 九宫格比像素明暗（<strong>Sobel 颜色描边</strong>），电脑分不清哪条黑线是箱子外框、哪条是表面花纹或地面影子，结果整张画面被描成一团乱麻；反过来，若一个灰盒子靠在同亮度的灰墙前，亮度几乎没差，真轮廓反而会漏掉。
+        </p>
+        <p>
+          破局思路很朴素：不再盯着颜料明暗，改查两张只记录 3D 几何形状、无视花纹和阴影的“体检表”——
+        </p>
+        <ul>
+          <li><span class="v-depth">深度表（抓距离悬崖）</span>：记录屏幕上每个点离镜头有多远。前后物体错开时距离猛跳（比如前方盒子 <code>20 m</code>、后方墙 <code>50 m</code>），专门抓<strong>外轮廓与前后遮挡边</strong>。</li>
+          <li><span class="v-normal">法线表（抓朝向悬崖）</span>：记录每个表面朝向哪边。同一个立方体的顶面（朝天）和正面（朝前）紧挨在一起、距离几乎相等，但表面朝向猛拐了 <code>90°</code>，专门抓<strong>物体内部的锐利折棱</strong>。</li>
+        </ul>
+      </div>
+
+      <!-- Lab 1: Triple-panel real software-raycasted compare -->
+      <div class="lab-wrap">
+        <div class="lab" id="labTrio">
+          <div class="lab-head">
+            <div class="lab-title">实验 1A · 同构图三联实时对比：原画 → 几何中间产物 → 最终描边</div>
+          </div>
+          <div class="lab-try">
+            <b>试试这样做 →</b> 先点「对比：第 12 章亮度 Sobel」看斑马纹和地面阴影如何被描花；再依次切「仅用深度」「仅用法线」「深度+法线合并」——盯住<strong>立方体顶面与正面的内部折棱</strong>（仅深度时消失）和<strong>前景方块与后方平行墙的遮挡外框</strong>（仅法线时消失）。
+          </div>
+          <div class="btn-row" role="group" aria-label="描边模式切换">
+            <button type="button" class="btn is-active" data-trio-mode="both">深度 + 法线合并（完整）</button>
+            <button type="button" class="btn" data-trio-mode="depth">仅用深度（丢内部折棱）</button>
+            <button type="button" class="btn" data-trio-mode="normal">仅用法线（丢平行遮挡）</button>
+            <button type="button" class="btn is-warn" data-trio-mode="sobel">对比：第 12 章亮度 Sobel</button>
+          </div>
+          <div class="btn-row" role="group" aria-label="中图切换">
+            <button type="button" class="btn is-active" data-mid-mode="mask">中图：双色边缘遮罩（红=深度 / 蓝=法线 / 紫=双重）</button>
+            <button type="button" class="btn" data-mid-mode="depth">中图：线性深度图</button>
+            <button type="button" class="btn" data-mid-mode="normal">中图：世界空间法线图</button>
+          </div>
+          <div class="trio-labels">
+            <span id="trioLabelL">① 加之前 · 原画（带斑马花纹与阴影）</span>
+            <span id="trioLabelM">② 中间产物 · 双色边缘遮罩</span>
+            <span id="trioLabelR">③ 加上后 · 深度 + 法线最终描边</span>
+          </div>
+          <div class="canvas-frame">
+            <canvas id="trioCanvas" width="1080" height="330"></canvas>
+          </div>
+          <div class="status-strip" id="trioStatus"></div>
+        </div>
+      </div>
+
+      <!-- Lab 1B: Real 3D Three.js Viewport -->
+      <div class="lab-wrap">
+        <div class="lab" id="lab3d">
+          <div class="lab-head">
+            <div class="lab-title">实验 1B · 3D 交互场景：拖动画布旋转观察 3D 法线箭头、距离平面与深度/法线视图</div>
+          </div>
+          <div class="lab-try">
+            <b>试试这样做 →</b> 鼠标拖动旋转 3D 场景，再切换上方三种视图模式——对照绿色顶面箭头 <code>(0, 1, 0)</code> 与蓝色正面箭头 <code>(0, 0, -1)</code>，以及前景方块与背后平行墙同朝向 <code>(0, 0, -1)</code> 却前后错开 <code>30 m</code> 的真实 3D 关系。
+          </div>
+          <div class="btn-row" role="group" aria-label="3D 视图切换">
+            <button type="button" class="btn is-active" data-vp3d="scene">3D 实景 + 表面法线箭头</button>
+            <button type="button" class="btn" data-vp3d="normal">世界空间法线着色视图</button>
+            <button type="button" class="btn" data-vp3d="depth">相机垂直深度灰度视图</button>
+          </div>
+          <div class="viewport-3d" id="threeViewport">
+            <div class="vp-badge" id="vp3dBadge">拖拽旋转视角 · 滚轮缩放 · 绿箭=顶面(0,1,0) · 蓝箭=正面/后墙(0,0,-1) · 红箭=右侧(1,0,0)</div>
+          </div>
+          <div class="status-strip" id="vp3dStatus"></div>
+        </div>
+      </div>
+
+      <div class="prose">
+        <div class="note-box info">
+          <strong>顺势看清两个天然边界：</strong>① 玻璃、水面、烟雾等半透明物体通常不往深度和法线表里写数据，后处理会“看不见”它们（第 7 步专门演示怎么避免穿帮）；② 顺滑曲面内部（比如圆球肚子）朝向缓慢渐变，因此不会在球肚上描出乱线，只干干净净描出外圈轮廓。
+        </div>
+
+        <h3>第 2 步：最小 1D 切片——7 格竖向像素带怎样挑出折棱和悬崖？</h3>
+        <p>
+          现在把画面切成一条<strong>自上而下竖向</strong>穿过悬空立方体与背后平墙的 <strong>7 格像素带</strong>（先截取紧贴折棱的一小段像素，顶面与正面在交界处距离非常接近，都近似记作 <code>20 m</code>，先把注意力放在跨过折棱瞬间的朝向突变上）：
+        </p>
+        <ul>
+          <li><strong>第 1–2 格（最上方）</strong>：立方体顶面，距离 <code>20 m</code>，朝向 <code>↑ 朝上</code>；</li>
+          <li><strong>第 3–4 格（中间）</strong>：立方体正面，距离 <code>20 m</code>，朝向 <code>⊙ 朝前</code>；</li>
+          <li><strong>第 5–7 格（下方露出背后）</strong>：后方平行墙，距离 <code>50 m</code>，朝向 <code>⊙ 朝前</code>。</li>
+        </ul>
+        <p>
+          逐格比对相邻两格时，只需记住一个旋钮概念——<strong>灵敏度倍率</strong>：把原始差值放大几倍再和门槛比较，倍率越大越容易亮灯描边；把某个倍率拉到 <code>0</code>，就等于把那一路检测彻底关掉。
+        </p>
+      </div>
+
+      <!-- Lab 2: Side view + 7-pixel vertical 1D slice -->
+      <div class="lab-wrap">
+        <div class="lab" id="labSlice">
+          <div class="lab-head">
+            <div class="lab-title">实验 2 · 侧视剖面图 + 7 格自上而下竖向像素切片</div>
+          </div>
+          <div class="lab-try">
+            <b>试试这样做 →</b> 把「法线灵敏度」拖到 <code>0.0</code> → 看第 2→3 格之间的<span class="v-normal">蓝色折棱灯</span>立刻熄灭，而第 4→5 格的<span class="v-depth">红色遮挡灯</span>依然亮着；再反过来把「深度灵敏度」拖到 <code>0.0</code> 对比。
+          </div>
+          <div class="slice-grid">
+            <div class="canvas-frame">
+              <canvas id="sliceSideCanvas" width="440" height="340"></canvas>
+            </div>
+            <div>
+              <div class="slice-list" id="sliceRows"></div>
+              <div class="ctrl-grid">
+                <label class="ctrl-item">
+                  <span class="ctrl-top">
+                    <span class="v-depth">深度灵敏度倍率</span>
+                    <output id="outSliceSensD">1.0</output>
+                  </span>
+                  <input type="range" class="r-depth" id="inSliceSensD" min="0" max="2" step="0.1" value="1.0" />
+                </label>
+                <label class="ctrl-item">
+                  <span class="ctrl-top">
+                    <span class="v-normal">法线灵敏度倍率</span>
+                    <output id="outSliceSensN">1.0</output>
+                  </span>
+                  <input type="range" class="r-normal" id="inSliceSensN" min="0" max="2" step="0.1" value="1.0" />
+                </label>
+              </div>
+            </div>
+          </div>
+          <div class="status-strip" id="sliceStatus"></div>
+        </div>
+      </div>
+
+      <div class="prose">
+        <p>
+          对应到 URP 里挂在场景中的后处理参数面板（<strong><code>Volume</code> 组件</strong>），你日常常调的 4 个核心旋钮其实就是下面这四件事：
+        </p>
+        <ul>
+          <li><strong>采样距离（<code>_SampleDistance</code>）</strong>：往外跨几格去比对邻居，越大描边越粗；</li>
+          <li><strong>深度灵敏度（<code>_Sensitivity.y</code>）</strong>：把距离差放大的倍率，拉到 <code>0</code> 彻底关闭深度描边；</li>
+          <li><strong>法线灵敏度（<code>_Sensitivity.x</code>）</strong>：把朝向差放大的倍率，拉到 <code>0</code> 彻底关闭法线描边；</li>
+          <li><strong>仅显示边缘（<code>_EdgeOnly</code>）</strong>：<code>0</code> 把描边叠在原画上，<code>1</code> 抽掉原画只剩纯背景上的黑白线稿。</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ================= LAYER 2 ================= -->
+    <section class="layer" id="layer2">
+      <div class="prose">
+        <div class="layer-tag">Layer 02 · Algorithm &amp; Zero-Skip Derivations（前置配图词典 + 逐步复算）</div>
+        <h2>第二层：Roberts 交叉算子、深度拉直与双悬崖判定</h2>
+        <p>
+          进入算式之前，下面把本层用到的 5 组图形学基础名词配成极简小图和数字例。如果已经熟悉可以直接折起，卡壳时随时回来对照。
+        </p>
+      </div>
+
+      <!-- Prerequisite Illustrated Glossary (<details open>) -->
+      <div class="lab-wrap">
+        <details class="glossary" open>
+          <summary>前置名词词典 / 零基础扩展阅读（进入推导前先认全这 5 组基础概念）</summary>
+          <div class="glossary-grid">
+            <!-- G1 -->
+            <div class="glossary-card">
+              <h4>1. 深度纹理、垂直深度 <code>z</code> 与 <code>near / far</code></h4>
+              <svg class="glossary-svg" viewBox="0 0 300 110" aria-label="垂直深度与近远裁剪面示意图">
+                <rect x="0" y="0" width="300" height="110" fill="#090b0e"/>
+                <line x1="36" y1="12" x2="36" y2="98" stroke="#586274" stroke-dasharray="4 3" stroke-width="1.2"/>
+                <polygon points="22,55 36,46 36,64" fill="#60a5fa"/>
+                <text x="12" y="80" fill="#c2cad6" font-size="10">相机</text>
+                <line x1="72" y1="16" x2="72" y2="94" stroke="#fbbf24" stroke-dasharray="3 3" stroke-width="1.4"/>
+                <text x="58" y="106" fill="#fbbf24" font-size="10">near=1m</text>
+                <line x1="272" y1="16" x2="272" y2="94" stroke="#fbbf24" stroke-dasharray="3 3" stroke-width="1.4"/>
+                <text x="238" y="106" fill="#fbbf24" font-size="10">far=100m</text>
+                <rect x="190" y="22" width="8" height="66" fill="#38bdf8" rx="2"/>
+                <line x1="36" y1="55" x2="190" y2="55" stroke="#34d399" stroke-width="2.2"/>
+                <text x="92" y="49" fill="#34d399" font-size="10.5" font-weight="700">垂直深度 z = 20m</text>
+                <line x1="36" y1="55" x2="190" y2="24" stroke="#828d9e" stroke-dasharray="4 3" stroke-width="1.3"/>
+                <text x="95" y="27" fill="#f87171" font-size="10">× 不是斜线距离</text>
+              </svg>
+              <p>像站在玻璃窗后量外面每个人到窗玻璃的<strong>最短垂直距离 <code>z</code></strong>；比最近边界 <code>near</code> 还近、或比最远边界 <code>far</code> 还远的物体会被裁掉不画。</p>
+              <p><strong>数字例：</strong>设 <code>near = 1 m, far = 100 m</code>，正前方 <code>20 m</code> 处的整面竖直平墙，墙心和墙角的垂直深度 <code>z</code> 全都是 <code>20 m</code>。</p>
+            </div>
+
+            <!-- G2 -->
+            <div class="glossary-card">
+              <h4>2. 非线性深度 <code>rawDepth</code> 与 <code>Linear01Depth</code></h4>
+              <svg class="glossary-svg" viewBox="0 0 300 110" aria-label="非线性压缩深度与拉直对比图">
+                <rect x="0" y="0" width="300" height="110" fill="#090b0e"/>
+                <text x="10" y="20" fill="#f87171" font-size="10.5" font-weight="700">rawDepth（压扁弹簧：近松远密）</text>
+                <line x1="16" y1="36" x2="284" y2="36" stroke="#586274" stroke-width="2"/>
+                <circle cx="16" cy="36" r="3.5" fill="#fbbf24"/><text x="10" y="50" fill="#c2cad6" font-size="9">1m(0)</text>
+                <circle cx="151" cy="36" r="3.5" fill="#fbbf24"/><text x="135" y="50" fill="#fbbf24" font-size="9">2m(0.505)</text>
+                <circle cx="277" cy="36" r="3.5" fill="#f87171"/><circle cx="282" cy="36" r="3.5" fill="#f87171"/>
+                <text x="214" y="50" fill="#f87171" font-size="9">50m/80m挤一起</text>
+                <text x="10" y="72" fill="#34d399" font-size="10.5" font-weight="700">Linear01Depth（拉直均匀刻度 0~1）</text>
+                <line x1="16" y1="86" x2="284" y2="86" stroke="#34d399" stroke-width="2"/>
+                <circle cx="150" cy="86" r="4" fill="#34d399"/><text x="134" y="102" fill="#34d399" font-size="9.5">50m=0.50</text>
+                <circle cx="230" cy="86" r="4" fill="#34d399"/><text x="214" y="102" fill="#34d399" font-size="9.5">80m=0.80</text>
+              </svg>
+              <p>不同平台的显卡图形接口存储方向不同：<strong>OpenGL</strong> 为近 <code>0</code> 远 <code>1</code>，<strong>DX11 / Metal / Vulkan（Reversed-Z）</strong>为近 <code>1</code> 远 <code>0</code>，且都把远处刻度挤成一团；<code>Linear01Depth</code> 负责统一拉直成 <code>0~1</code> 均匀尺。</p>
+              <p><strong>数字例：</strong><code>near = 1 m, far = 100 m</code> 时，<code>50 m</code> 墙拉直为 <code>50 / 100 = 0.50</code>，<code>80 m</code> 墙为 <code>0.80</code>。</p>
+            </div>
+
+            <!-- G3 -->
+            <div class="glossary-card">
+              <h4>3. 世界空间、表面法线与 3D 长度 <code>|v| = 1</code></h4>
+              <svg class="glossary-svg" viewBox="0 0 300 110" aria-label="世界空间坐标轴与表面单位法线示意图">
+                <rect x="0" y="0" width="300" height="110" fill="#090b0e"/>
+                <!-- World axes -->
+                <line x1="42" y1="78" x2="42" y2="26" stroke="#34d399" stroke-width="2"/>
+                <text x="34" y="20" fill="#34d399" font-size="9.5">+Y天</text>
+                <line x1="42" y1="78" x2="84" y2="78" stroke="#f87171" stroke-width="2"/>
+                <text x="86" y="81" fill="#f87171" font-size="9.5">+X</text>
+                <line x1="42" y1="78" x2="20" y2="95" stroke="#38bdf8" stroke-width="2"/>
+                <text x="8" y="104" fill="#38bdf8" font-size="9.5">-Z前</text>
+                <!-- Cube -->
+                <polygon points="150,48 205,36 250,48 195,60" fill="#1e293b" stroke="#60a5fa" stroke-width="1.4"/>
+                <polygon points="150,48 195,60 195,98 150,86" fill="#131a26" stroke="#60a5fa" stroke-width="1.4"/>
+                <polygon points="195,60 250,48 250,86 195,98" fill="#182230" stroke="#60a5fa" stroke-width="1.4"/>
+                <!-- Normals -->
+                <line x1="200" y1="48" x2="200" y2="16" stroke="#34d399" stroke-width="2.4"/>
+                <polygon points="200,11 196,19 204,19" fill="#34d399"/>
+                <text x="208" y="22" fill="#34d399" font-size="9.5">(0,1,0)</text>
+                <line x1="172" y1="73" x2="136" y2="85" stroke="#38bdf8" stroke-width="2.4"/>
+                <polygon points="131,87 139,81 141,89" fill="#38bdf8"/>
+                <text x="98" y="99" fill="#38bdf8" font-size="9.5">(0,0,-1)</text>
+              </svg>
+              <p><strong>世界空间</strong>是整个 3D 场景固定不变的全局坐标系（不管相机怎么歪头，天空永远朝 <code>+Y</code>）。<strong>法线</strong>是垂直粘在表面上、长度按三维勾股定理 <code>|v| = √(x² + y² + z²)</code> 恒等于 <code>1</code> 的方向箭头。</p>
+              <p><strong>数字例：</strong>顶面 <code>(0,1,0)</code> 长度为 <code>1</code>；斜向法线 <code>(0.6, 0, +0.8)</code> 的长度 <code>√(0.6² + 0² + 0.8²) = √(0.36 + 0.64) = 1.0</code>，同样合法。</p>
+            </div>
+
+            <!-- G4 -->
+            <div class="glossary-card">
+              <h4>4. 三分量曼哈顿差与 <code>abs(...)</code></h4>
+              <svg class="glossary-svg" viewBox="0 0 300 110" aria-label="两根法线三分量曼哈顿差示意图">
+                <rect x="0" y="0" width="300" height="110" fill="#090b0e"/>
+                <line x1="48" y1="86" x2="48" y2="26" stroke="#34d399" stroke-width="2.6"/>
+                <polygon points="48,20 44,29 52,29" fill="#34d399"/>
+                <text x="54" y="28" fill="#34d399" font-size="10">n1=(0,1,0)</text>
+                <line x1="48" y1="86" x2="108" y2="86" stroke="#38bdf8" stroke-width="2.6"/>
+                <polygon points="114,86 105,82 105,90" fill="#38bdf8"/>
+                <text x="54" y="102" fill="#38bdf8" font-size="10">n2=(0,0,-1)</text>
+                <path d="M 48,72 A 14,14 0 0,1 62,86" fill="none" stroke="#fbbf24" stroke-width="1.5"/>
+                <text x="64" y="75" fill="#fbbf24" font-size="9.5">90°</text>
+                <rect x="150" y="18" width="134" height="74" rx="6" fill="#13161c" stroke="#252b36"/>
+                <text x="160" y="37" fill="#c2cad6" font-size="10">|Δx| = |0 - 0| = 0</text>
+                <text x="160" y="54" fill="#34d399" font-size="10">|Δy| = |1 - 0| = 1</text>
+                <text x="160" y="71" fill="#38bdf8" font-size="10">|Δz| = |0 - (-1)| = 1</text>
+                <text x="160" y="86" fill="#fbbf24" font-size="10.5" font-weight="700">总和 = 0+1+1 = 2.0</text>
+              </svg>
+              <p>分别量两根 1 米箭头在 X/Y/Z 三个方向各差多少，把 3 个非负差值相加——完全同向得 <code>0</code>，拐弯越尖总和越大。代码里 <code>abs(...)</code> 就是取绝对值 <code>|...|</code>（对 3 维包则逐分量取绝对值）。</p>
+              <p><strong>数字例：</strong><code>abs((0,1,0) - (0,0,-1)) = (0, 1, 1)</code>，相加得 <code>2.0</code>。</p>
+            </div>
+
+            <!-- G5 -->
+            <div class="glossary-card">
+              <h4>5. <code>viewportUV</code>、<code>input.texcoord</code> 与 <code>_ScaledScreenParams</code></h4>
+              <svg class="glossary-svg" viewBox="0 0 300 110" aria-label="缩放贴图坐标与整屏视口坐标对比图">
+                <rect x="0" y="0" width="300" height="110" fill="#090b0e"/>
+                <!-- Big RT -->
+                <rect x="14" y="16" width="110" height="74" fill="#13161c" stroke="#586274" stroke-dasharray="3 2"/>
+                <rect x="14" y="53" width="55" height="37" fill="rgba(52,211,153,0.16)" stroke="#34d399" stroke-width="1.6"/>
+                <text x="18" y="70" fill="#34d399" font-size="9">有效内框</text>
+                <text x="18" y="82" fill="#34d399" font-size="8.5">[0, 0.5]²</text>
+                <text x="14" y="103" fill="#c2cad6" font-size="9">大显存贴图(input.texcoord)</text>
+                <!-- Viewport UV -->
+                <rect x="164" y="16" width="116" height="74" fill="rgba(56,189,248,0.12)" stroke="#38bdf8" stroke-width="1.6"/>
+                <circle cx="222" cy="53" r="3.5" fill="#fbbf24"/>
+                <text x="172" y="34" fill="#38bdf8" font-size="9.5">整屏 [0,1]×[0,1]</text>
+                <text x="172" y="50" fill="#fbbf24" font-size="9">中心(0.5, 0.5)</text>
+                <text x="172" y="82" fill="#c2cad6" font-size="8.5">1格=texelSize</text>
+                <text x="164" y="103" fill="#38bdf8" font-size="9">视口坐标 viewportUV</text>
+              </svg>
+              <p>Shader 中 4 个数打成的包按 <code>.x / .y / .z / .w</code> 读取第 1~4 位（<code>.xy</code> 前两位，<code>.zw</code> 后两位）。URP 规定 <code>_ScaledScreenParams</code> 固定存 <code>(宽, 高, 1 + 1/宽, 1 + 1/高)</code>；像素格坐标 <code>input.positionCS.xy</code>（硬件带 <code>+0.5</code> 格心偏移，算例为便于心算取整）除以 <code>.xy</code> 得 <code>viewportUV</code>，<code>.zw - 1.0</code> 恒得 <code>texelSize = (1/宽, 1/高)</code>。</p>
+              <p><strong>数字例：</strong><code>1000 × 500</code> 时 <code>_ScaledScreenParams = (1000, 500, 1.001, 1.002)</code>，中心 <code>(500, 250) ÷ (1000, 500) = (0.500, 0.500)</code>，<code>texelSize = (0.001, 0.002)</code>。</p>
+            </div>
+          </div>
+        </details>
+      </div>
+
+      <!-- STEP 3 -->
+      <div class="prose">
+        <h3>第 3 步：为什么改用 Roberts 交叉算子只采 4 个斜角点？</h3>
+        <p>
+          深度和法线存在两张独立贴图里。如果照搬上一章 Sobel 的 <code>3×3</code> 九宫格，每个像素要读 9 次深度 + 9 次法线 = <strong>18 次贴图读取</strong>；而 <strong>Roberts 交叉算子</strong>把中间十字全部省掉，只比对<strong>两条交叉对角线上的 4 个斜角邻居</strong>（每像素只需 4 次深度 + 4 次法线 = <strong>8 次读取</strong>，开销直接砍掉一半以上）：
+        </p>
+        <ul>
+          <li><span class="v-ra">对角线 1（橙）</span>：右上 <code>uv1</code>（偏移 <code>(+1, +1)</code>）配 左下 <code>uv2</code>（偏移 <code>(-1, -1)</code>）</li>
+          <li><span class="v-rb">对角线 2（绿）</span>：左上 <code>uv3</code>（偏移 <code>(-1, +1)</code>）配 右下 <code>uv4</code>（偏移 <code>(+1, -1)</code>）</li>
+        </ul>
+        <p>
+          <strong>为什么 4 个斜角点不会漏掉横边、竖边和斜边？</strong>遇到纯竖边时，左边的 <code>uv3、uv2</code> 和右边的 <code>uv1、uv4</code> 分居两侧，两条对角线全都跨过竖边；遇到纯横边时，上边的 <code>uv3、uv1</code> 和下边的 <code>uv2、uv4</code> 分居上下，两条对角线同样全跨过；遇到 <code>45°</code> 斜边时，即便其中一条顺着边走，垂直于它的另一条对角线正好横跨过去！
+        </p>
+        <p>
+          <strong>为什么 <code>_SampleDistance</code> 调大到 2 或 3 会让描边变粗？</strong>采样探针往外跨 <code>2–3</code> 格后，原本离真实轮廓线还有 <code>2–3</code> 格远的像素也能把探针跨过边界踩到另一侧，于是轮廓周围多出几圈像素一起亮灯被涂成描边色，线条就变宽了。
+        </p>
+
+        <div class="deriv-item">
+          <div class="di-head">
+            <span class="di-title">4 个斜角邻居坐标计算（唯一新量：<code>uv1..uv4</code>）</span>
+            <span class="di-code">Chapter13-EdgeDetectNormalAndDepth.shader · L48-L51</span>
+          </div>
+          <p style="font-size:13.5px;margin-bottom:8px;">
+            <strong>变形依据：</strong>向右挪 1 格即 X 加 <code>texelSize.x</code>，向上挪 1 格即 Y 加 <code>texelSize.y</code>；跨 <code>_SampleDistance</code> 格就把方向偏移乘上 <code>_SampleDistance</code>（其中 <code>texelSize = _ScaledScreenParams.zw - 1.0</code>）。
+          </p>
+          <div class="formula-pair">
+            <div class="f-box">
+              <span class="f-label">符号公式</span>
+              uv1 = viewportUV + texelSize * (+1, +1) * _SampleDistance<br/>
+              uv2 = viewportUV + texelSize * (-1, -1) * _SampleDistance<br/>
+              uv3 = viewportUV + texelSize * (-1, +1) * _SampleDistance<br/>
+              uv4 = viewportUV + texelSize * (+1, -1) * _SampleDistance
+            </div>
+            <div class="f-box" id="robertsFormulaVals">
+              <span class="f-label">固定试算值代入（实时联动下方滑块）</span>
+              uv1 = (0.5010, 0.5020) （右上）<br/>
+              uv2 = (0.4990, 0.4980) （左下）<br/>
+              uv3 = (0.4990, 0.5020) （左上）<br/>
+              uv4 = (0.5010, 0.4980) （右下）
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Lab 3: Roberts Cross interactive grid -->
+      <div class="lab-wrap">
+        <div class="lab" id="labRoberts">
+          <div class="lab-head">
+            <div class="lab-title">实验 3 · Roberts 交叉 4 角网格：方向覆盖与步长变粗机制</div>
+          </div>
+          <div class="lab-try">
+            <b>试试这样做 →</b> 先把边界切到「45° 斜边」→ 看<span class="v-ra">橙线 uv1↔uv2</span> 两端同在暗侧不报警，而<span class="v-rb">绿线 uv3↔uv4</span> 垂直横跨边界立刻报警；再把 <code>_SampleDistance</code> 拖到 <code>2.5</code> → 看外扩的紫色触发带怎样把线条变粗。
+          </div>
+          <div class="btn-row" role="group" aria-label="边界角度">
+            <button type="button" class="btn is-active" data-rob-angle="vert">纯竖边</button>
+            <button type="button" class="btn" data-rob-angle="horiz">纯横边</button>
+            <button type="button" class="btn" data-rob-angle="diag">45° 斜边（沿 uv1-uv2）</button>
+          </div>
+          <div class="split-2">
+            <div class="canvas-frame">
+              <canvas id="robertsCanvas" width="520" height="320"></canvas>
+            </div>
+            <div>
+              <div class="readout-box" id="robertsReadout"></div>
+              <div class="ctrl-grid" style="margin-top:12px;">
+                <label class="ctrl-item">
+                  <span class="ctrl-top">
+                    <span>采样步长 <code>_SampleDistance</code></span>
+                    <output id="outRobDist">1.0</output>
+                  </span>
+                  <input type="range" id="inRobDist" min="0.5" max="3.0" step="0.5" value="1.0" />
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- STEP 4A -->
+      <div class="prose">
+        <h3>第 4A 步：为什么不能直接减原始深度？用 <code>Linear01Depth</code> 拉直</h3>
+        <p>
+          用 URP 内置函数 <code>SampleSceneDepth(uv)</code> 传入整屏视口坐标，读出来的是硬件深度缓冲里的原始非线性数字 <code>rawDepth</code>。显卡为了把有限精度留给眼前物体，按倒数 <code>1 / z</code> 把实际垂直距离 <code>z</code> 压扁存储。在 OpenGL（近 <code>0</code> 远 <code>1</code>）下，硬件写入的原始深度公式为：
+        </p>
+        <p style="font-family:var(--mono);background:var(--code-bg);padding:8px 12px;border-radius:6px;border:1px solid var(--line);">
+          rawDepth = (far / (far - near)) × (1 - near / z)
+        </p>
+        <p>
+          代入 <code>near = 1 m, far = 100 m</code> 算几个点，立刻能看到压缩有多极端：
+        </p>
+        <ul>
+          <li><code>z = 1 m</code>（近平面）：<code>(100 / 99) × (1 - 1 / 1) = 0</code></li>
+          <li><code>z = 2 m</code>（仅往外走 <code>1 m</code>！）：<code>(100 / 99) × (1 - 1 / 2) = 50 / 99 ≈ 0.505</code> —— <strong>近处短短 1 米就吃掉一半刻度！</strong></li>
+          <li><code>z = 50 m</code>：<code>(100 / 99) × (1 - 1 / 50) = 98 / 99 ≈ 0.9899</code></li>
+          <li><code>z = 80 m</code>：<code>(100 / 99) × (1 - 1 / 80) = 395 / 396 ≈ 0.9975</code> —— <strong>远处隔整整 30 米，原始差值却只有 <code>0.0076</code>，比近处 1 米暴跌了 66 倍！</strong></li>
+          <li><code>z = 100 m</code>（远平面）：<code>(100 / 99) × (1 - 1 / 100) = 1.0</code></li>
+        </ul>
+        <p>
+          <strong>DX11 / Metal / Vulkan（Reversed-Z）同样不能直接相减：</strong>硬件存的是反转值 <code>rawDepth_rev = 1 - rawDepth</code>（近 <code>1</code> 远 <code>0</code>），不仅与 OpenGL 方向相反、无法共用一套判定规则，而且远处值极度贴近 <code>0</code>（<code>50 m → 1/99 ≈ 0.0101</code>、<code>80 m → 1/396 ≈ 0.0025</code>），后续做相对比较时门槛会趋近于 <code>0</code>，轻微精度抖动就会炸出满屏远景噪点假边。
+        </p>
+
+        <div class="deriv-item">
+          <div class="di-head">
+            <span class="di-title">拉直公式与通用分数反解（唯一新量：线性深度 <code>d</code>）</span>
+            <span class="di-code">URP Core Common.hlsl · L1148</span>
+          </div>
+          <p style="font-size:13.5px;margin-bottom:8px;">
+            URP 自动把当前相机 <code>near / far</code> 与平台方向算进 4 维系数 <code>_ZBufferParams</code>（本课只需前两位 <code>.x / .y</code>，后两位供其他深度函数使用），调用 <code>d = Linear01Depth(rawDepth, _ZBufferParams) = 1.0 / (_ZBufferParams.x * rawDepth + _ZBufferParams.y)</code>。以下纯分数约分对<strong>任意</strong> <code>near、far、z</code> 恒成立：
+          </p>
+          <div class="formula-pair">
+            <div class="f-box">
+              <span class="f-label">OpenGL 通用推导（.x = 1 - far/near, .y = far/near）</span>
+              1. 化为分式：.x = -(far - near) / near<br/>
+              2. 乘 rawDepth：(-(far-near)/near) × (far/(far-near)) × (1 - near/z)<br/>
+                 约掉 (far-near) 得 (-far/near) × (1 - near/z)<br/>
+              3. 展开加 .y：-far/near + far/z + far/near = far/z<br/>
+              4. 取倒数：d = 1 / (far / z) = z / far
+            </div>
+            <div class="f-box">
+              <span class="f-label">DX11 Reversed-Z 通用推导（.x = far/near - 1, .y = 1）</span>
+              1. 化简 1 - rawDepth = (near / (far - near)) × (far/z - 1)<br/>
+              2. 乘 .x = (far - near) / near：<br/>
+                 near 与 (far-near) 同时约掉，得 far/z - 1<br/>
+              3. 加上 .y (+1)：far/z - 1 + 1 = far/z<br/>
+              4. 取倒数：d = 1 / (far / z) = z / far
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Lab 4A: Dual ruler rawDepth vs Linear01Depth -->
+      <div class="lab-wrap">
+        <div class="lab" id="labLinDepth">
+          <div class="lab-head">
+            <div class="lab-title">实验 4A · 压扁弹簧（rawDepth）vs 拉直直尺（Linear01Depth）</div>
+          </div>
+          <div class="lab-try">
+            <b>试试这样做 →</b> 切换「OpenGL」与「DX11 Reversed-Z」，再拖动远墙位置 <code>z2</code>（默认 <code>80 m</code>）→ 看上方原始刻度里 <code>50 m</code> 与 <code>80 m</code> 几乎重叠且两平台方向相反，而下方经 <code>Linear01Depth</code> 拉直后永远精准落在 <code>0.50</code> 与 <code>z2 / 100</code>。
+          </div>
+          <div class="btn-row" role="group" aria-label="图形接口切换">
+            <button type="button" class="btn is-active" data-depth-api="gl">OpenGL（近 0 远 1）</button>
+            <button type="button" class="btn" data-depth-api="rev">DX11 / Metal / Vulkan（Reversed-Z 近 1 远 0）</button>
+          </div>
+          <div class="canvas-frame">
+            <canvas id="linDepthCanvas" width="1040" height="250"></canvas>
+          </div>
+          <div class="ctrl-grid">
+            <label class="ctrl-item">
+              <span class="ctrl-top">
+                <span>远墙实际垂直距离 <code>z2</code>（对比近墙 <code>z1 = 50 m</code>）</span>
+                <output id="outZ2">80 m</output>
+              </span>
+              <input type="range" class="r-depth" id="inZ2" min="55" max="98" step="1" value="80" />
+            </label>
+          </div>
+          <div class="status-strip" id="linDepthStatus"></div>
+        </div>
+      </div>
+
+      <!-- STEP 4B -->
+      <div class="prose">
+        <h3>第 4B 步：深度差怎么判？为什么门槛必须乘上 <code>d1</code>？</h3>
+        <p>
+          把两个角点拉直成线性深度 <code>d1、d2</code> 之后，先把差值取绝对值（代码写作 <code>abs(d1 - d2)</code>）再乘上深度灵敏度 <code>_Sensitivity.y</code>，得到 <code>diffDepth</code>，接着和<strong>相对门槛 <code>0.1 × d1</code></strong> 比较，判定它们是不是同一平面（条件成立转整数 <code>1</code> 表示够像/不是边；不成立转 <code>0</code> 表示遇到深度断崖）。
+        </p>
+        <p>
+          回头核对第 4A 步的 <code>50 m</code> 与 <code>80 m</code> 远墙（<code>_Sensitivity.y = 1.0</code>）：如果没拉直直接用 OpenGL 原始值，<code>0.0076 &lt; 0.1 × 0.9899 = 0.0990</code>，30 米大断崖彻底漏描；拉直成 <code>d1 = 0.50, d2 = 0.80</code> 后，<code>diffDepth = |0.50 - 0.80| × 1.0 = 0.30</code>，门槛 <code>0.1 × 0.50 = 0.05</code>，<code>0.30 &lt; 0.05</code> 不成立 → <code>isSameDepth = 0</code>，精准命中！
+        </p>
+        <p>
+          <strong>为什么门槛必须乘上 <code>d1</code>，而不是写死固定常数（比如 <code>0.02</code>）？</strong>把<strong>同一块与视线成固定倾角的斜墙</strong>分别摆在 <code>10 m</code>（近）和 <code>60 m</code>（远 <code>6</code> 倍）：从相机眼睛射向相邻两个像素的两条视线呈<strong>扇形</strong>往外张开，离镜头远 <code>6</code> 倍时，两条相邻视线在墙面上的开口宽度正好扩大 <code>6</code> 倍，因此斜切过同倾角墙面产生的相邻像素深度差也会同步扩大 <code>6</code> 倍——近斜墙 <code>d1 = 0.10 → 0.105</code>（差 <code>0.005</code>），远斜墙 <code>d1 = 0.60 → 0.630</code>（差 <code>0.030</code>）。若门槛写死 <code>0.02</code>，远斜墙表面会被涂满杂黑斑；乘上 <code>d1</code> 让门槛同步从 <code>0.010</code> 放宽到 <code>0.060</code>，远近光滑斜墙就能全部干净过关！
+        </p>
+
+        <div class="deriv-item">
+          <div class="di-head">
+            <span class="di-title">深度相对阈值判定（唯一新量：<code>isSameDepth</code>）</span>
+            <span class="di-code">Chapter13-EdgeDetectNormalAndDepth.shader · L65-L66</span>
+          </div>
+          <div class="formula-pair">
+            <div class="f-box">
+              <span class="f-label">符号公式</span>
+              diffDepth = abs(d1 - d2) * _Sensitivity.y<br/>
+              isSameDepth = (diffDepth &lt; 0.1 * d1) ? 1 : 0
+            </div>
+            <div class="f-box">
+              <span class="f-label">前后遮挡案例 B（d1=0.20, d2=0.50, _Sensitivity.y=1.0）</span>
+              diffDepth = |0.20 - 0.50| × 1.0 = 0.30<br/>
+              相对门槛 = 0.1 × 0.20 = 0.02<br/>
+              0.30 &lt; 0.02 不成立 → isSameDepth = 0（深度悬崖！）
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Lab 4B: Ray-fan slanted wall & relative threshold -->
+      <div class="lab-wrap">
+        <div class="lab" id="labRelDepth">
+          <div class="lab-head">
+            <div class="lab-title">实验 4B · 扇形视线切过同倾角斜墙：固定门槛（反例）vs 相对门槛 0.1 × d1</div>
+          </div>
+          <div class="lab-try">
+            <b>试试这样做 →</b> 先切到「反例：写死固定门槛 0.02」，把斜墙距离从 <code>10 m</code> 往右拖到 <code>60 m</code> → 观察相邻两条扇形视线开口扩大 6 倍、深度差涨到 <code>0.030</code> 冲破红线误判为黑斑；再切回「相对门槛 <code>0.1 × d1</code>」，看绿色安全区同步拓宽到 <code>0.060</code> 消除误描。
+          </div>
+          <div class="btn-row" role="group" aria-label="门槛模式">
+            <button type="button" class="btn is-active" data-thresh-mode="rel">正确：相对门槛 0.1 × d1</button>
+            <button type="button" class="btn is-warn" data-thresh-mode="fixed">反例：写死固定门槛 0.02</button>
+          </div>
+          <div class="split-2">
+            <div class="canvas-frame">
+              <canvas id="fanWallCanvas" width="560" height="290"></canvas>
+            </div>
+            <div>
+              <div class="readout-box" id="fanWallReadout"></div>
+              <div class="ctrl-grid">
+                <label class="ctrl-item">
+                  <span class="ctrl-top">
+                    <span>同倾角斜墙距离 <code>z</code>（<code>d1 = z / 100</code>）</span>
+                    <output id="outWallDist">60 m (d1=0.60)</output>
+                  </span>
+                  <input type="range" class="r-depth" id="inWallDist" min="10" max="80" step="5" value="60" />
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- STEP 5A -->
+      <div class="prose">
+        <h3>第 5A 步：法线差怎么判？为什么 URP 必须比全 3 个分量且门槛不乘 <code>d1</code>？</h3>
+        <p>
+          在 URP 14 里，调用内置函数 <code>SampleSceneNormals(uv)</code> 直接返回该像素在世界空间里的 3D 表面法线 <strong><code>float3</code></strong>（把 3 个小数 <code>(x, y, z)</code> 打成的包）。我们用前置词典第 4 项的三分量曼哈顿差，量两根箭头的差异并乘上法线灵敏度 <code>_Sensitivity.x</code>，再与门槛 <code>0.1</code> 比较得到 <code>isSameNormal</code>。
+        </p>
+        <p>
+          <strong>反例：为什么不能照搬旧版 Built-in 只比 <code>.xy</code>？</strong>旧版 Built-in 为了把深度和法线挤进同一张贴图，把法线硬压成了 2 个数，所以老代码只算 <code>diffNormal.x + diffNormal.y</code>。但在 URP 14 里拿的是完整 3D 箭头 <code>(x, y, z)</code>——面对沿 Z 轴翻折的两块斜面 <code>n1 = (0.6, 0, +0.8)</code> 与 <code>n2 = (0.6, 0, -0.8)</code>（长度 <code>√(0.6² + 0² + 0.8²) = √(0.36 + 0.64) = 1.0</code>，合法单位法线），只比 <code>.xy</code> 会算出 <code>|0.6 - 0.6| + |0 - 0| = 0.0 &lt; 0.1</code> 彻底漏描；把 <code>.z</code> 加上得 <code>0 + 0 + 1.6 = 1.6 &gt; 0.1</code>，折棱立刻抓出！
+        </p>
+        <p>
+          <strong>为什么法线门槛固定写 <code>0.1</code>，不用像深度那样乘 <code>d1</code>？</strong>因为法线是长度永远为 <code>1</code> 的纯方向箭头——立方体顶面 <code>(0, 1, 0)</code> 和正面 <code>(0, 0, -1)</code> 不管摆在 <code>10 m</code> 还是 <code>60 m</code> 处，方向差永远是 <code>2.0</code>，不随离镜头的远近缩放。
+        </p>
+
+        <div class="deriv-item">
+          <div class="di-head">
+            <span class="di-title">URP 3D 法线三分量判定（唯一新量：<code>isSameNormal</code>）</span>
+            <span class="di-code">DeclareNormalsTexture.hlsl · L8 / 对应原书 L62-L63</span>
+          </div>
+          <div class="formula-pair">
+            <div class="f-box">
+              <span class="f-label">URP 14 符号公式（必须比全 3 个分量）</span>
+              diffNormal = abs(n1 - n2) * _Sensitivity.x<br/>
+              isSameNormal = ((diffNormal.x + diffNormal.y + diffNormal.z) &lt; 0.1) ? 1 : 0
+            </div>
+            <div class="f-box">
+              <span class="f-label">案例 A：立方体顶面 (0,1,0) vs 正面 (0,0,-1)</span>
+              abs((0,1,0) - (0,0,-1)) = (|0-0|, |1-0|, |0-(-1)|) = (0, 1, 1)<br/>
+              乘 _Sensitivity.x (1.0) 并相加：0 + 1 + 1 = 2.0<br/>
+              2.0 &lt; 0.1 不成立 → isSameNormal = 0（抓出折棱！）
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Lab 5A: Normal 3-component diff & .xyz vs .xy counterexample -->
+      <div class="lab-wrap">
+        <div class="lab" id="labNormalDiff">
+          <div class="lab-head">
+            <div class="lab-title">实验 5A · 法线三分量曼哈顿差：URP 正确 <code>.xyz</code> vs 错搬旧版 <code>.xy</code></div>
+          </div>
+          <div class="lab-try">
+            <b>试试这样做 →</b> 点选「Z 轴翻折反例 (0.6, 0, ±0.8)」，再把下方公式切到「错误照搬旧版：只比 .xy」→ 看 <code>|Δz| = 1.6</code> 被丢掉后总和跌成 <code>0.00</code>、整条折棱彻底漏描！
+          </div>
+          <div class="btn-row" role="group" aria-label="法线案例">
+            <button type="button" class="btn is-active" data-norm-case="cube">立方体 90° 折棱 (0,1,0) vs (0,0,-1)</button>
+            <button type="button" class="btn" data-norm-case="zflip">Z 轴翻折反例 (0.6,0,+0.8) vs (0.6,0,-0.8)</button>
+            <button type="button" class="btn" data-norm-case="parallel">前后平行墙 (0,0,-1) vs (0,0,-1)</button>
+          </div>
+          <div class="btn-row" role="group" aria-label="分量模式">
+            <button type="button" class="btn is-active" data-norm-comp="xyz">URP 正确：比全 3 分量 (.x + .y + .z)</button>
+            <button type="button" class="btn is-warn" data-norm-comp="xy">错误照搬旧版：只比 2 分量 (.x + .y)</button>
+          </div>
+          <div class="split-2">
+            <div class="canvas-frame">
+              <canvas id="normDiffCanvas" width="540" height="250"></canvas>
+            </div>
+            <div class="readout-box" id="normDiffReadout"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- STEP 5B -->
+      <div class="prose">
+        <h3>第 5B 步：把深度、法线与两条对角线用乘法合成最终 <code>edge</code></h3>
+        <p>
+          现在每条对角线已经算出了 <code>isSameDepth</code> 和 <code>isSameNormal</code>（只取 <code>1</code> = 够像/平地，或 <code>0</code> = 突变/边缘）。把单条对角线封装成函数 <code>CheckSame(d1, n1, d2, n2)</code>：
+        </p>
+        <p style="font-family:var(--mono);background:var(--code-bg);padding:8px 12px;border-radius:6px;border:1px solid var(--line);">
+          CheckSame = (isSameDepth * isSameNormal) ? 1.0 : 0.0<br/>
+          edge = 1.0 * CheckSame(d1, n1, d2, n2) * CheckSame(d3, n3, d4, n4)
+        </p>
+        <p>
+          <strong>乘法“一票否决”规则：</strong>Shader 的三元式 <code>条件 ? 真值 : 假值</code> 在条件位填整数时，非 <code>0</code>（即 <code>1</code>）视作真返回小数 <code>1.0</code>，<code>0</code> 视作假返回 <code>0.0</code>。因为任何数乘 <code>0</code> 都等于 <code>0</code>，所以<strong>单条对角线里只要深度跳了（<code>0</code>）或法线拐了（<code>0</code>）任意一项发生，<code>CheckSame</code> 立刻返回 <code>0.0</code></strong>；按照完全相同的“乘 <code>0</code> 归零”规则，两条对角线里只要任意一条返回 <code>0.0</code>，最终 <code>edge</code> 立刻变 <code>0.0</code>（画描边），只有四项检查全部为 <code>1</code> 时 <code>edge</code> 才维持 <code>1.0</code>（平地保留原画）。
+        </p>
+        <p>
+          <strong>明确 4 角落位复算（案例 A：像素正好骑在立方体 <code>45°</code> 斜向折棱上）：</strong>折棱从左上偏下斜穿到右下，右上 <code>uv1</code>、左上 <code>uv3</code>、右下 <code>uv4</code> 落在顶面（<code>d = 0.20, n = (0, 1, 0)</code>），只有左下 <code>uv2</code> 跨进正面（<code>d = 0.20, n = (0, 0, -1)</code>）。对角线 1 得 <code>1 × 0 → 0.0</code>，对角线 2 得 <code>1 × 1 → 1.0</code>，合并 <code>edge = 1.0 × 0.0 × 1.0 = 0.0</code>——即使只有一条对角线跨过折棱，依然一票否决成功描出！
+        </p>
+      </div>
+
+      <!-- Lab 5B: 4-corner layout + CheckSame multiplication gate -->
+      <div class="lab-wrap">
+        <div class="lab" id="labGate">
+          <div class="lab-head">
+            <div class="lab-title">实验 5B · 4 角空间落位 + CheckSame 乘法“一票否决”信号链</div>
+          </div>
+          <div class="lab-try">
+            <b>试试这样做 →</b> 依次点选下方 4 种像素位置，盯住右侧 4 盏检测灯——只要其中<strong>任意 1 盏变红/蓝报警（输出 <code>0</code>）</strong>，乘法链末端 <code>edge</code> 就立刻归 <code>0.0</code> 触发描边。
+          </div>
+          <div class="btn-row" role="group" aria-label="4角预设像素">
+            <button type="button" class="btn is-active" data-gate-case="diag45">案例 A：45° 斜向折棱（仅 uv2 跨入正面）</button>
+            <button type="button" class="btn" data-gate-case="horiz">水平折棱（上下各两角分跨两面）</button>
+            <button type="button" class="btn" data-gate-case="occlude">案例 B：前后平行遮挡（法线相同、深度跳变）</button>
+            <button type="button" class="btn" data-gate-case="flat">纯平墙面（4 角同深同法线）</button>
+          </div>
+          <div class="split-2">
+            <div class="canvas-frame">
+              <canvas id="gateCanvas" width="540" height="270"></canvas>
+            </div>
+            <div class="readout-box" id="gateReadout"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= LAYER 3 ================= -->
+    <section class="layer" id="layer3">
+      <div class="prose">
+        <div class="layer-tag">Layer 03 · URP 14 Code Trace &amp; Render Timing（源码逐行联动 + 管线时序）</div>
+        <h2>第三层：URP 14 核心 Shader 逐行对照与半透明时机</h2>
+
+        <h3>第 6 步：URP 14 完整片元代码逐行对照（行内改数实时联动）</h3>
+        <p>
+          把前面所有步骤放进 URP 14 后处理 Shader 时，会通过 <code>#include</code> 引入 3 个 <strong><code>.hlsl</code>（Shader 共享代码库文件）</strong>：<code>Blit.hlsl</code>（提供 3 顶点全屏三角形顶点函数 <code>Vert</code> 与上一阶段原画 <code>_BlitTexture</code>）、<code>DeclareDepthTexture.hlsl</code>（提供 <code>SampleSceneDepth</code>）和 <code>DeclareNormalsTexture.hlsl</code>（提供 <code>SampleSceneNormals</code>）。
+        </p>
+        <p>
+          <strong>先看最容易踩的 UV 分裂反例：为什么原画用 <code>input.texcoord</code>，而深度/法线必须用 <code>viewportUV</code>？</strong>假设把游戏窗口拉小一半，<code>_BlitScaleBias = (0.5, 0.5, 0, 0)</code>：有效原画只占大显存贴图左下角 <code>[0, 0.5] × [0, 0.5]</code>，屏幕任意位置 <code>(u, v)</code> 的 <code>input.texcoord</code> 已被顶点函数缩成 <code>(0.5u, 0.5v)</code>——用它采原画 <code>_BlitTexture</code> 刚好对准有效画面。但如果偷懒把 <code>(0.5u, 0.5v)</code> 喂给期待 <code>[0, 1]</code> 整屏坐标的 <code>SampleSceneDepth / SampleSceneNormals</code>，屏幕中心 <code>(0.50, 0.50)</code> 会错读 <code>(0.25, 0.25)</code>；反过来，原画正中 <code>(0.50, 0.50)</code> 的立方体轮廓要等到屏幕画到<strong>右上角 <code>(1.0, 1.0)</code></strong>（因为 <code>0.5 × 1.0 = 0.5</code>）才被读出来——结果是左下角四分之一画面的描边被<strong>放大 2 倍并往右上角漂移</strong>，与原画彻底错位！
+        </p>
+      </div>
+
+      <!-- Lab 6: Live URP 14 Frag code + real-time value bubbles + color swatches + BlitScaleBias counterexample -->
+      <div class="lab-wrap">
+        <div class="lab" id="labCode">
+          <div class="lab-head">
+            <div class="lab-title">实验 6 · URP 14 片元着色器逐行实时对照 + <code>lerp</code> 混色与 UV 错位验证</div>
+          </div>
+          <div class="lab-try">
+            <b>试试这样做 →</b> 拖动 <code>_EdgeOnly</code>（<code>0.0 → 1.0</code>）并切换当前试算像素，盯住代码右侧实时气泡与色块预览；再点一下「缩窗一半错用 <code>input.texcoord</code>」开关，亲眼看描边如何放大 2 倍漂向右上角。
+          </div>
+          <div class="btn-row" role="group" aria-label="试算像素与UV反例">
+            <button type="button" class="btn is-active" data-code-case="diag45">像素：45° 折棱（edge = 0）</button>
+            <button type="button" class="btn" data-code-case="occlude">像素：前后遮挡（edge = 0）</button>
+            <button type="button" class="btn" data-code-case="flat">像素：平地墙面（edge = 1）</button>
+            <button type="button" class="btn is-warn" id="btnToggleUvBug">切换反例：缩窗一半错用 input.texcoord</button>
+          </div>
+          <div class="code-live-wrap">
+            <div class="code-lines" id="codeLinesBox"></div>
+            <div class="code-bottom-grid">
+              <div>
+                <div class="ctrl-grid" style="margin-top:0;grid-template-columns:1fr;">
+                  <label class="ctrl-item">
+                    <span class="ctrl-top">
+                      <span>采样步长 <code>_SampleDistance</code></span>
+                      <output id="outCodeDist">1.0</output>
+                    </span>
+                    <input type="range" id="inCodeDist" min="0.5" max="3.0" step="0.5" value="1.0" />
+                  </label>
+                  <label class="ctrl-item">
+                    <span class="ctrl-top">
+                      <span>仅显示边缘 <code>_EdgeOnly</code>（0=叠原画 / 1=纯线稿）</span>
+                      <output id="outCodeEdgeOnly">0.00</output>
+                    </span>
+                    <input type="range" class="r-edge" id="inCodeEdgeOnly" min="0" max="1" step="0.05" value="0" />
+                  </label>
+                  <label class="ctrl-item">
+                    <span class="ctrl-top">
+                      <span>法线灵敏度 <code>_Sensitivity.x</code></span>
+                      <output id="outCodeSensN">1.0</output>
+                    </span>
+                    <input type="range" class="r-normal" id="inCodeSensN" min="0" max="2" step="0.1" value="1.0" />
+                  </label>
+                  <label class="ctrl-item">
+                    <span class="ctrl-top">
+                      <span>深度灵敏度 <code>_Sensitivity.y</code></span>
+                      <output id="outCodeSensD">1.0</output>
+                    </span>
+                    <input type="range" class="r-depth" id="inCodeSensD" min="0" max="2" step="0.1" value="1.0" />
+                  </label>
+                </div>
+                <div class="swatch-row" id="codeSwatches"></div>
+              </div>
+              <div class="canvas-frame">
+                <canvas id="uvBugCanvas" width="440" height="230"></canvas>
+              </div>
+            </div>
+          </div>
+          <div class="status-strip" id="codeStatus"></div>
+        </div>
+      </div>
+
+      <!-- STEP 7 -->
+      <div class="prose">
+        <h3>第 7 步：管线渲染时机——为什么必须在半透明物体画之前描边？</h3>
+        <p>
+          在 URP 自定义后处理通道里，只需要在构造函数中写一句“订货声明”：<code>ConfigureInput(ScriptableRenderPassInput.Depth | ScriptableRenderPassInput.Normal);</code>——注意中间的单竖线 <code>|</code> 是按位或合并开关，意思是把“深度图”和“法线图”两项<strong>同时勾选</strong>（不是前文成对出现的绝对值 <code>|x|</code>）。URP 收到声明后，就会自动提前把场景里所有<strong>不透明物体</strong>的深度和法线画进两张纹理。
+        </p>
+        <p>
+          接下来看 URP 每帧的三阶段绘制顺序：<strong><code>① 不透明物体 → ② 半透明物体 → ③ 后处理</code></strong>。关键原因在于：玻璃、水面、烟雾等半透明物体需要透过自己看到后面的东西，默认<strong>不会</strong>把自己的位置和朝向写进深度图和法线图——在这两张体检表眼里，玻璃是完全隐形的，能看到的只有玻璃背后的箱子！
+        </p>
+        <ul>
+          <li><strong>放在后处理之前（<code>RenderPassEvent.BeforeRenderingPostProcessing</code>，刚好落在 ② 半透明画完之后）</strong>：玻璃已经画在屏幕上了，但深度/法线图里只有后面箱子的轮廓，结果箱子的黑边会被直接印在玻璃最表面，看起来像“黑线穿透了玻璃”。</li>
+          <li><strong>放在半透明之前（<code>RenderPassEvent.BeforeRenderingTransparents</code>，卡在 ① 不透明画完后、② 半透明还没画之前）</strong>：先给不透明箱子和墙描完黑边，最后再把半透明玻璃盖在最前面——箱子黑边乖乖待在玻璃后面被半透明玻璃自然盖住透色，穿帮彻底消失！</li>
+        </ul>
+      </div>
+
+      <!-- Lab 7: Translucent glass timing demo -->
+      <div class="lab-wrap">
+        <div class="lab" id="labTiming">
+          <div class="lab-head">
+            <div class="lab-title">实验 7 · 渲染时机对比：半透明玻璃挡在箱子前面时的穿帮验证</div>
+          </div>
+          <div class="lab-try">
+            <b>试试这样做 →</b> 一键切换下方两种执行时机，盯住淡蓝色半透明玻璃覆盖区域里的立方体黑线：在「半透明之后描边」时，背后箱子的黑线会硬生生印在玻璃最表面！
+          </div>
+          <div class="btn-row" role="group" aria-label="渲染时机切换">
+            <button type="button" class="btn is-active" data-timing="before">正确：BeforeRenderingTransparents（半透明之前描边）</button>
+            <button type="button" class="btn is-warn" data-timing="after">穿帮：BeforeRenderingPostProcessing（半透明之后描边）</button>
+          </div>
+          <div class="pipe-stages" id="pipeStages"></div>
+          <div class="canvas-frame">
+            <canvas id="timingCanvas" width="1040" height="270"></canvas>
+          </div>
+          <div class="status-strip" id="timingStatus"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="doc-foot">
+    <div class="prose">
+      完整 URP 14 C# 三件套（Volume + RendererFeature + Shader）、Built-in 原书源码对照与工程避坑清单见
+      <a href="Chapter13-EdgeDetectNormalsAndDepth.md">Chapter13-EdgeDetectNormalsAndDepth.md</a> ·
+      <a href="README.md">返回笔记总索引</a>
+    </div>
+  </footer>
+
+  <script src="assets/three-shadowlab.js"></script>
+  <script src="assets/chapter13-edge-depth-normal-lab.js?v=4"></script>
+</body>
+</html>
