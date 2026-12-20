@@ -594,6 +594,87 @@
       overflow-x: auto;
       white-space: pre;
     }
+
+    /* Visual hierarchy helpers: 4-step roadmap, 1-line takeaway, collapsible deep-dives */
+    .roadmap-strip {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      margin: 14px 0 20px;
+    }
+    .rm-card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-top: 2px solid var(--accent-hi);
+      border-radius: var(--r-md);
+      padding: 10px 12px;
+      font-size: 12.8px;
+      line-height: 1.55;
+    }
+    .rm-card .rm-num {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--cyan);
+      margin-bottom: 3px;
+    }
+    .rm-card .rm-title {
+      font-weight: 700;
+      color: var(--ink);
+      margin-bottom: 3px;
+    }
+    .rm-card .rm-desc { color: var(--muted); font-size: 12px; }
+    .step-goal {
+      padding: 8px 12px;
+      border-radius: var(--r-sm);
+      background: var(--surface);
+      border-left: 3px solid var(--cyan);
+      font-size: 13.8px;
+      color: var(--ink);
+      margin: 0 0 10px;
+    }
+    details.more-note {
+      margin-top: 10px;
+      padding: 9px 13px;
+      border-radius: var(--r-sm);
+      background: var(--surface);
+      border: 1px dashed var(--line-strong);
+      font-size: 13px;
+      color: var(--ink-2);
+      line-height: 1.7;
+    }
+    details.more-note summary {
+      cursor: pointer;
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 12.8px;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    details.more-note summary::-webkit-details-marker { display: none; }
+    details.more-note summary:hover { color: var(--ink); }
+    details.more-note[open] summary { color: var(--accent-hi); margin-bottom: 8px; }
+    details.more-note p { margin: 0 0 8px; }
+    details.more-note p:last-child { margin-bottom: 0; }
+    .interp-lab-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+      gap: 16px;
+      align-items: start;
+    }
+    #l4_interpCanvas {
+      width: 100%;
+      height: auto;
+      display: block;
+      border-radius: var(--r-sm);
+      border: 1px solid var(--line-strong);
+      background: var(--canvas);
+      cursor: crosshair;
+      touch-action: none;
+    }
     .formula-line {
       font-family: var(--math);
       font-size: 16.5px;
@@ -902,7 +983,8 @@
     }
 
     @media (max-width: 920px) {
-      .two-col, #lab6 .two-col, .file-strip, .step-svg-grid, .dual-3d-wide { grid-template-columns: 1fr; }
+      .two-col, #lab6 .two-col, .file-strip, .step-svg-grid, .dual-3d-wide, .interp-lab-grid { grid-template-columns: 1fr; }
+      .roadmap-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .stage3d-wrap { height: 340px; }
       .triptych { grid-template-columns: 1fr; }
     }
@@ -1421,17 +1503,39 @@
           <div class="quiz-fb" data-ok="答对了！直角三角形里斜边永远比直角边长，3 × √2 ≈ 4.243 m。" data-bad="记住：斜边永远长于直角边，3 m 只是垂直距离，斜边需要 √(3²+3²) ≈ 4.243 m。"></div>
         </div>
 
-        <h3 class="h3-route"><span>2.2 构造 4 角射线法（3D 视锥舞台 + 第 6 ~ 10 步逐阶推导）</span><span class="pipe-badge is-builtin">Built-in 原书</span></h3>
-        <p>刚才 2.1 只切出了相机正下方的 2D 竖直剖面；但真实屏幕是一块有宽有高的 3D 矩形。整个 3D 场景共用一套固定不变的全局坐标系，叫<strong>世界空间</strong>（单位：米，<code>+X</code> 朝右、<code>+Y</code> 朝上、<code>+Z</code> 朝前）。请务必先分清两种三元组：<strong>点坐标</strong>是世界里的绝对位置（如相机 <code>C = (0, 5, 0)</code>）；<strong>相对位移向量</strong>是“从某点出发怎么走的箭头”（不含起点坐标）。</p>
-        <p>先在下方 <strong>3D 视锥舞台</strong> 拖动视角认清方位：相机 <code>C</code> 站在离地 <code>5 m</code> 的半空中，前方 <code>near = 2 m</code> 处竖着截出画面边框的透明矩形玻璃——<strong>近裁剪面（简称近平面）</strong>。我们故意把 <code>near</code> 设为 <code>2 m</code>，让 <code>z = 1</code>（基准面）、<code>z = 2</code>（近平面）、<code>z = 3</code>（目标墙）在 3D 空间里三面错开。下面 6 步严格对应示例脚本 <code>FogWithDepthTexture.cs · L65–L85</code>，<strong>每步均配专属方位图</strong>，点击每步右上角按钮可让上方 3D 舞台立刻聚焦该步！</p>
+        <h3 class="h3-route"><span>2.2 构造 4 角射线法（3D 视锥舞台 + 第 6 ~ 10 步主线拆解）</span><span class="pipe-badge is-builtin">Built-in 原书</span></h3>
+        <p>真实屏幕是有宽有高的 3D 矩形。整套算法的主线其实极其简单，只需先记住下面 <strong>4 步骨架</strong>（每张卡片主干只讲必懂推导，进阶证明与语法补充统一折叠在卡片底部，想深究再点开）：</p>
+        <div class="roadmap-strip">
+          <div class="rm-card">
+            <div class="rm-num">① 第 6–7a 步</div>
+            <div class="rm-title">量半高、算半宽</div>
+            <div class="rm-desc">用 <code>near</code>、<code>fov</code>、<code>aspect</code> 算出向上 <code>toTop</code> 和向右 <code>toRight</code>。</div>
+          </div>
+          <div class="rm-card">
+            <div class="rm-num">② 第 7b 步</div>
+            <div class="rm-title">拼出近平面 4 角</div>
+            <div class="rm-desc">按 <code>forward·near ± toTop ± toRight</code> 得到指向 4 个角的相对位移箭头。</div>
+          </div>
+          <div class="rm-card">
+            <div class="rm-num">③ 第 8–9 步</div>
+            <div class="rm-title">把前向压成 1 m</div>
+            <div class="rm-desc">统一除以 <code>near</code>（代码写先 <code>Normalize</code> 再 <code>*= scale</code>），4 角全贴在 <code>z=1</code> 面。</div>
+          </div>
+          <div class="rm-card">
+            <div class="rm-num">④ 第 10 步 &amp; 2.3</div>
+            <div class="rm-title">插值出像素射线求 W</div>
+            <div class="rm-desc">显卡按 4 角混合出每像素的 <code>interpolatedRay</code>，再走 <code>linearDepth</code> 步得 <code>W</code>。</div>
+          </div>
+        </div>
+        <p style="font-size:13.8px; color:var(--muted);"><strong>坐标约定</strong>：世界空间单位为米（<code>+X</code> 右、<code>+Y</code> 上、<code>+Z</code> 前），相机 <code>C = (0, 5, 0)</code> 水平朝 <code>+Z</code> 看；故意设 <code>near = 2 m</code>，让 <code>z = 1</code>（基准面）、<code>z = 2</code>（近平面）、<code>z = 3</code>（目标墙）在 3D 舞台里三面错开。</p>
       </div>
 
       <div class="lab-wrap">
         <div class="lab is-builtin" id="lab4">
           <div class="lab-head">
             <div>
-              <div class="lab-title">实验 4｜[Built-in 4 角射线法] 3D 视锥交互舞台 + 第 6 ~ 10 步逐阶拆解</div>
-              <div class="lab-sub">通栏 3D 视口可鼠标拖拽任意旋转；下方 6 张宽幅步骤卡逐一配专属图，所有展示小数统一保留 3 位</div>
+              <div class="lab-title">实验 4｜[Built-in 4 角射线法] 3D 视锥交互舞台 + 第 6 ~ 10 步主线拆解</div>
+              <div class="lab-sub">通栏 3D 视口可自由拖拽旋转；下方每步先看主线，进阶证明可按需展开（小数保留 3 位）</div>
             </div>
             <div class="btn-group">
               <button class="btn" id="l4_prevStep">← 上一步</button>
@@ -1488,7 +1592,7 @@
             </div>
           </div>
 
-          <!-- Spacious Single-Column Step Cards (Steps 6 ~ 10) -->
+          <!-- Spacious Single-Column Step Cards (Steps 6 ~ 10: Mainline clean + Details collapsible) -->
           <div class="deriv-stack">
             <!-- Step 6 -->
             <div class="deriv-item" id="card_s6">
@@ -1499,10 +1603,9 @@
                   <button class="focus-btn" data-focus3d="s6">在上方 3D 舞台聚焦 ↑</button>
                 </div>
               </div>
-              <p><strong>先看右侧剖面图</strong>（→ <code>+Z</code> 朝前，↑ <code>+Y</code> 朝上）：整片上下视野是顶角为 <code>fov = 90°</code> 的等腰三角形（不是直角三角形，不能直接套正切）。沿正前方中轴线 <code>forward</code> 把它劈成上下对称两半，上半边就是直角三角形 <code>C-M-T</code>——因近平面垂直于 <code>forward</code>，直角 <code>90°</code> 落在近平面正中心 <code>M</code> 处，<code>T</code> 为近平面顶边正中点。</p>
+              <div class="step-goal"><strong>本步核心</strong>：把上下视野沿正前方中轴劈成两半，得到直角三角形 <code>C-M-T</code>，用 <code>tan(fov/2) = 对边 ÷ 邻边</code> 反解出半高。</div>
               <svg class="step-svg" id="svg_s6" viewBox="0 0 720 185" aria-label="第 6 步右侧剖面图：直角三角形 C-M-T"></svg>
-              <p><strong>认清三边一角并移项</strong>：<code>C</code> 处夹角为 <code>fov / 2</code>，紧挨该角的邻边为 <code>C→M = near</code>，正对该角的对边为 <code>M→T = halfHeight</code>。按正切定义 <code>tan(夹角) = 对边 ÷ 邻边</code>，写出 <code>tan(fov / 2) = halfHeight ÷ near</code>；两边同乘 <code>near</code> 消掉右边分母：</p>
-              <div class="formula-line">halfHeight = near × tan(fov / 2)</div>
+              <div class="formula-line">tan(fov / 2) = halfHeight ÷ near &nbsp;→&nbsp; halfHeight = near × tan(fov / 2)</div>
               <div class="di-code">
                 <span>float halfHeight =</span>
                 <input type="number" class="inline-num" id="in_near" value="2" min="0.3" max="3.5" step="0.1" />
@@ -1510,56 +1613,54 @@
                 <input type="number" class="inline-num" id="in_fov" value="90" min="30" max="120" step="5" />
                 <span>* 0.5f * Mathf.Deg2Rad);</span>
               </div>
-              <p style="font-size:12.8px; color:var(--muted);"><strong>代码与单位说明</strong>：<code>float</code> 表小数；<code>0.5f</code> 末尾的 <code>f</code> 是 C# 单精度小数后缀，表示除以 <code>2</code>；<strong>弧度</strong>是用半圆弧长 <code>π ≈ 3.14159</code> 代表 <code>180°</code> 的角度单位，<code>Mathf.Tan</code> 只接收弧度，故乘 <code>Mathf.Deg2Rad = π / 180 ≈ 0.01745</code>。当 <code>fov / 2 = 45°</code> 时，直角三角形另一个锐角也是 <code>45°</code>，两直角边等长（等腰直角三角形），故 <code>tan(45°) = 对边 ÷ 邻边 = 1.000</code>。</p>
               <div class="live-readout" id="out_s6"></div>
+              <details class="more-note">
+                <summary><span>展开补充：0.5f / 弧度是什么？为什么 tan(45°) = 1？</span><span>点击展开 ▾</span></summary>
+                <p><code>float</code> 表小数；<code>0.5f</code> 末尾的 <code>f</code> 是 C# 单精度小数后缀，表示除以 <code>2</code>；<strong>弧度</strong>是用半圆弧长 <code>π ≈ 3.14159</code> 代表 <code>180°</code> 的角度单位，<code>Mathf.Tan</code> 只接收弧度，故乘 <code>Mathf.Deg2Rad = π / 180 ≈ 0.01745</code>。</p>
+                <p>当 <code>fov / 2 = 45°</code> 时，直角三角形另一个锐角也是 <code>45°</code>，两直角边等长（等腰直角三角形），所以 <code>tan(45°) = 对边 ÷ 邻边 = 1.000</code>。</p>
+              </details>
             </div>
 
             <!-- Step 7a -->
             <div class="deriv-item" id="card_s7a">
               <div class="deriv-head">
-                <span class="deriv-title">第 7a 步 · 用宽高比 aspect 推出水平半宽与右移向量 toRight</span>
+                <span class="deriv-title">第 7a 步 · 用宽高比 aspect 求出右移向量 toRight（备齐 3 根定位箭头）</span>
                 <div class="deriv-head-meta">
                   <span class="deriv-ref">FogWithDepthTexture.cs · L66–L67</span>
                   <button class="focus-btn" data-focus3d="s7a">在上方 3D 舞台聚焦 ↑</button>
                 </div>
               </div>
-              <p><strong>先看 3D 斜视图</strong>（左下角已标 <code>+X 右 / +Y 上 / +Z 前</code>）：在 3D 空间里，<strong>向量数乘</strong>（向量乘一个数）就是把 <code>x, y, z</code> 三个分量各自乘这个数。把已知的前向距离 <code>near</code> 和第 6 步算好的 <code>halfHeight</code> 沿相机指南针拉长，立刻得到两根现成位移箭头：</p>
-              <ul>
-                <li>从相机 <code>C</code> 沿正前方走到近平面中心 <code>M</code>：<code>forward × near = (0, 0, 1) × near</code>（<code>M</code> 的世界坐标为 <code>C + forward×near</code>）；</li>
-                <li>从中心 <code>M</code> 沿 <code>up</code> 走到顶边正中点 <code>T</code>（<code>L67</code>）：<code>toTop = up × halfHeight</code>。</li>
-              </ul>
+              <div class="step-goal"><strong>本步核心</strong>：向前走 <code>forward × near</code> 到中心 <code>M</code>，向上走 <code>toTop = up × halfHeight</code>，再由 <code>aspect = 半宽 ÷ halfHeight</code> 算出向右的 <code>toRight</code>。</div>
               <svg class="step-svg" id="svg_s7a" viewBox="0 0 720 220" aria-label="第 7a 步 3D 斜视图：3 根垂直位移箭头 forward*near、toTop、toRight"></svg>
-              <p><strong>推导本步新量 <code>toRight</code></strong>：已知屏幕宽高比 <code>aspect = 整宽 ÷ 整高 = 1.5</code>。把分数的分子与分母同时除以 <code>2</code>（比值不变），得到 <code>aspect = 半宽 ÷ halfHeight</code>；两边同乘 <code>halfHeight</code> 消掉分母，得 <code>半宽 = halfHeight × aspect</code>。再沿相机右方向 <code>right = (1, 0, 0)</code> 做数乘：</p>
               <div class="formula-line">半宽 = halfHeight × aspect &nbsp;→&nbsp; toRight = right × (halfHeight × aspect)</div>
               <div class="code-snippet">L66  Vector3 toRight = cameraTransform.right * halfHeight * aspect;
 L67  Vector3 toTop   = cameraTransform.up * halfHeight;</div>
-              <p style="font-size:12.8px; color:var(--muted);">注：<code>Vector3</code> 是打包 <code>(x, y, z)</code> 三个小数的三维向量类型；<code>cameraTransform</code> 是相机的位置与朝向组件，从中读出相机此刻的 <code>forward / up / right</code>。</p>
               <div class="live-readout" id="out_s7a"></div>
+              <details class="more-note">
+                <summary><span>展开补充：向量数乘、Vector3 与 cameraTransform 说明</span><span>点击展开 ▾</span></summary>
+                <p><strong>向量数乘</strong>（向量 × 数）就是把 <code>x, y, z</code> 三个分量各自乘这个数；<code>aspect = 整宽 ÷ 整高</code> 分子分母同除以 <code>2</code> 得 <code>半宽 ÷ halfHeight</code>，两边同乘 <code>halfHeight</code> 即可得半宽。</p>
+                <p><code>Vector3</code> 是打包 <code>(x, y, z)</code> 三个小数的三维向量类型；<code>cameraTransform</code> 是相机的位置与朝向组件，从中读出相机此刻的 <code>forward / up / right</code>。</p>
+              </details>
             </div>
 
             <!-- Step 7b -->
             <div class="deriv-item" id="card_s7b">
               <div class="deriv-head">
-                <span class="deriv-title">第 7b 步 · 加减 3 根位移箭头，拼出指向近平面 4 个角的相对位移向量</span>
+                <span class="deriv-title">第 7b 步 · 加减 3 根位移箭头，拼出近平面 4 个角的相对位移向量</span>
                 <div class="deriv-head-meta">
                   <span class="deriv-ref">FogWithDepthTexture.cs · L69, L75, L79, L83</span>
                   <button class="focus-btn" data-focus3d="s7b">在上方 3D 舞台聚焦 ↑</button>
                 </div>
               </div>
-              <p><strong>先看下面左右双视角对照图</strong>（图上缩写：<code>TL = topLeft</code> 左上、<code>TR = topRight</code> 右上、<code>BL = bottomLeft</code> 左下、<code>BR = bottomRight</code> 右下）：左图从 <strong>3D 斜后方</strong>看视锥，右图直接站到<strong>相机正后方看屏幕</strong>（<code>+X</code> 朝右、<code>+Y</code> 朝上、<code>+Z</code> 朝屏幕里面）。从相机 <code>C</code> 出发找左上角 <code>topLeft</code>，像按藏宝图走 3 段折线：先往前 <code>+forward×near</code> 到中心 <code>M</code>，再往上 <code>+toTop</code> 到顶边中点 <code>T</code>，再往左（反着 <code>toRight</code> 走，即 <code>−toRight</code>）到达左上角。</p>
+              <div class="step-goal"><strong>本步核心</strong>：从相机 <code>C</code> 按藏宝图走 3 段折线（先往前 <code>+forward×near</code> → 再上下 <code>±toTop</code> → 再左右 <code>±toRight</code>），拼出指向 4 个角的相对位移箭头。</div>
               <svg class="step-svg" id="svg_s7b" viewBox="0 0 760 236" aria-label="第 7b 步双视角对照图：3D 折线拼出 4 角向量与相机后方正视图"></svg>
-              <div class="callout info" style="margin:10px 0;">
-                <strong>防混关键提醒：为什么 <code>topLeft</code> 里没有相机的离地高度 <code>5</code>？</strong><br/>
-                上一步中心 <code>M</code> 的<strong>世界坐标</strong>是 <code>(0, 5, 2)</code>（含相机高度 <code>5</code>）；但 <code>topLeft</code> 是以相机 <code>C</code> 为起点的<strong>相对位移向量</strong>（只记“从 <code>C</code> 往前、往上、往左各走几米”），不含 <code>C</code>！左上角在世界里的绝对坐标才是 <code>C + topLeft = (-3, 7, 2)</code>。如果错把 <code>C</code> 加进 <code>topLeft</code>，后续算箭头长度和乘深度时都会把相机坐标重复叠加出错。
-              </div>
-              <p><strong>三维向量加减</strong>就是 <code>x, y, z</code> 分量各自相加减（反向取负号）。把上下（<code>±toTop</code>）与左右（<code>±toRight</code>）换符号，即可拼出全部 4 个角：</p>
-              <div class="formula-line">topLeft = forward × near + toTop − toRight</div>
+              <p style="font-size:13.5px; margin:8px 0;"><strong>防混关键</strong>：<code>topLeft</code> 是从相机 <code>C</code> 出发的<strong>相对位移箭头</strong>（不含相机高度 <code>5</code>），所以是 <code>(-3, +2, 2)</code>；角点的世界绝对坐标才是 <code>C + topLeft = (-3, 7, 2)</code>。且 4 个角相对 <code>M</code> 完全对称，所以 4 根角箭头的 3D 长度完全相等。</p>
+              <div class="formula-line">topLeft = forward × near + toTop − toRight &nbsp;（其余 3 角只换 ± 号）</div>
               <div class="code-snippet">L69  Vector3 topLeft     = cameraTransform.forward * near + toTop - toRight;
 L75  Vector3 topRight    = cameraTransform.forward * near + toRight + toTop;
 L79  Vector3 bottomLeft  = cameraTransform.forward * near - toTop - toRight;
 L83  Vector3 bottomRight = cameraTransform.forward * near + toRight - toTop;</div>
               <div class="live-readout" id="out_s7b"></div>
-              <p style="font-size:12.8px; color:var(--muted);"><strong>对称性观察（为第 8 步铺垫）</strong>：4 个角离中心 <code>M</code> 的左右距离、上下距离和前向距离完全对称，因此 4 条从 <code>C</code> 出发的角箭头 <strong>3D 总长度完全相等</strong>。（后续 <a href="#route-builtin-code">Part 3-B</a> 复查 L89 Bug 会直接复用这里的 <code>topRight</code>。）</p>
             </div>
 
             <!-- Step 8 -->
@@ -1571,28 +1672,30 @@ L83  Vector3 bottomRight = cameraTransform.forward * near + toRight - toTop;</di
                   <button class="focus-btn" data-focus3d="s8">在上方 3D 舞台聚焦 ↑</button>
                 </div>
               </div>
-              <p><strong>先看斜切剖面图</strong>（从 3D 视锥中把由 <code>C</code>、<code>M</code>、<code>TL</code> 三点决定的斜平面单独抽出来看）：因为线段 <code>M→TL</code> 躺平在近平面上，而整张近平面垂直于相机前向轴 <code>C→M</code>，所以 <code>M</code> 处夹角必为 <code>90°</code>。现在在前向 <code>1 m</code> 处竖一张平行基准面，截中 <code>C→M</code> 于 <code>M₁</code>（底边 <code>1.000 m</code>），截中 <code>C→TL</code> 于 <code>P₁</code>（线段 <code>C→P₁</code> 的长度就是我们要造的斜向步长 <code>scale</code>），<code>M₁</code> 处同样是 <code>90°</code>。</p>
+              <div class="step-goal"><strong>本步核心</strong>：<code>topLeft</code> 落在了 <code>z = near</code> 上；要改成“前向只跨出 <code>z = 1 m</code>”，由大小相似直角三角形（底边 <code>1</code> vs <code>near</code>）立刻算出目标斜边长度 <code>scale = |topLeft| ÷ near</code>。</div>
               <svg class="step-svg" id="svg_s8" viewBox="0 0 720 198" aria-label="第 8 步斜切剖面图：相似直角三角形 C-M1-P1 与 C-M-TL"></svg>
-              <p><strong>① 先用两次二维勾股定理算 3D 斜边 <code>|topLeft|</code></strong>（代码 <code>topLeft.magnitude</code>）：二维直角三角形满足勾股定理 <code>a² + b² = c²</code>（斜边 <code>c = √(a² + b²)</code>）。对三维箭头 <code>(x, y, z)</code>，先在水平地板上由互相垂直的 <code>x</code>、<code>z</code> 算出水平对角线 <code>d_xz = √(x² + z²)</code>；因竖直边 <code>y</code> 垂直于整个水平地板，也垂直于 <code>d_xz</code>，做第二次勾股定理并让平方与开方抵消：<code>|(x, y, z)| = √((√(x² + z²))² + y²) = √(x² + y² + z²)</code>。</p>
-              <p><strong>② 相似三角形求 <code>scale</code></strong>：三角形 <code>C-M-TL</code>（底边 <code>near</code>、斜边 <code>|topLeft|</code>）与三角形 <code>C-M₁-P₁</code>（底边 <code>1</code>、斜边 <code>scale</code>）共用 <code>C</code> 处同一个角且各有 <code>90°</code>，形状完全相同、只是等比例缩放（<strong>相似三角形</strong>），对应边成比例：<code>scale ÷ 1 = |topLeft| ÷ near</code>，化简得：</p>
-              <div class="formula-line">scale = |topLeft| ÷ near</div>
+              <div class="formula-line">scale ÷ 1 = |topLeft| ÷ near &nbsp;→&nbsp; scale = |topLeft| ÷ near</div>
               <div class="code-snippet">L70  float scale = topLeft.magnitude / near;</div>
               <div class="live-readout" id="out_s8"></div>
-              <p style="font-size:12.8px; color:var(--muted);"><strong>两个关键追问</strong>：① <em>为什么 4 个角只算一次 <code>scale</code>？</em> 因第 7b 步 4 个角对称，负号平方后消去，4 个角总长完全相等，所以 L77/L81/L85 共用同一个 <code>scale</code>。② <em>为什么改任意正数 <code>near</code>（含 Unity 默认 <code>0.3 m &lt; 1 m</code>，此时两三角形大小互换但相似比不变）或旋转相机，<code>scale</code> 都不变？</em> 把半高与半宽代回 <code>topLeft</code>，三项都含公因子 <code>near</code>，可写成 <code>topLeft = near × (forward + up × tan(fov/2) − right × tan(fov/2) × aspect)</code>；因三根方向轴两两垂直且长度为 <code>1</code>、<code>near &gt; 0</code>，开方时把 <code>near²</code> 提到根号外得 <code>|topLeft| = near × √(1 + (tan(fov/2))² + (tan(fov/2) × aspect)²)</code>，除以 <code>near</code> 后 <code>near</code> 彻底约掉，<code>scale</code> 只由 <code>fov</code> 与 <code>aspect</code> 决定！</p>
+              <details class="more-note">
+                <summary><span>展开进阶证明：三维勾股怎么来？为什么 4 角共用 scale、改 near（含 &lt;1）或旋转相机都不变？</span><span>点击展开 ▾</span></summary>
+                <p><strong>① 三维长度 <code>|topLeft|</code>（<code>.magnitude</code>）由来</strong>：先在水平面用二维勾股 <code>a² + b² = c²</code> 算水平对角线 <code>d_xz = √(x² + z²)</code>，再与竖直边 <code>y</code> 做第二次勾股并让平方与开方抵消：<code>|(x, y, z)| = √((√(x² + z²))² + y²) = √(x² + y² + z²)</code>。</p>
+                <p><strong>② 为何 4 角只算一次 <code>scale</code>？</strong> 第 7b 步 4 个角对称，负号平方后消去，总长全等于 <code>√17 ≈ 4.123 m</code>，所以 L77 / L81 / L85 直接共用同一个 <code>scale</code>。</p>
+                <p><strong>③ 为何改任意正数 <code>near</code>（含 <code>0.3 m &lt; 1 m</code>）或旋转相机，<code>scale</code> 都不变？</strong> <code>near &lt; 1</code> 时 <code>z = 1</code> 基准面跑到近平面后方，两三角形大小互换但相似比不变。把半高/半宽代回得 <code>topLeft = near × (forward + up·tan(fov/2) − right·tan(fov/2)·aspect)</code>，开方时把正数 <code>near²</code> 提到根号外得 <code>|topLeft| = near × √(1 + (tan(fov/2))² + (tan(fov/2)·aspect)²)</code>，除以 <code>near</code> 后彻底约掉！</p>
+              </details>
             </div>
 
             <!-- Step 9 -->
             <div class="deriv-item" id="card_s9">
               <div class="deriv-head">
-                <span class="deriv-title">第 9 步 · 先剪成 1 m 再拉长到 scale，得到 4 条前向推进 1 m 的校准角射线</span>
+                <span class="deriv-title">第 9 步 · 先剪成 1 m 再拉长到 scale，把 4 个角全压到 z = 1 基准面</span>
                 <div class="deriv-head-meta">
                   <span class="deriv-ref">FogWithDepthTexture.cs · L72–L85</span>
                   <button class="focus-btn" data-focus3d="s9">在上方 3D 舞台聚焦 ↑</button>
                 </div>
               </div>
-              <p><strong>先看 3 阶段同轴对比图</strong>（从相机 <code>C</code> 沿 <code>topLeft</code> 同一条方向看 <code>z = 1</code> 基准面与 <code>z = near</code> 近平面）：① 灰虚线是原始 <code>topLeft</code>，太长（落到 <code>z = near</code>）；② 第 1 刀 <code>.Normalize()</code> 把三分量同除以原长，剪成长度刚好 <code>1.000 m</code> 的青色短箭——此时前向深度还不到 <code>1 m</code>；③ 第 2 刀 <code>*= scale</code>（<code>a *= b</code> 等价于 <code>a = a * b</code>）把它按相似比拉长到 <code>scale</code>，琥珀色箭头尖端<strong>精准顶在前向 <code>1.000 m</code> 基准面上</strong>！</p>
+              <div class="step-goal"><strong>本步核心</strong>：先 <code>Normalize()</code> 剪成 <code>1 m</code> 纯方向，再 <code>*= scale</code> 拉长到目标斜边——分子分母 <code>|topLeft|</code> 约掉后本质就是 <strong><code>topLeft ÷ near</code></strong>，让 4 个角全部稳稳钉在 <code>z = 1</code> 平面上。</div>
               <svg class="step-svg" id="svg_s9" viewBox="0 0 760 212" aria-label="第 9 步 3 阶段同轴对比图：原始 topLeft → Normalize() → *= scale"></svg>
-              <p><strong>代数约分与原书写法</strong>：把两刀写成一个算式，前项分母与后项分子的 <code>|topLeft|</code> 直接约去，化简为 <code>topLeft ÷ near</code>（原书不直接写 <code>topLeft /= near</code>，是按“先求 <code>1 m</code> 方向、再拉长到相似比斜边 <code>scale</code>”的几何思路分步写，数学结果完全等价）：</p>
               <div class="formula-line"><span class="v-ray">校准角射线</span> = (topLeft ÷ |topLeft|) × (|topLeft| ÷ near) = topLeft ÷ near</div>
               <div class="code-snippet">L72–L73  topLeft.Normalize();     topLeft *= scale;
 L76–L77  topRight.Normalize();    topRight *= scale;
@@ -1605,26 +1708,27 @@ L84–L85  bottomRight.Normalize(); bottomRight *= scale;</div>
                 <button class="btn is-danger" data-l4mode-mirror="unitPixel">反例 B：逐像素 normalize</button>
               </div>
               <div class="live-readout" id="out_s9"></div>
-              <p style="font-size:12.8px; color:var(--muted);"><strong>① 一般证明（改 <code>near</code> 与旋转相机）</strong>：把第 8 步提公因子后的式子除以 <code>near</code>，得 <code>forward + up × tan(fov/2) − right × tan(fov/2) × aspect</code>，3 个分量全部与 <code>near</code> 无关。相机自身上方 <code>up</code> 与右方 <code>right</code> 始终垂直于 <code>forward</code>，在 <code>forward</code> 方向前进量恒为 <code>0</code>，因此 4 条射线沿 <code>forward</code> 的推进量永远为 <code>1.000 m</code>。本例相机水平朝 <code>+Z</code>，前向推进量正好就是世界 <code>z = 1.000</code>；<strong>一旦相机旋转，世界坐标 <code>z</code> 分量不再是 <code>1</code>，恒为 <code>1</code> 的是沿相机 <code>forward</code> 方向的前进量</strong>。<br/>
-              <strong>② 4 个角如何变成中间几百万像素的 <code>i.interpolatedRay</code>？</strong> C# 把 4 条校准射线塞进 <code>Matrix4x4</code> 的 4 行传给 Shader，顶点着色器赋给全屏四边形的 4 个顶点；光栅化按像素位置用权重 <code>a0 + a1 + a2 + a3 = 1</code> 做线性混合，前向推进量必为 <code>a0×1 + a1×1 + a2×1 + a3×1 = 1.000 m</code>（见下方 2.3 节）。</p>
+              <details class="more-note">
+                <summary><span>展开进阶证明：原书为何不直接写 /= near？相机旋转后世界 z 还是 1 吗？</span><span>点击展开 ▾</span></summary>
+                <p><strong>① 原书写法原因</strong>：按“先定 <code>1 m</code> 方向、再拉长到相似比斜边 <code>scale</code>”的几何思路拆成两步更直观，数学上与直接 <code>topLeft /= near</code> 完全等价。</p>
+                <p><strong>② 改 <code>near</code> 与相机旋转情形</strong>：把第 8 步式子除以 <code>near</code> 得 <code>forward + up·tan(fov/2) − right·tan(fov/2)·aspect</code>，3 个分量全与 <code>near</code> 无关。相机自身 <code>up</code> 与 <code>right</code> 始终垂直于 <code>forward</code>（前向推进量为 <code>0</code>），故沿 <code>forward</code> 的推进量永远为 <code>1.000 m</code>。本例相机水平朝 <code>+Z</code> 时正好是世界 <code>z = 1.000</code>；<strong>一旦相机旋转，世界 <code>z</code> 不再是 <code>1</code>，恒为 <code>1</code> 的是沿相机 <code>forward</code> 方向的前进量</strong>。</p>
+              </details>
             </div>
 
             <!-- Step 10 -->
             <div class="deriv-item" id="card_s10">
               <div class="deriv-head">
-                <span class="deriv-title">第 10 步 · 连走 linearDepth 步求世界点 W（及两种反例对比）</span>
+                <span class="deriv-title">第 10 步 · 沿像素专属射线 interpolatedRay 连走 linearDepth 步求 W</span>
                 <div class="deriv-head-meta">
                   <span class="deriv-ref">[Built-in 原书 Shader] worldPos = _WorldSpaceCameraPos + linearDepth * i.interpolatedRay.xyz</span>
                   <button class="focus-btn" data-focus3d="s10">在上方 3D 舞台聚焦 ↑</button>
                 </div>
               </div>
-              <p><strong>先看下面左图（首尾相接步进图）</strong>：为了射向下方山谷 <code>1 ~ 5 m</code> 雾带（而不是朝天看），本步选用左下角像素的校准射线 <code>bottomLeft</code>（<code>L79–L81</code>）。深度图存的是显卡“近密远疏”透视压缩后的 <code>0~1</code> 原始值 <code>d</code>（OpenGL 近 <code>0</code> 远 <code>1</code>，DX11/Metal/Vulkan 反转深度近 <code>1</code> 远 <code>0</code>）；Unity 的 <code>LinearEyeDepth(d)</code> 自动抹平平台差异，还原出到相机所在垂直平面的垂直距离 <span class="v-depth">linearDepth</span>。</p>
-              <p><em>为什么必须用前向 <code>1 m</code> 的校准射线？</em> 如果深度图存的是斜拉卷尺的斜线距离，就该乘总长 <code>1 m</code> 的单位向量；正因 <code>linearDepth</code> 是<strong>垂直距离</strong>，每走 <code>1</code> 步 <code>i.interpolatedRay</code> 前向推进 <code>1 m</code>，到前方 <code>linearDepth</code> 米的竖直面需连走 <code>linearDepth ÷ 1 = linearDepth</code> 步。总相对位移为 <code>W − C = linearDepth × i.interpolatedRay</code>，两边同加相机起点 <code>C</code>（不加 <code>C</code> 则以相机眼睛为 <code>0 m</code> 海拔）：</p>
+              <div class="step-goal"><strong>本步核心</strong>：显卡把上面 4 个角插值成当前像素专属的 <strong><code>i.interpolatedRay</code></strong>（点下方 2.3 节可直接拖动像素点实时看它怎么变！）。因为每走 1 步前向推进 <code>1 m</code>，到前方 <code>linearDepth</code> 米的表面只需连走 <code>linearDepth</code> 步，再加上起点 <code>C</code> 即得世界点 <code>W</code>。</div>
               <div class="formula-line"><span class="v-world">W</span> = C + <span class="v-depth">linearDepth</span> × <span class="v-ray">i.interpolatedRay</span></div>
               <div class="code-snippet">float d = SAMPLE_DEPTH_TEXTURE(_CameraDepthTexture, i.uv_depth);
 float linearDepth = LinearEyeDepth(d);
 float3 worldPos = _WorldSpaceCameraPos + linearDepth * i.interpolatedRay.xyz;</div>
-              <p style="font-size:12.8px; color:var(--muted);">注：<code>_WorldSpaceCameraPos</code> 即 <code>C</code>；<code>i.</code> 是光栅化插值后传入片元的数据包，因 C# 用 4×4 矩阵按行传 4 维向量，Shader 插值器常为 4 分量，<code>.xyz</code> 只取前 3 个坐标分量。<strong>边界验算</strong>：<code>linearDepth = 0 → W = C</code>；<code>linearDepth = 1 →</code> 前向恰推进 <code>1.000 m</code>。</p>
 
               <div class="step-svg-grid">
                 <svg class="step-svg" id="svg_s10a" viewBox="0 0 430 236" aria-label="第 10 步左图：首尾相接步进图"></svg>
@@ -1633,16 +1737,9 @@ float3 worldPos = _WorldSpaceCameraPos + linearDepth * i.interpolatedRay.xyz;</d
               <div class="live-readout" id="out_s10"></div>
 
               <div class="callout warn" style="margin-top:12px; margin-bottom:0;">
-                <strong>彻底拆清两种反例（固定基准 <code>near=2, fov=90°, aspect=1.5</code>，沿平坦谷底 <code>y = 2.000 m</code> 对比，命中点 <code>W</code> 正好落在此平地上；雾浓度沿用 1.3 节 <code>(5 − y) ÷ 4</code>）</strong><br/>
-                在平坦谷底 <code>y = 2.000 m</code> 上，无论像素远近，正确算出的竖直下沉量 <code>linearDepth × ray_correct.y</code> 恒等于 <code>2.000 − 5.000 = −3.000 m</code>。记每个像素校准射线自身的长度为 <code>scale_pixel = |ray_correct|</code>（HLSL 的 <code>normalize(ray)</code> 与 C# 的 <code>.Normalize()</code> 相同，都是除以自身长度剪成 <code>1 m</code>，区别仅在 HLSL 返回新向量）：
-                <ul style="margin:8px 0 8px;">
-                  <li><strong>反例 A（C# 4 角全删 <code>*= scale</code>）</strong>：4 个角统一除以同一个常数 <code>2.062</code>（4 角尖端共面于 <code>z = 0.485</code> 平面），光栅化插值后<strong>全屏每个像素</strong>都等比除以 <code>2.062</code> → <code>W_badA.y = 5 + (−3) ÷ 2.062 = 3.545 m</code>（约 <code>36%</code> 雾）。整片谷底雾<strong>均匀变薄抬高，但水平雾线依然笔直、不会弯成碗</strong>！</li>
-                  <li><strong>反例 B（每像素各自用 <code>normalize(ray_correct) × linearDepth</code>，把垂直深度当斜线距离）</strong>：各像素射线各自缩到半径 <code>1 m</code> <strong>单位球面</strong>上，除以各自的 <code>scale_pixel</code>，代入 <code>W.y = 5 + (linearDepth × ray_correct.y) ÷ scale_pixel</code> 得 <code>W_badB.y = 5 − 3 ÷ scale_pixel</code>：
-                    <br/>① <strong>底边正中</strong>（<code>BL</code> 与 <code>BR</code> 中点，校准后 <code>(0, -1, 1)</code>）：<code>scale_pixel = √(0² + (-1)² + 1²) = √2 ≈ 1.414</code> → 精确 <code>W_badB.y = 5 − 3 ÷ √2 = 2.879 m</code>（按 <code>1.414</code> 算得 <code>2.878</code>，差 <code>0.001</code> 尾差，约 <code>53%</code> 雾）；
-                    <br/>② <strong>左下角</strong> <code>(-1.5, -1, 1)</code>：<code>scale_pixel = √17 ÷ 2 ≈ 2.062</code> → <code>W_badB.y = 3.545 m</code>（约 <code>36%</code> 雾，比中间薄）；
-                    <br/>③ <strong>为什么等雾浓线是“向上弯成碗”？</strong> 在平坦谷底 <code>y = 2.000 m</code> 上，往画面<strong>上方</strong>靠地平线看，视线竖直偏角变小、<code>scale_pixel</code> 变小、算出的假雾反而更浓！例如中左偏上一点 <code>(-0.8, -0.6, 1)</code>（比底边 <code>-1</code> 更高），其 <code>scale_pixel = √(0.64 + 0.36 + 1) = √2 ≈ 1.414</code> → 假海拔同样是 <code>2.879 m</code>（<code>53%</code> 雾）。因此两侧变薄后，要想保持同一 <code>53%</code> 雾浓必须往画面<strong>上方</strong>移动，整条等雾浓线在左右两侧被迫<strong>向上弯成弧形碗状</strong>！
-                  </li>
-                </ul>
+                <strong>两种反例一句话分清（对照下面左右 3D 山谷画面，重点盯平坦谷底）：</strong><br/>
+                · <strong>反例 A（C# 4 角全删 <code>*= scale</code>）</strong>：4 角被同一个常数 <code>2.062</code> 压短，插值后全屏统一缩水 <code>2.062</code> 倍 → <strong>整片雾均匀变薄抬高，水平雾线依然笔直</strong>。<br/>
+                · <strong>反例 B（每像素各自 <code>normalize(ray)</code>，把垂直深度当斜线）</strong>：越靠屏幕左右边缘射线越斜、缩水越狠、海拔越虚高 → <strong>平坦谷底的等雾浓线向两侧上翘成碗</strong>！
                 <div class="dual-3d-wide">
                   <div class="stage-panel">
                     <canvas id="l4_3dOk" width="380" height="210"></canvas>
@@ -1653,33 +1750,60 @@ float3 worldPos = _WorldSpaceCameraPos + linearDepth * i.interpolatedRay.xyz;</d
                     <div class="stage-cap" id="l4_3dCurCap">当前：正常开启 <code>*= scale</code></div>
                   </div>
                 </div>
+                <details class="more-note" style="margin-top:10px;">
+                  <summary><span>展开完整推演：LinearEyeDepth(d) / .xyz 由来 &amp; 为什么反例 B 会“向上弯成碗”（含 3 点代数验算）</span><span>点击展开 ▾</span></summary>
+                  <p><strong>① 深度图 <code>d</code> 与 <code>.xyz</code> 说明</strong>：深度图存的是显卡“近密远疏”透视压缩后的 <code>0~1</code> 原始值 <code>d</code>（OpenGL 近 <code>0</code> 远 <code>1</code>，DX11/Metal/Vulkan 反转深度近 <code>1</code> 远 <code>0</code>）；<code>LinearEyeDepth(d)</code> 自动抹平平台差异，还原出到相机垂直平面的真实距离 <code>linearDepth</code>（若存的是斜线距离才该乘 <code>1 m</code> 单位向量）。因 C# 用 4×4 矩阵按行传 4 维向量，Shader 插值器常为 4 分量，<code>.xyz</code> 只取前 3 个坐标。边界验算：<code>linearDepth = 0 → W = C</code>；<code>linearDepth = 1 →</code> 前向恰推进 <code>1.000 m</code>。</p>
+                  <p><strong>② 平坦谷底 <code>y = 2.000 m</code> 的 3 步代数桥</strong>（命中点 <code>W</code> 恰落在此平地上；雾浓度沿用 1.3 节 <code>(5 − y) ÷ 4</code>）：无论像素远近，正确竖直下沉量 <code>linearDepth × ray_correct.y</code> 恒等于 <code>2.000 − 5.000 = −3.000 m</code>。记每像素校准射线长度为 <code>scale_pixel = |ray_correct|</code>（HLSL <code>normalize(ray)</code> 与 C# <code>.Normalize()</code> 同理，只是返回新向量）：</p>
+                  <p>· <strong>反例 A</strong>：全屏每像素除以同一常数 <code>2.062</code> → <code>W_badA.y = 5 + (−3) ÷ 2.062 = 3.545 m</code>（约 <code>36%</code> 雾），处处相同故仍笔直水平。</p>
+                  <p>· <strong>反例 B</strong>：每像素除以各自的 <code>scale_pixel</code> → <code>W_badB.y = 5 − 3 ÷ scale_pixel</code>：底边正中 <code>(0,-1,1)</code> 的 <code>scale_pixel = √2 ≈ 1.414</code> → 精确 <code>2.879 m</code>（按 <code>1.414</code> 算得 <code>2.878</code>，差 <code>0.001</code>，约 <code>53%</code> 雾）；左下角 <code>(-1.5,-1,1)</code> 的 <code>scale_pixel = √17÷2 ≈ 2.062</code> → <code>3.545 m</code>（约 <code>36%</code> 雾）。在平坦谷底上，往画面<strong>上方</strong>靠地平线看，视线竖直偏角变小、<code>scale_pixel</code> 变小、假雾反而更浓——例如中左偏上一点 <code>(-0.8,-0.6,1)</code> 的 <code>scale_pixel = √(0.64+0.36+1) = √2 ≈ 1.414</code>，假海拔同样是 <code>2.879 m</code>（<code>53%</code> 雾）！因此两侧要找回同一 <code>53%</code> 雾浓必须往画面上方走，等雾浓线便向上弯成弧形碗状。</p>
+                </details>
               </div>
             </div>
           </div>
 
           <div class="try-box">
-            <strong>试试这样做 →</strong> ① 把第 6 步的 <code>near</code> 从 <code>2</code> 改成 <code>0.4</code>（小于 <code>1</code>）——看上方 3D 白色近平面缩到琥珀色 <code>z = 1</code> 基准面内侧，第 8 步两三角形大小互换，但 <code>scale = 2.062</code> 与绿点 <code>W</code> 纹丝不动；② 把 <code>fov</code> 调到 <code>110°</code>，依次切换「反例 A（整片均匀变薄）」和「反例 B（单位球面 + 平坦谷底边缘上翘成碗）」对比两者差别！
+            <strong>试试这样做 →</strong> ① 把第 6 步的 <code>near</code> 改成 <code>0.4</code>——看 3D 白色近平面缩到 <code>z=1</code> 内侧，但 <code>scale = 2.062</code> 与 <code>W</code> 纹丝不动；② 把 <code>fov</code> 调到 <code>110°</code>，依次切换「反例 A」与「反例 B」对比整片变薄 vs 边缘成碗！
           </div>
         </div>
       </div>
 
-      <!-- Step 11 -->
+      <!-- Step 11: Interactive interpolatedRay Visualizer! -->
       <div class="prose">
-        <h3 class="h3-route"><span>2.3 为什么只算 4 个角，中间几百万像素也全对？</span><span class="pipe-badge is-builtin">Built-in 原书</span></h3>
-        <p>经过第 9 步，4 条角射线沿相机正前方 <code>forward</code> 的推进量全为 <code>1</code>（本例相机未旋转，即世界 <code>z = 1</code>，终点全部贴在 <code>z = 1</code> 平面上）。Built-in <code>Graphics.Blit</code> 画出的<strong>4 顶点全屏四边形</strong>在显卡光栅化插值时，会给 4 个角分配 4 个权重 <code>a0, a1, a2, a3</code>（避开与透视 <code>w</code>、世界点 <code>W</code> 重名），且权重之和恒为 <code>a0 + a1 + a2 + a3 = 1</code>。</p>
-        <p><strong>一般证明</strong>：插值结果的前向推进量 = <code>a0 × 1 + a1 × 1 + a2 × 1 + a3 × 1 = (a0 + a1 + a2 + a3) × 1 = 1 × 1 = 1</code>。以屏幕中心为例（各 <code>0.25</code>）：<code>0.25 × 1 × 4 = 1.000</code>。</p>
-        <svg class="fig-svg" viewBox="0 0 680 154" aria-label="z=1 平面 4 角权重插值">
-          <rect x="12" y="10" width="328" height="22" rx="4" fill="var(--surface)" stroke="var(--line-strong)" />
-          <text x="20" y="25" fill="var(--cyan)" font-size="11" font-family="var(--mono)" font-weight="600">视角：从相机正后方看 z=1 基准面 · →+X ↑+Y ⊗+Z</text>
-          <rect x="200" y="46" width="280" height="86" fill="var(--accent-soft)" stroke="var(--amber)" stroke-width="1.8" />
-          <circle cx="200" cy="46" r="4.5" fill="var(--amber)" /><text x="16" y="50" fill="var(--ink)" font-size="11" font-family="var(--mono)">a3 · TL (-1.5,+1.0,1.0)</text>
-          <circle cx="480" cy="46" r="4.5" fill="var(--amber)" /><text x="490" y="50" fill="var(--ink)" font-size="11" font-family="var(--mono)">a2 · TR (+1.5,+1.0,1.0)</text>
-          <circle cx="200" cy="132" r="4.5" fill="var(--amber)" /><text x="16" y="136" fill="var(--ink)" font-size="11" font-family="var(--mono)">a0 · BL (-1.5,-1.0,1.0)</text>
-          <circle cx="480" cy="132" r="4.5" fill="var(--amber)" /><text x="490" y="136" fill="var(--ink)" font-size="11" font-family="var(--mono)">a1 · BR (+1.5,-1.0,1.0)</text>
-          <circle cx="340" cy="89" r="5" fill="var(--ok)" />
-          <text x="340" y="79" text-anchor="middle" fill="var(--ok)" font-size="11.5" font-weight="700">中心：a0=a1=a2=a3=0.25</text>
-          <text x="340" y="108" text-anchor="middle" fill="var(--ink)" font-size="11" font-family="var(--mono)">(0.25+0.25+0.25+0.25) × 1 = 1.000</text>
-        </svg>
+        <h3 class="h3-route"><span>2.3 <code>interpolatedRay</code> 到底是什么？为什么只算 4 个角，中间几百万像素全对？</span><span class="pipe-badge is-builtin">Built-in 原书</span></h3>
+        <p><strong>一句话解释 <code>interpolatedRay</code></strong>：前面 C# 只算了屏幕 <strong>4 个角</strong>的校准射线（<code>BL / BR / TR / TL</code>），塞进 4×4 矩阵传给全屏四边形的 4 个顶点；屏幕中间几百万个像素在显卡<strong>光栅化</strong>时，会按自己离 4 个角的远近，用 4 个加起来等于 <code>1</code> 的权重 <code>a0, a1, a2, a3</code> 把这 4 根角射线<strong>线性混合（插值）</strong>——混合出来属于<strong>当前这一个像素</strong>的专属射线，就是 <code>i.interpolatedRay</code>！</p>
+        <p>因为 4 条角射线的前向推进量全都是 <code>1</code>，无论像素落在画面哪里，混合后的前向推进量永远是：<code>a0×1 + a1×1 + a2×1 + a3×1 = (a0 + a1 + a2 + a3) × 1 = 1.000 m</code>。</p>
+      </div>
+
+      <div class="lab-wrap">
+        <div class="lab is-builtin" id="lab4_interp">
+          <div class="lab-head">
+            <div>
+              <div class="lab-title">交互演示｜拖动任意屏幕像素 P(u, v)，亲眼看见 interpolatedRay 怎么从 4 个角混出来</div>
+              <div class="lab-sub">在左图矩形内点击或拖动绿点 P——右侧实时算出 4 角权重与 interpolatedRay，同时上方 3D 视锥舞台里的青绿色箭头也会同步跟着动！</div>
+            </div>
+            <div class="btn-group" id="l4_uvPresets">
+              <button class="btn is-active" data-uv="0.25,0.25">偏左下 (0.25, 0.25)</button>
+              <button class="btn" data-uv="0.5,0.5">正中心 (0.50, 0.50)</button>
+              <button class="btn" data-uv="0.8,0.75">偏右上 (0.80, 0.75)</button>
+              <button class="btn" data-uv="0,0">左下角 (0.00, 0.00)</button>
+            </div>
+          </div>
+          <div class="interp-lab-grid">
+            <div>
+              <canvas id="l4_interpCanvas" width="460" height="280"></canvas>
+              <div class="stage-cap">从相机正后方看 <code>z = 1</code> 基准面（→ <code>+X</code> 右、↑ <code>+Y</code> 上）：连线越粗、颜色越亮，代表该角分到的权重越大。</div>
+            </div>
+            <div>
+              <div class="live-readout" id="out_interp" style="margin-top:0; line-height:1.8;"></div>
+              <div class="try-box" style="margin-top:10px;">
+                <strong>试试这样做 →</strong> 直接在左图拖着绿点 <code>P</code> 绕圈：看 <code>x</code>、<code>y</code> 随位置平滑变化，但前向 <code>z</code> 永远锁死在 <strong><code>1.000</code></strong>！拖完点下方按钮，就能在上方 3D 舞台看到那根<strong>青绿色 <code>interpolatedRay</code> 3D 箭头</strong>已经同步指到你刚选的像素上。
+              </div>
+              <div style="margin-top:10px;">
+                <button class="focus-btn" id="btn_focusInterp3d">在上方 3D 舞台看这根 interpolatedRay ↑</button>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
       </div><!-- /#route-builtin-math -->
 
@@ -2030,6 +2154,6 @@ float3 worldPos = _WorldSpaceCameraPos + linearDepth * i.interpolatedRay.xyz;</d
   </footer>
 
   <script src="assets/three-shadowlab.js"></script>
-  <script src="assets/chapter13-fog-lab.js?v=7"></script>
+  <script src="assets/chapter13-fog-lab.js?v=8"></script>
 </body>
 </html>

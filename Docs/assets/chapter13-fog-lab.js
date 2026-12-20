@@ -307,7 +307,9 @@
   const L4_STATE = {
     step: "all",
     view: "iso",
-    mode: "normal" // "normal" | "noScaleAll" | "unitPixel"
+    mode: "normal", // "normal" | "noScaleAll" | "unitPixel"
+    u: 0.25,
+    v: 0.25
   };
 
   // Three.js scene state for Lab 4
@@ -648,6 +650,20 @@
           labels.push({ pos: tlUnit, text: "Normalize() 长=1.000", cls: "is-cyan", ox: -24, oy: 18 });
           labels.push({ pos: TL1, text: `*=scale 落 z=1 (${f1(-tanV * aspect)},+${f1(tanV)},1)`, cls: "is-amber", ox: -16, oy: -18 });
         }
+        // Highlight live interpolatedRay for user-chosen screen pixel P(u, v) on z=1 plane!
+        const ir = p.interpRay;
+        const P1 = to3D(ir[0], camY + ir[1], 1.0);
+        root.add(make3DArrow(THREE, C, P1, 0x34d399, 0.055, 0.26, 0.115));
+        root.add(make3DSphere(THREE, P1, 0.11, 0x34d399));
+        // Subtle dashed helper lines from 4 corners on z=1 to P1
+        [BL1, BR1, TR1, TL1].forEach((cPt) => root.add(make3DLine(THREE, [cPt, P1], 0x34d399, true, 0.35)));
+        labels.push({
+          pos: P1,
+          text: `interpolatedRay (${f2(ir[0])},${f2(ir[1])},1.00)`,
+          cls: "is-ok",
+          ox: step === "all" ? -24 : 20,
+          oy: step === "all" ? 26 : -14
+        });
       } else if (mode === "noScaleAll") {
         // 4 corners shrunk uniformly onto flat z = 1/scale plane!
         const zFlat = 1 / scale;
@@ -792,6 +808,16 @@
     const wPos = [linD * blRay[0], camY + linD * blRay[1], linD * blRay[2]];
     const wBad = [linD * blUnit[0], camY + linD * blUnit[1], linD * blUnit[2]];
     const activeW = mode === "normal" ? wPos : wBad;
+
+    // Interpolated ray for interactive pixel P(u, v) on z=1 plane
+    const u = L4_STATE.u, v = L4_STATE.v;
+    const a0 = (1 - u) * (1 - v); // BL
+    const a1 = u * (1 - v);       // BR
+    const a2 = u * v;             // TR
+    const a3 = (1 - u) * v;       // TL
+    const rx = (2 * u - 1) * tanV * aspect;
+    const ry = (2 * v - 1) * tanV;
+    const interpRay = [rx, ry, 1.0];
 
     // Ribbon & HUD
     const ribbons = {
@@ -1130,9 +1156,98 @@
     $("l4_3dCurCap").innerHTML = capMap[mode];
 
     // Update Three.js 3D Stage
-    updateLab4Three({ near, tanV, aspect, camY, linD, hh, hw, cLen, scale, mode, step, blRay, blUnit, wPos, wBad });
+    updateLab4Three({ near, tanV, aspect, camY, linD, hh, hw, cLen, scale, mode, step, blRay, blUnit, wPos, wBad, interpRay });
+
+    renderInterpCanvas({ tanV, aspect, u, v, a0, a1, a2, a3, interpRay });
 
     renderStep12(activeW[1]);
+  }
+
+  function renderInterpCanvas({ tanV, aspect, u, v, a0, a1, a2, a3, interpRay }) {
+    const cv = $("l4_interpCanvas");
+    if (!cv) return;
+    const ctx = cv.getContext("2d");
+    const W = cv.width, H = cv.height;
+    ctx.fillStyle = css("--canvas");
+    ctx.fillRect(0, 0, W, H);
+
+    const padX = 86, padY = 54;
+    const rw = W - padX * 2, rh = H - padY * 2;
+    const xL = padX, xR = padX + rw, yT = padY, yB = padY + rh;
+    const px = xL + u * rw;
+    const py = yB - v * rh;
+
+    // Screen z=1 rect fill + grid
+    ctx.fillStyle = "rgba(59, 130, 246, 0.08)";
+    ctx.fillRect(xL, yT, rw, rh);
+    ctx.strokeStyle = css("--line");
+    ctx.lineWidth = 1;
+    for (let i = 1; i < 4; i++) {
+      ctx.beginPath(); ctx.moveTo(xL + (rw * i) / 4, yT); ctx.lineTo(xL + (rw * i) / 4, yB); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(xL, yT + (rh * i) / 4); ctx.lineTo(xR, yT + (rh * i) / 4); ctx.stroke();
+    }
+    ctx.strokeStyle = css("--amber");
+    ctx.lineWidth = 2;
+    ctx.strokeRect(xL, yT, rw, rh);
+
+    // 4 weighted corner connectors to P(u, v)
+    const corners = [
+      { x: xL, y: yB, w: a0, tag: "BL", wt: "a0", tx: xL - 8, ty: yB + 16, align: "right" },
+      { x: xR, y: yB, w: a1, tag: "BR", wt: "a1", tx: xR + 8, ty: yB + 16, align: "left" },
+      { x: xR, y: yT, w: a2, tag: "TR", wt: "a2", tx: xR + 8, ty: yT - 10, align: "left" },
+      { x: xL, y: yT, w: a3, tag: "TL", wt: "a3", tx: xL - 8, ty: yT - 10, align: "right" }
+    ];
+    corners.forEach((c) => {
+      ctx.save();
+      ctx.strokeStyle = css("--ok");
+      ctx.globalAlpha = 0.2 + c.w * 0.8;
+      ctx.lineWidth = 1 + c.w * 4.5;
+      ctx.beginPath();
+      ctx.moveTo(c.x, c.y);
+      ctx.lineTo(px, py);
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.fillStyle = css("--amber");
+      ctx.beginPath(); ctx.arc(c.x, c.y, 5, 0, Math.PI * 2); ctx.fill();
+      ctx.font = "11px " + css("--mono");
+      ctx.textAlign = c.align;
+      ctx.fillStyle = css("--ink");
+      ctx.fillText(`${c.tag}`, c.tx, c.ty);
+      ctx.fillStyle = css("--amber");
+      ctx.fillText(`${c.wt}=${f3(c.w)}`, c.tx, c.ty + (c.ty < H / 2 ? 14 : 14));
+    });
+
+    // Draggable pixel P(u, v)
+    ctx.strokeStyle = css("--ok");
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(px, py, 10, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = css("--ok");
+    ctx.beginPath(); ctx.arc(px, py, 5, 0, Math.PI * 2); ctx.fill();
+
+    ctx.textAlign = "center";
+    ctx.font = "bold 11.5px " + css("--mono");
+    ctx.fillStyle = css("--ok");
+    const lblY = py < yT + 26 ? py + 22 : py - 15;
+    ctx.fillText(`P(u=${f2(u)}, v=${f2(v)})`, clamp(px, xL + 58, xR - 58), lblY);
+
+    // Axis orientation badge top-left
+    ctx.textAlign = "left";
+    ctx.font = "11px " + css("--mono");
+    ctx.fillStyle = css("--cyan");
+    ctx.fillText("z=1.000 基准面（拖动绿点 P） · →+X ↑+Y", 12, 20);
+
+    const xMax = tanV * aspect, yMax = tanV;
+    const out = $("out_interp");
+    if (out) {
+      out.innerHTML =
+        `<strong>当前像素位置</strong>：u = ${f2(u)}（左右），v = ${f2(v)}（上下）<br/>` +
+        `<strong>4 角权重</strong>：a0(BL)=${f3(a0)} · a1(BR)=${f3(a1)} · a2(TR)=${f3(a2)} · a3(TL)=${f3(a3)}<br/>` +
+        `<strong>权重之和</strong>：${f3(a0)} + ${f3(a1)} + ${f3(a2)} + ${f3(a3)} = <strong>1.000</strong><br/>` +
+        `<strong>混合结果 interpolatedRay</strong> = a0·BL + a1·BR + a2·TR + a3·TL<br/>` +
+        `= <strong>(${f3(interpRay[0])}, ${f3(interpRay[1])}, 1.000)</strong><br/>` +
+        `<span style="color:var(--muted); font-size:11.8px;">其中 4 角范围为 x ∈ [−${f3(xMax)}, +${f3(xMax)}]，y ∈ [−${f3(yMax)}, +${f3(yMax)}]，z 恒为 1.000</span>`;
+    }
   }
 
   function renderStep12(wy) {
@@ -1184,6 +1299,41 @@
     const idx = L4_STEP_ORDER.indexOf(L4_STATE.step);
     setLab4Step(L4_STEP_ORDER[(idx + 1) % L4_STEP_ORDER.length], false);
   });
+
+  // Interactive 2D interpolatedRay canvas dragging & presets
+  const interpCv = $("l4_interpCanvas");
+  if (interpCv) {
+    let dragging = false;
+    const updateFromClient = (clientX, clientY) => {
+      const rect = interpCv.getBoundingClientRect();
+      const sx = ((clientX - rect.left) / rect.width) * interpCv.width;
+      const sy = ((clientY - rect.top) / rect.height) * interpCv.height;
+      const padX = 86, padY = 54;
+      const rw = interpCv.width - padX * 2, rh = interpCv.height - padY * 2;
+      L4_STATE.u = clamp01((sx - padX) / rw);
+      L4_STATE.v = clamp01((padY + rh - sy) / rh);
+      document.querySelectorAll("#l4_uvPresets button").forEach((b) => b.classList.remove("is-active"));
+      renderLab4();
+    };
+    interpCv.addEventListener("pointerdown", (e) => { dragging = true; interpCv.setPointerCapture(e.pointerId); updateFromClient(e.clientX, e.clientY); });
+    interpCv.addEventListener("pointermove", (e) => { if (dragging) updateFromClient(e.clientX, e.clientY); });
+    interpCv.addEventListener("pointerup", () => { dragging = false; });
+    interpCv.addEventListener("pointercancel", () => { dragging = false; });
+  }
+  document.querySelectorAll("#l4_uvPresets button").forEach((b) => {
+    b.addEventListener("click", () => {
+      const [pu, pv] = b.dataset.uv.split(",").map(Number);
+      L4_STATE.u = pu;
+      L4_STATE.v = pv;
+      setActive(Array.from(document.querySelectorAll("#l4_uvPresets button")), b);
+      renderLab4();
+    });
+  });
+  const btnFocusInterp = $("btn_focusInterp3d");
+  if (btnFocusInterp) {
+    btnFocusInterp.addEventListener("click", () => setLab4Step("s9", true));
+  }
+
   initLab4Three();
 
   // ==================== LAB 5: DISTANCE FOG CURVES ====================
