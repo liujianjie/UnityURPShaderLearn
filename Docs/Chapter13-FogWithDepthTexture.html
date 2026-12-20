@@ -562,6 +562,12 @@
       border: 1px solid var(--line);
       border-radius: var(--r-sm);
     }
+    .step-svg text {
+      paint-order: stroke;
+      stroke: var(--surface);
+      stroke-width: 4.5px;
+      stroke-linejoin: round;
+    }
     .step-svg-grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1445,7 +1451,7 @@
               <button class="btn" data-l4step="s10">10. 连走求 W</button>
             </div>
             <div class="btn-group" id="l4_viewBtns">
-              <button class="btn is-active" data-l4view="iso">3D 斜后方</button>
+              <button class="btn is-active" data-l4view="iso">3D 右斜前</button>
               <button class="btn" data-l4view="back">从相机后看</button>
               <button class="btn" data-l4view="side">右侧剖面</button>
               <button class="btn" data-l4view="top">俯视顶视</button>
@@ -1464,7 +1470,7 @@
 
           <!-- Active Step Highlight Ribbon -->
           <div class="stage3d-ribbon">
-            <span id="l4_ribbonTxt">总览：青色 +Z 轴朝前穿过 3 张平面（z=1 琥珀基准面、z=2 白色近平面、z=3 青色目标墙）；左下角校准射线连走 3 步直戳绿点 W。</span>
+            <span id="l4_ribbonTxt">总览（3D 右斜前视角）：青色 +Z 轴朝前穿过 3 张平面（z=1 琥珀基准面、z=2 白色近平面、z=3 青色目标墙）；左下角校准射线连走 3 步直戳绿点 W。</span>
             <span class="mono" style="font-size:12px; color:var(--muted);" id="l4_hudVals"></span>
           </div>
 
@@ -1621,8 +1627,8 @@ float3 worldPos = _WorldSpaceCameraPos + linearDepth * i.interpolatedRay.xyz;</d
               <p style="font-size:12.8px; color:var(--muted);">注：<code>_WorldSpaceCameraPos</code> 即 <code>C</code>；<code>i.</code> 是光栅化插值后传入片元的数据包，因 C# 用 4×4 矩阵按行传 4 维向量，Shader 插值器常为 4 分量，<code>.xyz</code> 只取前 3 个坐标分量。<strong>边界验算</strong>：<code>linearDepth = 0 → W = C</code>；<code>linearDepth = 1 →</code> 前向恰推进 <code>1.000 m</code>。</p>
 
               <div class="step-svg-grid">
-                <svg class="step-svg" id="svg_s10a" viewBox="0 0 430 220" aria-label="第 10 步左图：首尾相接步进图"></svg>
-                <svg class="step-svg" id="svg_s10b" viewBox="0 0 430 220" aria-label="第 10 步右图：两种反例在平坦谷底的雾线对比"></svg>
+                <svg class="step-svg" id="svg_s10a" viewBox="0 0 430 236" aria-label="第 10 步左图：首尾相接步进图"></svg>
+                <svg class="step-svg" id="svg_s10b" viewBox="0 0 430 236" aria-label="第 10 步右图：两种反例在平坦谷底的雾线对比"></svg>
               </div>
               <div class="live-readout" id="out_s10"></div>
 
@@ -2024,6 +2030,6 @@ float3 worldPos = _WorldSpaceCameraPos + linearDepth * i.interpolatedRay.xyz;</d
   </footer>
 
   <script src="assets/three-shadowlab.js"></script>
-  <script src="assets/chapter13-fog-lab.js?v=3"></script>
+  <script src="assets/chapter13-fog-lab.js?v=7"></script>
 </body>
 </html>

@@ -379,22 +379,23 @@
     L4_STATE.view = viewKey;
     const cam = l4Three.camera;
     const ctrl = l4Three.controls;
-    const target = to3D(0, 4.4, 1.8);
+    const target = to3D(-1.0, 3.8, 1.8);
     if (viewKey === "iso") {
+      // Wide-angle 3D perspective: +Z runs cleanly left-to-right AND bottomLeft ray W-C is ~50° broadside (zero foreshortening)
       cam.up.set(0, 1, 0);
-      cam.position.set(7.4, 8.2, 5.2);
+      cam.position.set(10.8, 8.2, -5.4);
       ctrl.target.copy(target);
     } else if (viewKey === "back") {
       cam.up.set(0, 1, 0);
-      cam.position.set(0.0, 5.1, 6.2);
+      cam.position.set(0.0, 5.0, 8.4);
       ctrl.target.copy(to3D(0, 4.8, 2.0));
     } else if (viewKey === "side") {
       cam.up.set(0, 1, 0);
-      cam.position.set(11.5, 4.5, -1.8);
-      ctrl.target.copy(to3D(0, 4.5, 1.8));
+      cam.position.set(13.2, 4.4, -1.8);
+      ctrl.target.copy(to3D(0, 4.4, 1.8));
     } else if (viewKey === "top") {
       cam.up.set(0, 0, -1);
-      cam.position.set(0.0, 15.0, -1.8);
+      cam.position.set(0.0, 17.5, -1.8);
       ctrl.target.copy(to3D(0, 4.8, 1.8));
     }
     ctrl.update();
@@ -510,32 +511,42 @@
     const BL1 = to3D(-tanV * aspect, camY - tanV, 1);
     const BR1 = to3D(tanV * aspect, camY - tanV, 1);
 
-    // 1. World floor grid at y = 0 & subtle fog band y = 1..5
+    // 1. World floor grid at y = 0 & visible 1~5 m fog band reference volume
     const grid = new THREE.GridHelper(14, 14, 0x334155, 0x1e293b);
     grid.position.copy(to3D(0, 0, 2.2));
     root.add(grid);
     // Vertical reference pillar from ground y=0 to camera C(0,5,0)
     root.add(make3DLine(THREE, [to3D(0, 0, 0), C], 0x475569, true, 0.8));
-    // Translucent fog floor slice at y=2 (trial ground)
-    const floorMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: step === "s10" || step === "all" ? 0.08 : 0.03, side: THREE.DoubleSide, depthWrite: false });
-    const floorMesh = new THREE.Mesh(new THREE.PlaneGeometry(11, 5.5), floorMat);
-    floorMesh.rotation.x = -Math.PI / 2;
-    floorMesh.position.copy(to3D(0, 2.0, 2.5));
-    root.add(floorMesh);
+    // Visible translucent 1~5 m fog band box + bottom/top boundary frames
+    const showFogBand = step === "s10" || step === "all";
+    const fogBoxGeo = new THREE.BoxGeometry(10.6, 4.0, 4.6);
+    const fogBoxMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: showFogBand ? 0.08 : 0.03, side: THREE.DoubleSide, depthWrite: false });
+    const fogBox = new THREE.Mesh(fogBoxGeo, fogBoxMat);
+    fogBox.position.copy(to3D(-0.6, 3.0, 2.1));
+    root.add(fogBox);
+    const fogEdges = new THREE.LineSegments(
+      new THREE.EdgesGeometry(fogBoxGeo),
+      new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: showFogBand ? 0.34 : 0.14 })
+    );
+    fogEdges.position.copy(fogBox.position);
+    root.add(fogEdges);
+    if (showFogBand) {
+      labels.push({ pos: to3D(-5.9, 1.1, 4.1), text: "雾带 y=1.000~5.000 m", cls: "is-cyan", ox: 12, oy: 8 });
+    }
 
     // 2. Camera rig & local orientation axes (+X amber, +Y green, +Z cyan)
     const camBox = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.34, 0.56), new THREE.MeshBasicMaterial({ color: 0xe2e8f0 }));
     camBox.position.copy(to3D(0, camY, -0.28));
     root.add(camBox);
     root.add(make3DSphere(THREE, C, 0.11, 0xf8fafc));
-    root.add(make3DArrow(THREE, C, to3D(1.35, camY, 0), 0xf59e0b, 0.035, 0.22, 0.09, 0.95));
-    root.add(make3DArrow(THREE, C, to3D(0, camY + 1.35, 0), 0x34d399, 0.035, 0.22, 0.09, 0.95));
-    root.add(make3DArrow(THREE, C, to3D(0, camY, 1.35), 0x38bdf8, 0.035, 0.22, 0.09, 0.95));
+    root.add(make3DArrow(THREE, C, to3D(1.45, camY, 0), 0xf59e0b, 0.035, 0.22, 0.09, 0.95));
+    root.add(make3DArrow(THREE, C, to3D(0, camY + 1.45, 0), 0x34d399, 0.035, 0.22, 0.09, 0.95));
+    root.add(make3DArrow(THREE, C, to3D(0, camY, 1.45), 0x38bdf8, 0.035, 0.22, 0.09, 0.95));
 
-    labels.push({ pos: C, text: "C (0,5,0)", ox: -36, oy: -18 });
-    labels.push({ pos: to3D(1.55, camY, 0), text: "+X 右", cls: "is-amber" });
-    labels.push({ pos: to3D(0, camY + 1.55, 0), text: "+Y 上", cls: "is-ok" });
-    labels.push({ pos: to3D(0, camY, 1.55), text: "+Z 前", cls: "is-cyan", oy: 18 });
+    labels.push({ pos: C, text: "C (0, 5, 0)", ox: -44, oy: -18 });
+    labels.push({ pos: to3D(1.65, camY, 0), text: "+X 右", cls: "is-amber", ox: -22, oy: 14 });
+    labels.push({ pos: to3D(0, camY + 1.65, 0), text: "+Y 上", cls: "is-ok", oy: -12 });
+    labels.push({ pos: to3D(0, camY, 1.65), text: "+Z 前", cls: "is-cyan", ox: 20, oy: -14 });
 
     // 3. Base frustum wireframe (subtle)
     const maxZ = Math.max(near, linD, 1.2);
@@ -554,16 +565,16 @@
 
     if (showZ1) {
       root.add(make3DRectPlane(THREE, 1, tanV * aspect, tanV, camY, 0xf59e0b, step === "s9" ? 0.14 : 0.07, step === "s9" || step === "s8" ? 1.0 : 0.65));
-      labels.push({ pos: to3D(tanV * aspect, camY + tanV, 1), text: "z=1 基准面", cls: "is-amber", ox: 26, oy: -14 });
+      labels.push({ pos: to3D(-tanV * aspect * 0.35, camY + tanV, 1), text: "z=1.000 基准面", cls: "is-amber", ox: 46, oy: -18 });
     }
     if (showNear) {
       const hiNear = step === "s6" || step === "s7a" || step === "s7b" || step === "s8";
       root.add(make3DRectPlane(THREE, near, hw, hh, camY, 0x93c5fd, hiNear ? 0.15 : 0.06, hiNear ? 1.0 : 0.55));
-      labels.push({ pos: to3D(hw, camY - hh, near), text: `z=${f1(near)} 近平面`, cls: "is-accent", ox: 28, oy: 14 });
+      labels.push({ pos: to3D(hw, camY - hh, near), text: `z=${f3(near)} 近平面`, cls: "is-accent", ox: 12, oy: 18 });
     }
     if (showWall) {
       root.add(make3DRectPlane(THREE, linD, tanV * aspect * linD, tanV * linD, camY, 0x38bdf8, step === "s10" ? 0.11 : 0.05, step === "s10" ? 0.95 : 0.55));
-      labels.push({ pos: to3D(tanV * aspect * linD, camY + tanV * linD, linD), text: `z=${f1(linD)} 目标墙`, cls: "is-cyan", ox: 20, oy: -14 });
+      labels.push({ pos: to3D(-tanV * aspect * linD, camY + tanV * linD * 0.85, linD), text: `z=${f3(linD)} 目标墙`, cls: "is-cyan", ox: 26, oy: -12 });
     }
 
     // 5. Step-specific 3D geometry highlights
@@ -676,6 +687,18 @@
     }
 
     if (step === "s10" || step === "all") {
+      // Show reference geometry for counter-examples in s10 too
+      if (step === "s10" && mode === "noScaleAll") {
+        const zFlat = 1 / scale;
+        root.add(make3DRectPlane(THREE, zFlat, tanV * aspect * zFlat, tanV * zFlat, camY, 0xc084fc, 0.2, 0.95));
+      } else if (step === "s10" && mode === "unitPixel") {
+        const sph = new THREE.Mesh(
+          new THREE.SphereGeometry(1.0, 18, 12),
+          new THREE.MeshBasicMaterial({ color: 0xf87171, wireframe: true, transparent: true, opacity: 0.24 })
+        );
+        sph.position.copy(C);
+        root.add(sph);
+      }
       // Stepping arrows along bottomLeft
       const useRay = mode === "normal" ? blRay : blUnit;
       const stepCol = mode === "normal" ? 0xf59e0b : 0xf87171;
@@ -692,15 +715,15 @@
         root.add(make3DArrow(THREE, p0, p1, stepCol, 0.055, 0.24, 0.11));
       }
       const W3 = to3D(wPos[0], wPos[1], wPos[2]);
-      root.add(make3DSphere(THREE, W3, 0.15, 0x34d399));
+      root.add(make3DSphere(THREE, W3, 0.17, 0x34d399));
       if (mode === "normal") {
-        labels.push({ pos: W3, text: `W (${f1(wPos[0])}, ${f1(wPos[1])}, ${f1(wPos[2])})`, cls: "is-ok", oy: 20 });
+        labels.push({ pos: W3, text: `W (${f3(wPos[0])}, ${f3(wPos[1])}, ${f3(wPos[2])})`, cls: "is-ok", ox: 18, oy: 24 });
       } else {
         const Wb3 = to3D(wBad[0], wBad[1], wBad[2]);
-        root.add(make3DSphere(THREE, Wb3, 0.14, 0xf87171));
-        root.add(make3DLine(THREE, [Wb3, W3], 0x34d399, true, 0.7));
-        labels.push({ pos: Wb3, text: `W_bad (y=${f3(wBad[1])}, z=${f3(wBad[2])})`, cls: "is-err", oy: -18 });
-        labels.push({ pos: W3, text: `真实 W (y=${f3(wPos[1])}, z=${f1(wPos[2])})`, cls: "is-ok", oy: 20 });
+        root.add(make3DSphere(THREE, Wb3, 0.15, 0xf87171));
+        root.add(make3DLine(THREE, [Wb3, W3], 0x34d399, true, 0.75));
+        labels.push({ pos: Wb3, text: `W_bad (y=${f3(wBad[1])}, z=${f3(wBad[2])})`, cls: "is-err", ox: -14, oy: -22 });
+        labels.push({ pos: W3, text: `真实 W (y=${f3(wPos[1])}, z=${f3(wPos[2])})`, cls: "is-ok", ox: 18, oy: 24 });
       }
     }
 
@@ -772,11 +795,11 @@
 
     // Ribbon & HUD
     const ribbons = {
-      all: `总览：3 张竖直平面错开（z=1 琥珀基准面 · z=${f1(near)} 近平面 · z=${f1(linD)} 目标墙），左下角射线连走 ${f1(linD)} 步直戳 W。`,
+      all: `总览（3D 右斜前视角）：3 张竖直平面错开（z=1.000 琥珀基准面 · z=${f3(near)} 近平面 · z=${f3(linD)} 目标墙），左下角射线连走 ${f3(linD)} 步直戳 W。`,
       s6: `聚焦第 6 步（右侧剖面）：绿色直角三角形 C-M-T 中，邻边 near=${f3(near)}、对边 halfHeight=${f3(hh)} m。`,
-      s7a: `聚焦第 7a 步（3D 斜后方）：3 根互相垂直的位移箭头——青色 forward×near、绿色 toTop、琥珀色 toRight。`,
-      s7b: `聚焦第 7b 步（3D 斜后方）：按 C→M→T→TL 折线拼出 topLeft，并对称展开全部 4 条近平面角向量。`,
-      s8: `聚焦第 8 步（斜切直角三角形）：C-M₁-P₁（底=1, 斜边=scale=${f3(scale)}）与 C-M-TL（底=${f1(near)}, 斜边=${f3(cLen)}）相似。`,
+      s7a: `聚焦第 7a 步（3D 右斜前视角，可点「从相机后看」对照下方斜后方图）：青色 forward×near、绿色 toTop、琥珀色 toRight 三根垂直位移箭头。`,
+      s7b: `聚焦第 7b 步（3D 右斜前视角，可点「从相机后看」对照左右方位）：按 C→M→T→TL 折线拼出 topLeft，并对称展开全部 4 条近平面角向量。`,
+      s8: `聚焦第 8 步（斜切直角三角形）：C-M₁-P₁（底=1.000, 斜边=scale=${f3(scale)}）与 C-M-TL（底=${f3(near)}, 斜边=${f3(cLen)}）相似。`,
       s9: mode === "normal"
         ? `聚焦第 9 步：先 Normalize() 剪成青色 1 m 短箭，再 *= scale 拉长到琥珀色 z=1 基准面！`
         : (mode === "noScaleAll"
@@ -787,7 +810,7 @@
         : `聚焦第 10 步（${mode === "noScaleAll" ? "反例 A" : "反例 B"}）：步进箭头变红缩水，悬空停在 z=${f3(wBad[2])}（差 ${f3(linD - wBad[2])} m），海拔虚高为 ${f3(wBad[1])} m！`
     };
     $("l4_ribbonTxt").textContent = ribbons[step] || ribbons.all;
-    $("l4_hudVals").textContent = `near=${f1(near)} · fov=${Math.round(fov)}° · scale=${f3(scale)} · W.y=${f3(activeW[1])} m`;
+    $("l4_hudVals").textContent = `near=${f3(near)} · fov=${Math.round(fov)}° · scale=${f3(scale)} · W.y=${f3(activeW[1])} m`;
 
     // ---------- STEP 6 SVG & READOUT ----------
     $("out_s6").textContent = `fov/2 = ${f1(halfFov)}° (${f3(halfRad)} 弧度) → tan = ${f3(tanV)} → halfHeight = ${f3(near)} × ${f3(tanV)} = ${f3(hh)} m`;
@@ -800,12 +823,12 @@
       <polygon points="86,104 ${86 + s6W},104 ${86 + s6W},${104 + s6H}" fill="none" stroke="var(--muted)" stroke-dasharray="4 3"/>
       <rect x="${86 + s6W - 11}" y="${104 - 11}" width="11" height="11" fill="none" stroke="var(--ink)"/>
       <circle cx="86" cy="104" r="4.5" fill="var(--ink)"/>
-      <text x="48" y="108" fill="var(--ink)" font-size="12" font-weight="700">C (相机)</text>
+      <text x="76" y="108" text-anchor="end" fill="var(--ink)" font-size="12" font-weight="700">C (相机)</text>
       <circle cx="${86 + s6W}" cy="104" r="4" fill="var(--cyan)"/>
       <text x="${86 + s6W + 10}" y="108" fill="var(--cyan)" font-size="12" font-weight="700">M 近平面中心 (90°)</text>
       <circle cx="${86 + s6W}" cy="${104 - s6H}" r="4" fill="var(--ok)"/>
       <text x="${86 + s6W + 10}" y="${104 - s6H + 4}" fill="var(--ok)" font-size="12" font-weight="700">T 顶边正中点</text>
-      <text x="124" y="${104 - Math.min(s6H * 0.25, 13)}" fill="var(--amber)" font-size="11.5" font-weight="700">fov/2 = ${f1(halfFov)}°</text>
+      <text x="150" y="${104 - Math.min(s6H * 0.22, 11)}" fill="var(--amber)" font-size="11.5" font-weight="700">fov/2 = ${f1(halfFov)}°</text>
       <text x="${86 + s6W / 2}" y="122" text-anchor="middle" fill="var(--cyan)" font-size="12" font-family="var(--mono)">邻边 near = ${f3(near)} m</text>
       <text x="${86 + s6W + 10}" y="${104 - s6H / 2 + 4}" fill="var(--ok)" font-size="12" font-family="var(--mono)">对边 halfHeight = ${f3(hh)} m</text>
       <text x="86" y="172" fill="var(--muted)" font-size="11">下方虚线为对称下半视野（上下总张角 fov = ${Math.round(fov)}°；沿 forward 中轴劈成两半才出现直角 M）</text>
@@ -850,7 +873,9 @@
     // ---------- STEP 7b DUAL-VIEW SVG & READOUT ----------
     $("out_s7b").innerHTML =
       `topLeft (TL) = (0,0,${f3(near)}) + (0,${f3(hh)},0) − (${f3(hw)},0,0) = <strong>(${f3(-hw)}, +${f3(hh)}, ${f3(near)})</strong><br/>` +
-      `topRight (TR) = (+${f3(hw)}, +${f3(hh)}, ${f3(near)}) · bottomLeft (BL) = (${f3(-hw)}, ${f3(-hh)}, ${f3(near)}) · bottomRight (BR) = (+${f3(hw)}, ${f3(-hh)}, ${f3(near)})`;
+      `<span style="white-space:nowrap">topRight (TR) = (+${f3(hw)}, +${f3(hh)}, ${f3(near)})</span> · ` +
+      `<span style="white-space:nowrap">bottomLeft (BL) = (${f3(-hw)}, ${f3(-hh)}, ${f3(near)})</span> · ` +
+      `<span style="white-space:nowrap">bottomRight (BR) = (+${f3(hw)}, ${f3(-hh)}, ${f3(near)})</span>`;
     $("svg_s7b").innerHTML = `
       <defs>
         <marker id="mB7b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,1 L9,5 L0,9 z" fill="var(--accent-hi)"/></marker>
@@ -871,12 +896,13 @@
       <!-- Resultant topLeft arrow -->
       <line x1="56" y1="134" x2="209" y2="58" stroke="var(--accent-hi)" stroke-width="2.8" marker-end="url(#mB7b)"/>
       <circle cx="56" cy="134" r="4.5" fill="var(--ink)"/><text x="38" y="138" fill="var(--ink)" font-size="11.5" font-weight="700">C</text>
-      <circle cx="281" cy="124" r="3.5" fill="var(--cyan)"/><text x="287" y="128" fill="var(--cyan)" font-size="10.5">M</text>
-      <circle cx="212" cy="56" r="4.5" fill="var(--accent-hi)"/><text x="150" y="52" fill="var(--accent-hi)" font-size="11" font-weight="700">TL (topLeft)</text>
-      <text x="108" y="88" fill="var(--accent-hi)" font-size="10.5" font-family="var(--mono)">topLeft</text>
-      <text x="234" y="54" fill="var(--amber)" font-size="10">-toRight</text>
-      <text x="286" y="102" fill="var(--ok)" font-size="10">+toTop</text>
-      <text x="152" y="144" fill="var(--cyan)" font-size="10">+forward×near</text>
+      <circle cx="281" cy="124" r="3.5" fill="var(--cyan)"/><text x="288" y="128" fill="var(--cyan)" font-size="10.5" font-weight="700">M</text>
+      <circle cx="281" cy="71" r="4" fill="var(--ok)"/><text x="288" y="67" fill="var(--ok)" font-size="10.5" font-weight="700">T (顶中)</text>
+      <circle cx="212" cy="56" r="4.5" fill="var(--accent-hi)"/><text x="130" y="50" fill="var(--accent-hi)" font-size="11" font-weight="700">TL (topLeft)</text>
+      <text x="72" y="82" fill="var(--accent-hi)" font-size="10.5" font-family="var(--mono)" font-weight="700">topLeft</text>
+      <text x="228" y="48" fill="var(--amber)" font-size="10">-toRight</text>
+      <text x="287" y="102" fill="var(--ok)" font-size="10">+toTop</text>
+      <text x="92" y="123" fill="var(--cyan)" font-size="10">+forward×near</text>
       <text x="354" y="90" fill="var(--muted)" font-size="10">TR</text>
       <text x="192" y="176" fill="var(--muted)" font-size="10">BL</text>
       <text x="354" y="198" fill="var(--muted)" font-size="10">BR</text>
@@ -884,23 +910,23 @@
       <!-- Divider -->
       <line x1="382" y1="12" x2="382" y2="224" stroke="var(--line)" stroke-dasharray="4 4"/>
 
-      <!-- Right half: Camera-back orthographic screen view -->
+      <!-- Right half: Camera-back orthographic screen view (generous vertical padding above/below rectangle) -->
       <rect x="396" y="10" width="328" height="22" rx="4" fill="var(--canvas)" stroke="var(--line-strong)"/>
       <text x="404" y="25" fill="var(--ok)" font-size="10.5" font-family="var(--mono)" font-weight="600">右：从相机正后方看屏幕 · →+X ↑+Y ⊗+Z朝里</text>
-      <rect x="462" y="70" width="216" height="110" fill="var(--accent-soft)" stroke="var(--accent-hi)" stroke-width="1.8"/>
-      <circle cx="570" cy="125" r="4" fill="var(--cyan)"/><text x="577" y="129" fill="var(--cyan)" font-size="10.5" font-family="var(--mono)">M (0,0,${f1(near)})</text>
-      <circle cx="462" cy="70" r="4.5" fill="var(--accent-hi)"/>
-      <text x="400" y="56" fill="var(--accent-hi)" font-size="10.5" font-family="var(--mono)" font-weight="700">TL (+toTop −toRight)</text>
-      <text x="400" y="68" fill="var(--ink)" font-size="10" font-family="var(--mono)">(${f1(-hw)}, +${f1(hh)}, ${f1(near)})</text>
-      <circle cx="678" cy="70" r="4.5" fill="var(--amber)"/>
-      <text x="608" y="56" fill="var(--amber)" font-size="10.5" font-family="var(--mono)" font-weight="700">TR (+toTop +toRight)</text>
-      <text x="618" y="68" fill="var(--ink)" font-size="10" font-family="var(--mono)">(+${f1(hw)}, +${f1(hh)}, ${f1(near)})</text>
-      <circle cx="462" cy="180" r="4.5" fill="var(--ok)"/>
-      <text x="400" y="198" fill="var(--ok)" font-size="10.5" font-family="var(--mono)" font-weight="700">BL (−toTop −toRight)</text>
-      <text x="400" y="212" fill="var(--ink)" font-size="10" font-family="var(--mono)">(${f1(-hw)}, ${f1(-hh)}, ${f1(near)})</text>
-      <circle cx="678" cy="180" r="4.5" fill="var(--ink)"/>
-      <text x="608" y="198" fill="var(--ink)" font-size="10.5" font-family="var(--mono)" font-weight="700">BR (−toTop +toRight)</text>
-      <text x="618" y="212" fill="var(--ink)" font-size="10" font-family="var(--mono)">(+${f1(hw)}, ${f1(-hh)}, ${f1(near)})</text>
+      <rect x="466" y="84" width="208" height="94" fill="var(--accent-soft)" stroke="var(--accent-hi)" stroke-width="1.8"/>
+      <circle cx="570" cy="131" r="4" fill="var(--cyan)"/><text x="578" y="135" fill="var(--cyan)" font-size="10" font-family="var(--mono)">M (0,0,${f3(near)})</text>
+      <circle cx="466" cy="84" r="4.5" fill="var(--accent-hi)"/>
+      <text x="396" y="51" fill="var(--accent-hi)" font-size="10.2" font-family="var(--mono)" font-weight="700">TL (+toTop −toRight)</text>
+      <text x="396" y="65" fill="var(--ink)" font-size="9.6" font-family="var(--mono)">(${f3(-hw)},+${f3(hh)},${f3(near)})</text>
+      <circle cx="674" cy="84" r="4.5" fill="var(--amber)"/>
+      <text x="600" y="51" fill="var(--amber)" font-size="10.2" font-family="var(--mono)" font-weight="700">TR (+toTop +toRight)</text>
+      <text x="600" y="65" fill="var(--ink)" font-size="9.6" font-family="var(--mono)">(+${f3(hw)},+${f3(hh)},${f3(near)})</text>
+      <circle cx="466" cy="178" r="4.5" fill="var(--ok)"/>
+      <text x="396" y="200" fill="var(--ok)" font-size="10.2" font-family="var(--mono)" font-weight="700">BL (−toTop −toRight)</text>
+      <text x="396" y="214" fill="var(--ink)" font-size="9.6" font-family="var(--mono)">(${f3(-hw)},${f3(-hh)},${f3(near)})</text>
+      <circle cx="674" cy="178" r="4.5" fill="var(--ink)"/>
+      <text x="600" y="200" fill="var(--ink)" font-size="10.2" font-family="var(--mono)" font-weight="700">BR (−toTop +toRight)</text>
+      <text x="600" y="214" fill="var(--ink)" font-size="9.6" font-family="var(--mono)">(+${f3(hw)},${f3(-hh)},${f3(near)})</text>
     `;
 
     // ---------- STEP 8 SVG & READOUT (handles both near >= 1 and near < 1!) ----------
@@ -923,8 +949,8 @@
       <rect x="${x1_8 - 9}" y="145" width="9" height="9" fill="none" stroke="var(--amber)"/>
       <rect x="${xN_8 - 9}" y="145" width="9" height="9" fill="none" stroke="var(--accent-hi)"/>
       <circle cx="78" cy="154" r="4.5" fill="var(--ink)"/><text x="56" y="158" fill="var(--ink)" font-size="12" font-weight="700">C</text>
-      <circle cx="${x1_8}" cy="154" r="3.5" fill="var(--amber)"/><text x="${x1_8 - 10}" y="172" fill="var(--amber)" font-size="11" font-family="var(--mono)">M₁ (z=1)</text>
-      <circle cx="${xN_8}" cy="154" r="3.5" fill="var(--accent-hi)"/><text x="${xN_8 - 14}" y="187" fill="var(--accent-hi)" font-size="11" font-family="var(--mono)">M (near=${f1(near)})</text>
+      <circle cx="${x1_8}" cy="154" r="3.5" fill="var(--amber)"/><text x="${x1_8 - 16}" y="172" fill="var(--amber)" font-size="11" font-family="var(--mono)">M₁ (z=1.000)</text>
+      <circle cx="${xN_8}" cy="154" r="3.5" fill="var(--accent-hi)"/><text x="${xN_8 - 22}" y="187" fill="var(--accent-hi)" font-size="11" font-family="var(--mono)">M (near=${f3(near)})</text>
       <circle cx="${x1_8}" cy="${y1_8}" r="4.5" fill="var(--amber)"/><text x="${x1_8 + 8}" y="${y1_8 + 4}" fill="var(--amber)" font-size="11.5" font-family="var(--mono)" font-weight="700">P₁ · 斜边 scale = ${f3(scale)}</text>
       <circle cx="${xN_8}" cy="${yN_8}" r="4.5" fill="var(--accent-hi)"/><text x="${Math.min(xN_8 + 8, 530)}" y="${Math.max(yN_8 + 4, 46)}" fill="var(--accent-hi)" font-size="11.5" font-family="var(--mono)" font-weight="700">TL · |topLeft| = ${f3(cLen)}</text>
     `;
@@ -933,9 +959,11 @@
     const o9 = $("out_s9");
     if (mode === "normal") {
       o9.className = "live-readout";
+      const roundProd = f3(Number(f3(tlUnit[0])) * Number(f3(scale)));
+      const tailNote = roundProd !== f3(tlRay[0]) ? `（三位舍入数 ${f3(tlUnit[0])}×${f3(scale)} = ${roundProd}，仅差 0.001 尾差）` : "";
       o9.innerHTML =
         `第 1 刀 topLeft.Normalize() = (${f3(tlUnit[0])}, +${f3(tlUnit[1])}, ${f3(tlUnit[2])})（长度 1.000 m，前向 z = ${f3(tlUnit[2])} &lt; 1）<br/>` +
-        `第 2 刀 *= scale (${f3(scale)}) → 精确值 <strong>(${f3(tlRay[0])}, +${f3(tlRay[1])}, 1.000)</strong>（三位舍入数 ${f3(tlUnit[0])}×${f3(scale)} = ${f3(tlUnit[0] * scale)}，仅差 0.001 尾差）<br/>` +
+        `第 2 刀 *= scale (${f3(scale)}) → 精确值 <strong>(${f3(tlRay[0])}, +${f3(tlRay[1])}, 1.000)</strong>${tailNote}<br/>` +
         `4 角汇总：TL (${f3(tlRay[0])},+${f3(tlRay[1])},1) · TR (+${f3(-tlRay[0])},+${f3(tlRay[1])},1) · BL (${f3(blRay[0])},${f3(blRay[1])},1) · BR (+${f3(-blRay[0])},${f3(blRay[1])},1)`;
     } else if (mode === "noScaleAll") {
       o9.className = "live-readout is-warn";
@@ -995,25 +1023,37 @@
     const o10 = $("out_s10");
     if (mode === "normal") {
       o10.className = "live-readout";
+      const s1 = [blRay[0], camY + blRay[1], 1.0];
+      const s2 = [2 * blRay[0], camY + 2 * blRay[1], 2.0];
+      const midSteps = linD >= 2.95
+        ? `第 1 步 (z=1) → (${f3(s1[0])}, ${f3(s1[1])}, 1.000) · 第 2 步 (z=2) → (${f3(s2[0])}, ${f3(s2[1])}, 2.000)<br/>`
+        : "";
       o10.innerHTML =
-        `步进验算（沿左下角 BL = (${f3(blRay[0])}, ${f3(blRay[1])}, 1.000)）：` +
+        `${midSteps}终点验算（沿左下角 BL = (${f3(blRay[0])}, ${f3(blRay[1])}, 1.000)）：` +
         `W = (0, 5, 0) + ${f3(linD)} × (${f3(blRay[0])}, ${f3(blRay[1])}, 1.000) = <strong>(${f3(wPos[0])}, ${f3(wPos[1])}, ${f3(wPos[2])})</strong><br/>` +
         `精准命中 z = ${f3(linD)} m 墙，海拔 W.y = ${f3(wPos[1])} m（按雾底 1 m / 雾顶 5 m 约 ${fogPct(wPos[1])}% 雾浓）`;
     } else {
       o10.className = "live-readout is-warn";
+      const rndX = Number(f3(linD * Number(f3(blUnit[0]))));
+      const diffX = Math.abs(rndX - Number(f3(wBad[0])));
+      const tailNote10 = diffX >= 0.0005 ? `（三位舍入乘积 ${f3(rndX)}，差 ${f3(diffX)} 尾差）` : "";
       o10.innerHTML =
-        `${mode === "noScaleAll" ? "反例 A（4 角全删 *= scale）" : "反例 B（逐像素 normalize）"}：沿左下角走 ${f3(linD)} 步按精确值仅到达 <strong>W_bad = (${f3(wBad[0])}, ${f3(wBad[1])}, ${f3(wBad[2])})</strong>（三位舍入乘积 ${f3(linD * Number(f3(blUnit[0])))} 差 0.001）<br/>` +
+        `${mode === "noScaleAll" ? "反例 A（4 角全删 *= scale）" : "反例 B（逐像素 normalize）"}：沿左下角走 ${f3(linD)} 步按精确值仅到达 <strong>W_bad = (${f3(wBad[0])}, ${f3(wBad[1])}, ${f3(wBad[2])})</strong>${tailNote10}<br/>` +
         `悬空在 z = ${f3(linD)} 墙前（差 ${f3(linD - wBad[2])} m），海拔从真实 ${f3(wPos[1])} m 虚高到 ${f3(wBad[1])} m（雾浓降为约 ${fogPct(wBad[1])}%）！`;
     }
 
     // svg_s10a: Head-to-tail stepping diagram along bottomLeft
     const maxZ10 = Math.max(4.2, linD + 0.5);
-    const sx10 = (z) => 46 + (z / maxZ10) * 340;
-    const sy10 = (y) => 44 + ((5.5 - y) / 6.2) * 146;
+    const sx10 = (z) => 48 + (z / maxZ10) * 338;
+    const sy10 = (y) => 48 + ((5.5 - y) / 6.2) * 154;
     let stepArrowsHtml = "";
     const whole10 = Math.floor(linD), frac10 = linD - whole10;
     for (let k = 0; k < whole10; k++) {
-      stepArrowsHtml += `<line x1="${sx10(k)}" y1="${sy10(camY + k * blRay[1])}" x2="${sx10(k + 1) - 3}" y2="${sy10(camY + (k + 1) * blRay[1])}" stroke="var(--amber)" stroke-width="2.6" marker-end="url(#mA10)"/>`;
+      const xA = sx10(k), yA = sy10(camY + k * blRay[1]);
+      const xB = sx10(k + 1), yB = sy10(camY + (k + 1) * blRay[1]);
+      stepArrowsHtml += `<line x1="${xA}" y1="${yA}" x2="${xB - 4}" y2="${yB - 1}" stroke="var(--amber)" stroke-width="2.6" marker-end="url(#mA10)"/>`;
+      stepArrowsHtml += `<circle cx="${xB}" cy="${yB}" r="3" fill="var(--bg)" stroke="var(--amber)" stroke-width="1.8"/>`;
+      stepArrowsHtml += `<text x="${(xA + xB) / 2 + 6}" y="${(yA + yB) / 2 - 7}" fill="var(--amber)" font-size="9.5" font-family="var(--mono)">第${k + 1}步</text>`;
     }
     if (frac10 > 0.02) {
       stepArrowsHtml += `<line x1="${sx10(whole10)}" y1="${sy10(camY + whole10 * blRay[1])}" x2="${sx10(linD) - 3}" y2="${sy10(wPos[1])}" stroke="var(--amber)" stroke-width="2.6" marker-end="url(#mA10)"/>`;
@@ -1021,53 +1061,58 @@
     const badOverlay10 = mode !== "normal"
       ? `<line x1="${sx10(0)}" y1="${sy10(camY)}" x2="${sx10(wBad[2])}" y2="${sy10(wBad[1])}" stroke="var(--danger-hi)" stroke-width="2.8" stroke-dasharray="5 3" marker-end="url(#mR10)"/>
          <circle cx="${sx10(wBad[2])}" cy="${sy10(wBad[1])}" r="4.5" fill="var(--danger-hi)"/>
-         <text x="${clamp(sx10(wBad[2]) + 8, 90, 270)}" y="${sy10(wBad[1]) - 8}" fill="var(--danger-hi)" font-size="10.5" font-family="var(--mono)" font-weight="700">W_bad (z=${f3(wBad[2])}, y=${f3(wBad[1])})</text>`
+         <text x="${clamp(sx10(wBad[2]) + 8, 90, 265)}" y="${sy10(wBad[1]) - 8}" fill="var(--danger-hi)" font-size="10" font-family="var(--mono)" font-weight="700">W_bad(z=${f3(wBad[2])},y=${f3(wBad[1])})</text>`
       : "";
     $("svg_s10a").innerHTML = `
       <defs>
         <marker id="mA10" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto"><path d="M0,1 L9,5 L0,9 z" fill="var(--amber)"/></marker>
         <marker id="mR10" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto"><path d="M0,1 L9,5 L0,9 z" fill="var(--danger-hi)"/></marker>
       </defs>
-      <rect x="10" y="8" width="290" height="20" rx="4" fill="var(--canvas)" stroke="var(--line-strong)"/>
-      <text x="16" y="22" fill="var(--cyan)" font-size="10" font-family="var(--mono)" font-weight="600">左图：沿 bottomLeft 连走 ${f1(linD)} 步（→+Z ↑+Y）</text>
+      <rect x="10" y="8" width="298" height="20" rx="4" fill="var(--canvas)" stroke="var(--line-strong)"/>
+      <text x="16" y="22" fill="var(--cyan)" font-size="10" font-family="var(--mono)" font-weight="600">左图：沿 bottomLeft 连走 ${f3(linD)} 步（→+Z ↑+Y）</text>
       <!-- Fog band y=1..5 -->
-      <rect x="46" y="${sy10(5)}" width="340" height="${sy10(1) - sy10(5)}" fill="rgba(59,130,246,0.09)"/>
-      <text x="342" y="${sy10(1) - 4}" fill="var(--muted)" font-size="9.5">雾带 1~5m</text>
-      <!-- Planes z=1, z=2, z=linD -->
-      <line x1="${sx10(1)}" y1="36" x2="${sx10(1)}" y2="196" stroke="var(--amber)" stroke-dasharray="3 3"/>
-      <text x="${sx10(1) - 10}" y="209" fill="var(--amber)" font-size="10" font-family="var(--mono)">z=1</text>
-      <line x1="${sx10(near)}" y1="36" x2="${sx10(near)}" y2="196" stroke="var(--muted)" stroke-dasharray="2 3"/>
-      <text x="${sx10(near) - 18}" y="209" fill="var(--muted)" font-size="10" font-family="var(--mono)">z=${f1(near)}</text>
-      <line x1="${sx10(linD)}" y1="36" x2="${sx10(linD)}" y2="196" stroke="var(--cyan)" stroke-width="1.8"/>
-      <text x="${sx10(linD) - 16}" y="209" fill="var(--cyan)" font-size="10" font-family="var(--mono)" font-weight="700">z=${f1(linD)}墙</text>
+      <rect x="48" y="${sy10(5)}" width="338" height="${sy10(1) - sy10(5)}" fill="rgba(59,130,246,0.09)"/>
+      <text x="332" y="${sy10(1) - 5}" fill="var(--muted)" font-size="9.5">雾带 1~5m</text>
+      <!-- Planes z=1, z=near, z=linD -->
+      <line x1="${sx10(1)}" y1="38" x2="${sx10(1)}" y2="210" stroke="var(--amber)" stroke-dasharray="3 3"/>
+      <text x="${sx10(1) - 10}" y="224" fill="var(--amber)" font-size="10" font-family="var(--mono)">z=1</text>
+      <line x1="${sx10(near)}" y1="38" x2="${sx10(near)}" y2="210" stroke="var(--muted)" stroke-dasharray="2 3"/>
+      <text x="${sx10(near) - 18}" y="224" fill="var(--muted)" font-size="10" font-family="var(--mono)">z=${f3(near)}</text>
+      <line x1="${sx10(linD)}" y1="38" x2="${sx10(linD)}" y2="210" stroke="var(--cyan)" stroke-width="1.8"/>
+      <text x="${sx10(linD) - 18}" y="224" fill="var(--cyan)" font-size="10" font-family="var(--mono)" font-weight="700">z=${f3(linD)}墙</text>
       ${stepArrowsHtml}
       ${badOverlay10}
-      <circle cx="${sx10(0)}" cy="${sy10(camY)}" r="4" fill="var(--ink)"/><text x="12" y="${sy10(camY) + 4}" fill="var(--ink)" font-size="10.5" font-weight="700">C(0,5)</text>
-      <circle cx="${sx10(linD)}" cy="${clamp(sy10(wPos[1]), 42, 194)}" r="4.5" fill="var(--ok)"/>
-      <text x="${clamp(sx10(linD) - 110, 60, 275)}" y="${clamp(sy10(wPos[1]) + 15, 56, 198)}" fill="var(--ok)" font-size="10.5" font-family="var(--mono)" font-weight="700">W (y=${f3(wPos[1])}, z=${f3(wPos[2])})</text>
+      <circle cx="${sx10(0)}" cy="${sy10(camY)}" r="4" fill="var(--ink)"/><text x="10" y="${sy10(camY) + 4}" fill="var(--ink)" font-size="10.5" font-weight="700">C(0,5)</text>
+      <circle cx="${sx10(linD)}" cy="${clamp(sy10(wPos[1]), 44, 204)}" r="4.5" fill="var(--ok)"/>
+      <text x="${sx10(linD) - 10}" y="${clamp(sy10(wPos[1]) + 18, 56, 206)}" text-anchor="end" fill="var(--ok)" font-size="10.2" font-family="var(--mono)" font-weight="700">W (y=${f3(wPos[1])}, z=${f3(wPos[2])})</text>
     `;
 
-    // svg_s10b: Screen-space flat-ground contour comparison (Normal vs Mode A vs Mode B bowl)
+    // svg_s10b: Screen-space flat-ground contour comparison (Normal vs Mode A vs Mode B bowl — zero line-through-text)
     $("svg_s10b").innerHTML = `
       <rect x="10" y="8" width="320" height="20" rx="4" fill="var(--canvas)" stroke="var(--line-strong)"/>
       <text x="16" y="22" fill="var(--ok)" font-size="10" font-family="var(--mono)" font-weight="600">右图：相机正后方看平坦谷底 y=2.000m 等雾浓线</text>
       <!-- Screen frame -->
-      <rect x="34" y="40" width="362" height="154" fill="var(--canvas)" stroke="var(--line-strong)" stroke-width="1.4"/>
-      <line x1="34" y1="86" x2="396" y2="86" stroke="var(--line)" stroke-dasharray="4 3"/>
-      <text x="344" y="81" fill="var(--muted)" font-size="9.5">地平线</text>
-      <!-- Normal straight fog line -->
-      <line x1="38" y1="168" x2="392" y2="168" stroke="var(--ok)" stroke-width="${mode === "normal" ? 3 : 1.6}" opacity="${mode === "normal" ? 1 : 0.55}"/>
-      <text x="148" y="185" fill="var(--ok)" font-size="10" font-family="var(--mono)">正常：笔直水平 y=2.000 (75%)</text>
+      <rect x="28" y="36" width="374" height="188" fill="var(--canvas)" stroke="var(--line-strong)" stroke-width="1.4"/>
+      <line x1="28" y1="62" x2="402" y2="62" stroke="var(--line)" stroke-dasharray="4 3"/>
+      <text x="352" y="56" fill="var(--muted)" font-size="9.5">地平线</text>
       <!-- Mode A uniform raised straight line -->
-      <line x1="38" y1="126" x2="392" y2="126" stroke="#c084fc" stroke-width="${mode === "noScaleAll" ? 3 : 1.5}" stroke-dasharray="6 4" opacity="${mode === "noScaleAll" ? 1 : 0.65}"/>
-      <text x="42" y="120" fill="#c084fc" font-size="10" font-family="var(--mono)">反例A：整条变薄仍水平 y=3.545 (36%)</text>
-      <!-- Mode B upward bowl curve -->
-      <path d="M 42,102 Q 215,178 388,102" fill="none" stroke="var(--danger-hi)" stroke-width="${mode === "unitPixel" ? 3.2 : 1.6}" opacity="${mode === "unitPixel" ? 1 : 0.65}"/>
-      <circle cx="215" cy="140" r="3.5" fill="var(--danger-hi)"/>
-      <text x="150" y="155" fill="var(--danger-hi)" font-size="9.8" font-family="var(--mono)">底中 y=2.879 (53%)</text>
-      <circle cx="118" cy="127" r="3.5" fill="var(--amber)"/>
-      <text x="42" y="99" fill="var(--amber)" font-size="9.5" font-family="var(--mono)">(-0.8,-0.6,1) 同为 53% → 向上弯成碗!</text>
-      <text x="292" y="162" fill="var(--danger-hi)" font-size="9.5" font-family="var(--mono)">角 y=3.545 (36%)</text>
+      <line x1="34" y1="90" x2="396" y2="90" stroke="#c084fc" stroke-width="${mode === "noScaleAll" ? 3 : 1.5}" stroke-dasharray="6 4" opacity="${mode === "noScaleAll" ? 1 : 0.72}"/>
+      <text x="38" y="82" fill="#c084fc" font-size="9.8" font-family="var(--mono)">反例A：整条均匀变薄仍水平 y=3.545 (36%)</text>
+      <!-- Mode B upward bowl curve (53% iso-fog contour) -->
+      <path d="M 42,126 Q 215,194 388,126" fill="none" stroke="var(--danger-hi)" stroke-width="${mode === "unitPixel" ? 3.2 : 1.6}" opacity="${mode === "unitPixel" ? 1 : 0.72}"/>
+      <!-- Upper-left 53% point with clean leader line ABOVE the arc -->
+      <circle cx="116" cy="147" r="3.8" fill="var(--amber)"/>
+      <line x1="116" y1="143" x2="132" y2="118" stroke="var(--amber)" stroke-width="1.2" stroke-dasharray="2 2"/>
+      <text x="136" y="116" fill="var(--amber)" font-size="9.6" font-family="var(--mono)">(-0.8,-0.6,1) 同为 53% → 向上弯成碗</text>
+      <!-- Bottom-center 53% point -->
+      <circle cx="215" cy="160" r="3.8" fill="var(--danger-hi)"/>
+      <text x="215" y="177" text-anchor="middle" fill="var(--danger-hi)" font-size="9.6" font-family="var(--mono)">底中 y=2.879 (53%)</text>
+      <!-- Bottom-right corner 36% point explicitly anchored to corner dot -->
+      <circle cx="386" cy="182" r="3.8" fill="var(--danger-hi)"/>
+      <text x="378" y="185" text-anchor="end" fill="var(--danger-hi)" font-size="9.5" font-family="var(--mono)">底角 y=3.545 (36%)</text>
+      <!-- Normal straight fog line -->
+      <line x1="34" y1="198" x2="396" y2="198" stroke="var(--ok)" stroke-width="${mode === "normal" ? 3 : 1.6}" opacity="${mode === "normal" ? 1 : 0.65}"/>
+      <text x="215" y="216" text-anchor="middle" fill="var(--ok)" font-size="9.8" font-family="var(--mono)">正常：笔直水平 y=2.000 (75%)</text>
     `;
 
     // ---------- Dual 3D Valley Preview (wider & truthful to Normal / Mode A / Mode B) ----------
