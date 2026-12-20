@@ -1,109 +1,94 @@
-// Upgrade NOTE: replaced 'mul(UNITY_MATRIX_MVP,*)' with 'UnityObjectToClipPos(*)'
-
-
-Shader "Unity Shaders Book/Chapter 13/Edge Detection Normals And Depth" {
-    Properties
-    {
-        _MainTex("Base (RGB)", 2D) = "white" {}
-        _EdgeOnly("Edge Only", Float)  = 1.0
-        _EdgeColor("Edge Color", Color)  = (0, 0, 0,1)
-        _BackgroundColor("Background Color", Color)  = (1, 1, 1,1)
-        _SampleDistance("Sample Distance", Float)  = 1.0
-        _Sensitivity("Sensitivity", Vector)  = (1, 1, 1, 1)
-    }
+Shader "Unity Shaders Book/Chapter 13/Edge Detection Normals And Depth (URP)"
+{
     SubShader
     {
-        CGINCLUDE
+        Tags { "RenderPipeline" = "UniversalPipeline" }
+        ZTest Always Cull Off ZWrite Off
 
-        #include "UnityCG.cginc"
+        HLSLINCLUDE
+        #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+        // 提供 _CameraDepthTexture 声明与 SampleSceneDepth()，自动适配 XR 与多平台深度格式。
+        #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
+        // 提供 _CameraNormalsTexture 声明与 SampleSceneNormals()，自动解包八面体编码并返回世界空间 3D 法线。
+        #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareNormalsTexture.hlsl"
+        // 隐式提供 3 顶点全屏三角形 Vert / Varyings（input.texcoord）、_BlitTexture（当前源图）与 _BlitScaleBias。
+        // _BlitScaleBias 是 URP 自动填入的四维数 (scaleX, scaleY, biasX, biasY)：
+        //   - .xy = 有效画面占整张显存贴图的宽高比例（未缩放为 (1, 1)；缩窗或动态分辨率时 < 1，因 RTHandle 池只扩不缩）
+        //   - Vert() 已用它把 input.texcoord 映射到有效画面内框 [0, .xy]。
+        #include "Packages/com.unity.render-pipelines.core/Runtime/Utilities/Blit.hlsl"
 
-        sampler2D _MainTex;
-        half4 _MainTex_TexelSize;  
-        fixed _EdgeOnly;
-		fixed4 _EdgeColor;
-        fixed4 _BackgroundColor;
-        float _SampleDistance;
-        half4 _Sensitivity;
+        half _Chapter13EdgeOnly;
+        half4 _Chapter13EdgeColor;
+        half4 _Chapter13BackgroundColor;
+        float _Chapter13SampleDistance;
+        half4 _Chapter13Sensitivity; // .x = 法线灵敏度, .y = 深度灵敏度
 
-        sampler2D _CameraDepthNormalsTexture;
+        half CheckSame(float d1, float3 n1, float d2, float3 n2)
+        {
+            // URP 的 SampleSceneNormals 返回世界空间完整 3D 法线，必须比较全部 3 个分量（.xyz）；
+            // 若照搬原书 Built-in 只比 .xy，会在 Z 轴朝向翻折的棱边处漏描。
+            // 例：顶面 (0,1,0) 与正面 (0,0,-1) 的绝对差为 (0,1,1)，三项之和 2.0 >= 0.1 -> isSameNormal = 0（触发描边）。
+            float3 diffNormal = abs(n1 - n2) * _Chapter13Sensitivity.x;
+            int isSameNormal = (diffNormal.x + diffNormal.y + diffNormal.z) < 0.1;
 
-        struct v2f{
-            float4 pos : SV_POSITION;
-            half2 uv[5] : TEXCOORD0;
-        };
+            // 深度差与相对阈值 0.1 * d1 比对，而不是与固定常数比对：
+            // 远处的斜墙相邻两像素间距按扇形视线等比放大，乘以 d1 可防止远处平墙被误判成边缘噪点。
+            float diffDepth = abs(d1 - d2) * _Chapter13Sensitivity.y;
+            int isSameDepth = diffDepth < 0.1 * d1;
 
-        v2f vert(appdata_img v){
-            v2f o;
-            o.pos = UnityObjectToClipPos(v.vertex);
-
-            half2 uv = v.texcoord;
-            o.uv[0] = uv;
-            
-            #if UNITY_UV_STARTS_AT_TOP
-                if(_MainTex_TexelSize.y < 0){
-                    uv.y = 1- uv.y;
-                }
-            #endif
-
-            o.uv[1] = uv + _MainTex_TexelSize.xy * half2(1, 1) * _SampleDistance;
-            o.uv[2] = uv + _MainTex_TexelSize.xy * half2(-1, -1) * _SampleDistance;
-            o.uv[3] = uv + _MainTex_TexelSize.xy * half2(-1, 1) * _SampleDistance;
-            o.uv[4] = uv + _MainTex_TexelSize.xy * half2(1, -1) * _SampleDistance;
-
-            return o;
+            // 乘法实现“一票否决”：深度与法线都相似才返回 1.0（保留原画），任一项突变即返回 0.0（描边）。
+            return (isSameDepth * isSameNormal) ? 1.0h : 0.0h;
         }
 
-        half CheckSame(half4 center, half4 sample){
-            half2 centerNormal = center.xy;
-            float centerDepth = DecodeFloatRG(center.zw);
-            half2 sampleNormal = sample.xy;
-            float sampleDepth = DecodeFloatRG(sample.zw);
+        half4 Frag(Varyings input) : SV_Target
+        {
+            UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
 
-            half2 diffNormal = abs(centerNormal - sampleNormal) * _Sensitivity.x;
-            int isSameNormal = (diffNormal.x + diffNormal.y) < 0.1;
+            half4 srcColor = SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, input.texcoord);
 
-            float diffDepth = abs(centerDepth - sampleDepth) * _Sensitivity.y;
-            int isSameDepth = diffDepth < 0.1 * centerDepth;
+            // 采深度与法线必须用严格落在 [0, 1] 的整屏视口 UV，不能用已被 _BlitScaleBias.xy 缩放过的 input.texcoord（见 L15-L17）；
+            // _ScaledScreenParams = (宽, 高, 1 + 1/宽, 1 + 1/高)，故 .zw - 1.0 恒为 1 像素步长，避免误用显存大贴图的 _BlitTexture_TexelSize。
+            float2 viewportUV = input.positionCS.xy / _ScaledScreenParams.xy;
+            float2 texelSize = _ScaledScreenParams.zw - 1.0;
 
-            // 1 - if normals and depth are similar enough
-			// 0 - otherwise
-            return isSameDepth * isSameNormal ? 1.0 : 0.0;
+            // Roberts 交叉算子只采 4 个斜角点（对角线 uv1<->uv2 与 uv3<->uv4），比 3x3 Sobel 省 56% 纹理采样且无横竖/斜边死角。
+            float2 uv1 = viewportUV + texelSize * float2( 1.0,  1.0) * _Chapter13SampleDistance;
+            float2 uv2 = viewportUV + texelSize * float2(-1.0, -1.0) * _Chapter13SampleDistance;
+            float2 uv3 = viewportUV + texelSize * float2(-1.0,  1.0) * _Chapter13SampleDistance;
+            float2 uv4 = viewportUV + texelSize * float2( 1.0, -1.0) * _Chapter13SampleDistance;
+
+            // 硬件深度是非线性 1/z 且各平台方向不同（DX11 Reversed-Z 近 1 远 0，OpenGL 近 0 远 1）；
+            // 必须先经 Linear01Depth 统一拉直为 [0, 1] 线性比例 z / far，否则远处隔 30m 差值被压扁导致远景漏描。
+            float d1 = Linear01Depth(SampleSceneDepth(uv1), _ZBufferParams);
+            float d2 = Linear01Depth(SampleSceneDepth(uv2), _ZBufferParams);
+            float d3 = Linear01Depth(SampleSceneDepth(uv3), _ZBufferParams);
+            float d4 = Linear01Depth(SampleSceneDepth(uv4), _ZBufferParams);
+
+            float3 n1 = SampleSceneNormals(uv1);
+            float3 n2 = SampleSceneNormals(uv2);
+            float3 n3 = SampleSceneNormals(uv3);
+            float3 n4 = SampleSceneNormals(uv4);
+
+            half edge = 1.0h;
+            edge *= CheckSame(d1, n1, d2, n2);
+            edge *= CheckSame(d3, n3, d4, n4);
+
+            half4 withEdgeColor = lerp(_Chapter13EdgeColor, srcColor, edge);
+            half4 onlyEdgeColor = lerp(_Chapter13EdgeColor, _Chapter13BackgroundColor, edge);
+            return lerp(withEdgeColor, onlyEdgeColor, _Chapter13EdgeOnly);
         }
+        ENDHLSL
 
-        fixed4 fragRobertsCrossDepthAndNormal(v2f i) :SV_Target{
-            half4 sample1 = tex2D(_CameraDepthNormalsTexture, i.uv[1]);
-            half4 sample2 = tex2D(_CameraDepthNormalsTexture, i.uv[2]);
-            half4 sample3 = tex2D(_CameraDepthNormalsTexture, i.uv[3]);
-            half4 sample4 = tex2D(_CameraDepthNormalsTexture, i.uv[4]);
+        Pass
+        {
+            Name "EDGE_DETECT_NORMALS_AND_DEPTH"
 
-            half edge = 1.0;
-
-            edge *= CheckSame(sample1, sample2);
-            edge *= CheckSame(sample3, sample4);
-
-            fixed4 withEdgeColor = lerp(_EdgeColor, tex2D(_MainTex, i.uv[0]), edge);
-            fixed4 onlyEdgeColor = lerp(_EdgeColor, _BackgroundColor, edge);            // 要么是边缘颜色，要么是背景颜色。在边缘的是边缘颜色、不在边缘的是背景颜色
-
-            return lerp(withEdgeColor, onlyEdgeColor, _EdgeOnly);
-        }
-
-        ENDCG
-
-         Pass{
-			ZTest Always Cull Off ZWrite Off
-
-            CGPROGRAM
-
-            #pragma vertex vert
-            #pragma fragment fragRobertsCrossDepthAndNormal
-
-            ENDCG
+            HLSLPROGRAM
+            #pragma vertex Vert
+            #pragma fragment Frag
+            ENDHLSL
         }
     }
+
     FallBack Off
 }
-/*
-模型空间-（world矩阵）世界空间-（view矩阵）-观察空间坐标-（project矩阵）裁剪空间-透视除法执行后才将裁剪坐标系变换到标准化设备坐标系- 视口变换视口变换将标准化设备坐标系到屏幕坐标
-*/
-
-

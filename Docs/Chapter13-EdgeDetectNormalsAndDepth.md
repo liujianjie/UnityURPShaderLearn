@@ -134,7 +134,7 @@ float2 uv4 = viewportUV + texelSize * float2( 1, -1) * _SampleDistance; // 右�
 
 ### C. 【关键分叉】法线差：Built-in `.xy` vs URP 14 `.xyz` 与乘法“一票否决”
 
-- **Built-in 原书**（[Chapter13-EdgeDetectNormalAndDepth.shader · L57-L63](../Assets/Shaders/Chapter13/Chapter13-EdgeDetectNormalAndDepth.shader#L57-L63)）：`_CameraDepthNormalsTexture` 用球极投影把视角空间法线压进 `.xy` 两通道，因此只比较 `(diffNormal.x + diffNormal.y) < 0.1`。
+- **Built-in 原书**（原 Built-in 版 `Chapter13-EdgeDetectNormalAndDepth.shader`，现已原地升级为 URP 14 版见 3.2 节）：`_CameraDepthNormalsTexture` 用球极投影把视角空间法线压进 `.xy` 两通道，因此只比较 `(diffNormal.x + diffNormal.y) < 0.1`。
 - **URP 14 现行**（`DeclareNormalsTexture.hlsl · L8`）：`SampleSceneNormals(uv)` 解包返回**完整世界空间 3D 法线 `float3 (x, y, z)`**。如果照搬旧版只比 `.xy`，面对沿 Z 轴翻折的两个合法单位斜面 `(0.6, 0, +0.8)` 与 `(0.6, 0, -0.8)`，会算出 `|0.6-0.6| + |0-0| = 0 < 0.1` 彻底漏描！因此 URP 14 **必须比全 3 个分量**：
   ```hlsl
   float3 diffNormal = abs(n1 - n2) * _Sensitivity.x;
@@ -148,11 +148,11 @@ float2 uv4 = viewportUV + texelSize * float2( 1, -1) * _SampleDistance; // 右�
 
 ---
 
-## 第三层：源码对照、URP 14 完整实现参考与工程避坑
+## 第三层：源码对照、URP 14 已落地实现与工程避坑
 
 ### 一表看清：Built-in 原书 vs 知乎 URP 12（575272215）vs URP 14.0.12
 
-| 环节 | 【Built-in 原书】（仓库现有） | 【知乎 URP 12 原帖】 | 【URP 14.0.12 现行标准】 |
+| 环节 | 【Built-in 原书】（历史对照） | 【知乎 URP 12 原帖】 | 【URP 14.0.12 现行标准】（本仓库已落地） |
 | --- | --- | --- | --- |
 | **入口架构** | `MonoBehaviour.OnRenderImage` | `Volume` + `RendererFeature` + `RenderTargetHandle` | `Volume` + `RendererFeature` + **`RTHandle`** |
 | **全屏绘制** | `Graphics.Blit(src, dest, mat)` | `cmd.Blit(source, temp, mat)` | **`Blitter.BlitCameraTexture(cmd, src, dst, mat, 0)`** + `Blit.hlsl` |
@@ -166,24 +166,27 @@ float2 uv4 = viewportUV + texelSize * float2( 1, -1) * _SampleDistance; // 右�
 
 ---
 
-### 3.1 【Built-in 原书】本仓库现有源码对照
+### 3.1 【Built-in 原书】历史源码对照
 
-- C# 端：[EdgeDetectNormalsAndDepth.cs](../Assets/Scripts/Chapter13/EdgeDetectNormalsAndDepth.cs#L26-L49)
+- C# 端：[EdgeDetectNormalsAndDepth.cs](../Assets/Scripts/Chapter13/EdgeDetectNormalsAndDepth.cs#L26-L49)（保留供 Built-in 对照）
   - `L28`：`GetComponent<Camera>().depthTextureMode |= DepthTextureMode.DepthNormals;` 请求合体深度法线图；
   - `L31`：`[ImageEffectOpaque]` 确保在不透明物体之后、半透明物体之前执行；
   - `L40`：`new Vector4(sensitivityNormals, sensitivityDepth, 0.0f, 0.0f)` 打包灵敏度（`.x` 法线、`.y` 深度）。
-- Shader 端：[Chapter13-EdgeDetectNormalAndDepth.shader](../Assets/Shaders/Chapter13/Chapter13-EdgeDetectNormalAndDepth.shader#L35-L89)
-  - `L48-L51`：在 `vert` 中算 4 个斜角点 `uv[1..4]`；
-  - `L56-L71`：`CheckSame` 从合体纹理拆出 `.xy` 法线与 `DecodeFloatRG(.zw)` 深度并相乘返回 `1.0 / 0.0`（`L62-L63` 法线差，`L65-L66` 深度差）；
-  - `L73-L88`：`fragRobertsCrossDepthAndNormal` 调用两次 `CheckSame` 相乘得 `edge`，再做 3 行 `lerp`。
+- 原 Built-in Shader 端（现 [Chapter13-EdgeDetectNormalAndDepth.shader](../Assets/Shaders/Chapter13/Chapter13-EdgeDetectNormalAndDepth.shader) 已原地升级为 URP 14 版本，见 3.2 节）：
+  - 原 `vert` 中算 4 个斜角点 `uv[1..4]`；
+  - 原 `CheckSame` 从合体纹理拆出 `.xy` 法线与 `DecodeFloatRG(.zw)` 深度并相乘返回 `1.0 / 0.0`；
+  - 原 `fragRobertsCrossDepthAndNormal` 调用两次 `CheckSame` 相乘得 `edge`，再做 3 行 `lerp`。
 
 ---
 
-### 3.2 【URP 14.0.12 现行】完整可直接落地的三件套代码参考
+### 3.2 【URP 14.0.12 现行】本仓库已落地三件套代码
 
-> 沿用本仓库 [Chapter 12 后处理框架](Chapter12-PostProcessingFramework.md) 与 [Chapter 13.3 深度雾](Chapter13-FogWithDepthTexture.md) 规范，零废弃 API，可直接新建文件接入 URP 14 渲染管线。
+> 已按本仓库 [Chapter 12 后处理框架](Chapter12-PostProcessingFramework.md) 与 [Chapter 13.3 深度雾](Chapter13-FogWithDepthTexture.md) 规范落盘，零废弃 API：
+> - 参数面板：[EdgeDetectNormalsAndDepthVolume.cs](../Assets/Scripts/Chapter13/EdgeDetectNormalsAndDepthVolume.cs)
+> - 渲染通道：[EdgeDetectNormalsAndDepthFeature.cs](../Assets/Scripts/Chapter13/EdgeDetectNormalsAndDepthFeature.cs)
+> - 后处理着色器：[Chapter13-EdgeDetectNormalAndDepth.shader](../Assets/Shaders/Chapter13/Chapter13-EdgeDetectNormalAndDepth.shader)（沿用原文件名与 `.meta` GUID 原地升级）
 
-#### ① 参数面板：`EdgeDetectNormalsAndDepthVolume.cs`
+#### ① 参数面板：[EdgeDetectNormalsAndDepthVolume.cs](../Assets/Scripts/Chapter13/EdgeDetectNormalsAndDepthVolume.cs)
 
 ```csharp
 using System;
@@ -212,7 +215,7 @@ public class EdgeDetectNormalsAndDepthVolume : VolumeComponent, IPostProcessComp
 }
 ```
 
-#### ② 渲染通道：`EdgeDetectNormalsAndDepthFeature.cs`
+#### ② 渲染通道：[EdgeDetectNormalsAndDepthFeature.cs](../Assets/Scripts/Chapter13/EdgeDetectNormalsAndDepthFeature.cs)
 
 ```csharp
 using UnityEngine;
@@ -336,7 +339,7 @@ public class EdgeDetectNormalsAndDepthFeature : ScriptableRendererFeature
 }
 ```
 
-#### ③ 后处理着色器：`Chapter13-EdgeDetectNormalsAndDepth.shader`
+#### ③ 后处理着色器：[Chapter13-EdgeDetectNormalAndDepth.shader](../Assets/Shaders/Chapter13/Chapter13-EdgeDetectNormalAndDepth.shader)
 
 ```hlsl
 Shader "Unity Shaders Book/Chapter 13/Edge Detection Normals And Depth (URP)"
@@ -438,7 +441,7 @@ Shader "Unity Shaders Book/Chapter 13/Edge Detection Normals And Depth (URP)"
 4. **缩窗或动态分辨率时描边漂向右上角并放大**：因为误把已被 `_BlitScaleBias` 缩放的 `input.texcoord` 传给了 `SampleSceneDepth / SampleSceneNormals`（例如缩半时 `input.texcoord = 0.5 * viewportUV`，原画中心 `(0.5, 0.5)` 要等屏幕画到右上角 `(1, 1)` 才读到）。务必拆分 `input.texcoord`（采 `_BlitTexture`）与 `viewportUV = input.positionCS.xy / _ScaledScreenParams.xy`（采深度和法线），且步长用 `_ScaledScreenParams.zw - 1.0`。
 5. **半透明玻璃、水面被背后黑边穿透**：将 `passEvent` 设为 `RenderPassEvent.BeforeRenderingTransparents`（而非 `BeforeRenderingPostProcessing`）。
 6. **斜边左右粗细轻微不对称（可选微调）**：原书 `diffDepth < 0.1 * d1` 以对角线第一个采样点 `d1` 为基准；若想让边界两侧对称性更好，可微调为 `diffDepth < 0.1 * min(d1, d2)`。
-7. **Unity 编辑器挂载检查清单**：
-   - 在项目使用的 `URP-HighFidelity-Renderer.asset`（或对应 Renderer Data）中 `Add Renderer Feature` 添加 `EdgeDetectNormalsAndDepthFeature`，拖入上述 Shader；
-   - 场景中 `Global Volume` 添加 `Custom/Chapter13 Edge Detect Normals And Depth`，勾选 `Is Enable`；
-   - 确认相机组件 `Rendering -> Post Processing` 已勾选（`cameraData.postProcessEnabled` 为 `true`）。
+7. **Unity 编辑器挂载检查清单（对应场景：[Scene_13_42描边-在深度和法线纹理上进行边缘检测.unity](../Assets/Scenes/Chapter13/Scene_13_42描边-在深度和法线纹理上进行边缘检测.unity)）**：
+   - 在项目使用的 `Assets/Settings/URP-HighFidelity-Renderer.asset`（或对应 Renderer Data）中 `Add Renderer Feature` 添加 `EdgeDetectNormalsAndDepthFeature`，将 [Chapter13-EdgeDetectNormalAndDepth.shader](../Assets/Shaders/Chapter13/Chapter13-EdgeDetectNormalAndDepth.shader) 拖入 `Shader` 槽（`Pass Event` 保持默认 `BeforeRenderingTransparents`）；
+   - 打开 `Scene_13_42`，移掉 `Main Camera` 上旧的 Built-in 脚本 `EdgeDetectNormalsAndDepth`，勾选相机 `Rendering -> Post Processing`；
+   - 在场景中新建 `Global Volume`（新建 Profile），`Add Override` 添加 `Custom/Chapter13 Edge Detect Normals And Depth`，勾选 `Is Enable`。
