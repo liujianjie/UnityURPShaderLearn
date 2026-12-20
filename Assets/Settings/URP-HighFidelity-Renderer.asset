@@ -30,6 +30,21 @@ MonoBehaviour:
   m_Active: 1
   passEvent: 550
   shader: {fileID: 4800000, guid: 133c71ded340fdf4c8e9b44a345bee9b, type: 3}
+--- !u!114 &-4614327839666413883
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a16f47cb26693ff47b8f37ba0f39998d, type: 3}
+  m_Name: FogWithDepthTextureFeature
+  m_EditorClassIdentifier: 
+  m_Active: 1
+  shader: {fileID: 4800000, guid: 0eb276d7312278b4480c101d6ae96e33, type: 3}
+  passEvent: 550
 --- !u!114 &-1878332245247344467
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -134,7 +149,8 @@ MonoBehaviour:
   - {fileID: 6185465020387893190}
   - {fileID: -6637049299635027242}
   - {fileID: -497245354831269979}
-  m_RendererFeatureMap: adc0de57c6d2eee5fed2f82c281a52ea4cc1a9540f4d7cbb2d918e9d596a2fe9c61fd3fea92fd755d6c27f9ad376e4a3a5af11fbfb6d19f9
+  - {fileID: -4614327839666413883}
+  m_RendererFeatureMap: adc0de57c6d2eee5fed2f82c281a52ea4cc1a9540f4d7cbb2d918e9d596a2fe9c61fd3fea92fd755d6c27f9ad376e4a3a5af11fbfb6d19f9c5de7c0f479df6bf
   m_UseNativeRenderPass: 0
   postProcessData: {fileID: 11400000, guid: 41439944d30ece34e96484bdb6645b55, type: 2}
   xrSystemData: {fileID: 11400000, guid: 60e1133243b97e347b653163a8c01b64, type: 2}

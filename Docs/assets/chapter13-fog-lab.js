@@ -161,7 +161,12 @@
         } else if (mode === "screenY") {
           const cut = (fogEnd - 0.5) / 8.0;
           f = clamp01(((cut - v) / Math.max(cut, 0.08)) * dens);
-        } else if (mode === "noScale") {
+        } else if (mode === "noScaleAll") {
+          const aspect = W / H;
+          const scaleCorner = Math.hypot(aspect * fovTan, fovTan, 1);
+          const wrongY = camY + (wy - camY) / scaleCorner;
+          f = isSky ? 0 : clamp01(((fogEnd - wrongY) / span) * dens);
+        } else if (mode === "unitPixel" || mode === "noScale") {
           const wrongY = camY + linZ * rdYArr[i];
           f = isSky ? 0 : clamp01(((fogEnd - wrongY) / span) * dens);
         } else if (mode === "noClamp") {
@@ -297,41 +302,455 @@
   $("l3b_h").addEventListener("click", () => { l3bMode = "height"; setActive([$("l3b_h"), $("l3b_d")], $("l3b_h")); renderLab3b(); });
   $("l3b_d").addEventListener("click", () => { l3bMode = "dist"; setActive([$("l3b_h"), $("l3b_d")], $("l3b_d")); renderLab3b(); });
 
-  // ==================== LAB 4 & STEP 12: LAYER 2 DERIVATION ====================
-  function drawArrow(ctx, x1, y1, x2, y2, color, width = 2, dash = []) {
-    ctx.save();
-    ctx.strokeStyle = color;
-    ctx.fillStyle = color;
-    ctx.lineWidth = width;
-    ctx.setLineDash(dash);
-    ctx.beginPath();
-    ctx.moveTo(x1, y1);
-    ctx.lineTo(x2, y2);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    const ang = Math.atan2(y2 - y1, x2 - x1);
-    const len = 7 + width;
-    ctx.beginPath();
-    ctx.moveTo(x2, y2);
-    ctx.lineTo(x2 - len * Math.cos(ang - 0.42), y2 - len * Math.sin(ang - 0.42));
-    ctx.lineTo(x2 - len * Math.cos(ang + 0.42), y2 - len * Math.sin(ang + 0.42));
-    ctx.closePath();
-    ctx.fill();
-    ctx.restore();
+  // ==================== LAB 4 (3D THREE.JS FRUSTUM STAGE + PER-STEP DIAGRAMS) & STEP 12 ====================
+  const L4_STEP_ORDER = ["all", "s6", "s7a", "s7b", "s8", "s9", "s10"];
+  const L4_STATE = {
+    step: "all",
+    view: "iso",
+    mode: "normal" // "normal" | "noScaleAll" | "unitPixel"
+  };
+
+  // Three.js scene state for Lab 4
+  let l4Three = null;
+
+  function to3D(ux, uy, uz) {
+    const THREE = window.ShadowLabThree.THREE;
+    return new THREE.Vector3(ux, uy, -uz);
+  }
+
+  function make3DArrow(THREE, from, to, color, radius = 0.045, headLen = 0.28, headRad = 0.12, opacity = 1) {
+    const grp = new THREE.Group();
+    const dir = new THREE.Vector3().subVectors(to, from);
+    const len = dir.length();
+    if (len < 1e-4) return grp;
+    const shaftLen = Math.max(len - headLen, 0.01);
+    const mat = new THREE.MeshBasicMaterial({ color, transparent: opacity < 1, opacity });
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, shaftLen, 10), mat);
+    shaft.position.y = shaftLen * 0.5;
+    const head = new THREE.Mesh(new THREE.ConeGeometry(headRad, Math.min(headLen, len), 12), mat);
+    head.position.y = shaftLen + Math.min(headLen, len) * 0.5;
+    grp.add(shaft, head);
+    grp.position.copy(from);
+    grp.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+    return grp;
+  }
+
+  function make3DLine(THREE, pts, color, dashed = false, opacity = 1) {
+    const geo = new THREE.BufferGeometry().setFromPoints(pts);
+    const mat = dashed
+      ? new THREE.LineDashedMaterial({ color, dashSize: 0.18, gapSize: 0.11, transparent: opacity < 1, opacity })
+      : new THREE.LineBasicMaterial({ color, transparent: opacity < 1, opacity });
+    const line = new THREE.Line(geo, mat);
+    if (dashed) line.computeLineDistances();
+    return line;
+  }
+
+  function make3DRectPlane(THREE, zUnity, halfW, halfH, camY, color, fillOp, edgeOp) {
+    const grp = new THREE.Group();
+    const tl = to3D(-halfW, camY + halfH, zUnity);
+    const tr = to3D(halfW, camY + halfH, zUnity);
+    const br = to3D(halfW, camY - halfH, zUnity);
+    const bl = to3D(-halfW, camY - halfH, zUnity);
+    if (fillOp > 0) {
+      const geo = new THREE.PlaneGeometry(halfW * 2, halfH * 2);
+      const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: fillOp, side: THREE.DoubleSide, depthWrite: false });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.copy(to3D(0, camY, zUnity));
+      grp.add(mesh);
+    }
+    grp.add(make3DLine(THREE, [tl, tr, br, bl, tl], color, false, edgeOp));
+    return grp;
+  }
+
+  function make3DTriMesh(THREE, a, b, c, color, opacity) {
+    const geo = new THREE.BufferGeometry().setFromPoints([a, b, c]);
+    const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity, side: THREE.DoubleSide, depthWrite: false });
+    return new THREE.Mesh(geo, mat);
+  }
+
+  function make3DSphere(THREE, pos, r, color) {
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 14), new THREE.MeshBasicMaterial({ color }));
+    mesh.position.copy(pos);
+    return mesh;
+  }
+
+  function setLab4CameraView(viewKey) {
+    if (!l4Three) return;
+    L4_STATE.view = viewKey;
+    const cam = l4Three.camera;
+    const ctrl = l4Three.controls;
+    const target = to3D(0, 4.4, 1.8);
+    if (viewKey === "iso") {
+      cam.up.set(0, 1, 0);
+      cam.position.set(7.4, 8.2, 5.2);
+      ctrl.target.copy(target);
+    } else if (viewKey === "back") {
+      cam.up.set(0, 1, 0);
+      cam.position.set(0.0, 5.1, 6.2);
+      ctrl.target.copy(to3D(0, 4.8, 2.0));
+    } else if (viewKey === "side") {
+      cam.up.set(0, 1, 0);
+      cam.position.set(11.5, 4.5, -1.8);
+      ctrl.target.copy(to3D(0, 4.5, 1.8));
+    } else if (viewKey === "top") {
+      cam.up.set(0, 0, -1);
+      cam.position.set(0.0, 15.0, -1.8);
+      ctrl.target.copy(to3D(0, 4.8, 1.8));
+    }
+    ctrl.update();
+    const vBtns = Array.from(document.querySelectorAll("#l4_viewBtns button"));
+    vBtns.forEach((b) => b.classList.toggle("is-active", b.dataset.l4view === viewKey));
+    projectLab4Labels();
+  }
+
+  function projectLab4Labels() {
+    if (!l4Three) return;
+    const { camera, renderer, labels } = l4Three;
+    const layer = $("l4_threeLabels");
+    if (!layer) return;
+    const w = renderer.domElement.clientWidth || 800;
+    const h = renderer.domElement.clientHeight || 430;
+    const placed = [];
+    let html = "";
+    labels.forEach((lb) => {
+      const p = lb.pos.clone().project(camera);
+      if (p.z > 1 || p.z < -1) return;
+      let sx = (p.x * 0.5 + 0.5) * w + (lb.ox || 0);
+      let sy = (-p.y * 0.5 + 0.5) * h + (lb.oy || 0);
+      sx = clamp(sx, 54, w - 54);
+      sy = clamp(sy, 42, h - 18);
+      for (let k = 0; k < placed.length; k++) {
+        const q = placed[k];
+        if (Math.abs(sx - q.x) < 92 && Math.abs(sy - q.y) < 22) {
+          sy = sy < q.y ? q.y - 23 : q.y + 23;
+          sy = clamp(sy, 42, h - 18);
+        }
+      }
+      placed.push({ x: sx, y: sy });
+      html += `<div class="l3d-tag ${lb.cls || ""}" style="left:${sx.toFixed(1)}px;top:${sy.toFixed(1)}px;">${lb.text}</div>`;
+    });
+    layer.innerHTML = html;
+  }
+
+  function initLab4Three() {
+    const canvas = $("l4_three");
+    if (!canvas || !window.ShadowLabThree) return;
+    const { THREE, OrbitControls } = window.ShadowLabThree;
+    try {
+      const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, preserveDrawingBuffer: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setClearColor(0x0d121c, 1);
+
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(42, 2, 0.1, 100);
+      const controls = new OrbitControls(camera, canvas);
+      controls.enableDamping = false;
+      controls.minDistance = 3.5;
+      controls.maxDistance = 28;
+
+      const root = new THREE.Group();
+      scene.add(root);
+
+      const resize = () => {
+        const parent = canvas.parentElement;
+        const w = Math.max(parent ? parent.clientWidth : 800, 300);
+        const h = Math.max(parent ? parent.clientHeight : 430, 260);
+        renderer.setSize(w, h, false);
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.render(scene, camera);
+        projectLab4Labels();
+      };
+
+      l4Three = { THREE, renderer, scene, camera, controls, root, labels: [], resize };
+      controls.addEventListener("change", () => {
+        renderer.render(scene, camera);
+        projectLab4Labels();
+      });
+      window.addEventListener("resize", resize);
+      setLab4CameraView("iso");
+      resize();
+    } catch (e) {
+      l4Three = null;
+    }
+  }
+
+  function clearThreeGroup(grp) {
+    while (grp.children.length > 0) {
+      const ch = grp.children[0];
+      grp.remove(ch);
+      if (ch.geometry) ch.geometry.dispose();
+      if (ch.material) {
+        if (Array.isArray(ch.material)) ch.material.forEach((m) => m.dispose());
+        else ch.material.dispose();
+      }
+      if (ch.children && ch.children.length) clearThreeGroup(ch);
+    }
+  }
+
+  function updateLab4Three(p) {
+    if (!l4Three) return;
+    const { THREE, root, renderer, scene, camera } = l4Three;
+    clearThreeGroup(root);
+    const labels = [];
+
+    const { near, tanV, aspect, camY, linD, hh, hw, scale, mode, step, blRay, blUnit, wPos, wBad } = p;
+    const C = to3D(0, camY, 0);
+    const M = to3D(0, camY, near);
+    const M1 = to3D(0, camY, 1);
+    const T = to3D(0, camY + hh, near);
+    const R = to3D(hw, camY, near);
+    const TL = to3D(-hw, camY + hh, near);
+    const TR = to3D(hw, camY + hh, near);
+    const BL = to3D(-hw, camY - hh, near);
+    const BR = to3D(hw, camY - hh, near);
+
+    const TL1 = to3D(-tanV * aspect, camY + tanV, 1);
+    const TR1 = to3D(tanV * aspect, camY + tanV, 1);
+    const BL1 = to3D(-tanV * aspect, camY - tanV, 1);
+    const BR1 = to3D(tanV * aspect, camY - tanV, 1);
+
+    // 1. World floor grid at y = 0 & subtle fog band y = 1..5
+    const grid = new THREE.GridHelper(14, 14, 0x334155, 0x1e293b);
+    grid.position.copy(to3D(0, 0, 2.2));
+    root.add(grid);
+    // Vertical reference pillar from ground y=0 to camera C(0,5,0)
+    root.add(make3DLine(THREE, [to3D(0, 0, 0), C], 0x475569, true, 0.8));
+    // Translucent fog floor slice at y=2 (trial ground)
+    const floorMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: step === "s10" || step === "all" ? 0.08 : 0.03, side: THREE.DoubleSide, depthWrite: false });
+    const floorMesh = new THREE.Mesh(new THREE.PlaneGeometry(11, 5.5), floorMat);
+    floorMesh.rotation.x = -Math.PI / 2;
+    floorMesh.position.copy(to3D(0, 2.0, 2.5));
+    root.add(floorMesh);
+
+    // 2. Camera rig & local orientation axes (+X amber, +Y green, +Z cyan)
+    const camBox = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.34, 0.56), new THREE.MeshBasicMaterial({ color: 0xe2e8f0 }));
+    camBox.position.copy(to3D(0, camY, -0.28));
+    root.add(camBox);
+    root.add(make3DSphere(THREE, C, 0.11, 0xf8fafc));
+    root.add(make3DArrow(THREE, C, to3D(1.35, camY, 0), 0xf59e0b, 0.035, 0.22, 0.09, 0.95));
+    root.add(make3DArrow(THREE, C, to3D(0, camY + 1.35, 0), 0x34d399, 0.035, 0.22, 0.09, 0.95));
+    root.add(make3DArrow(THREE, C, to3D(0, camY, 1.35), 0x38bdf8, 0.035, 0.22, 0.09, 0.95));
+
+    labels.push({ pos: C, text: "C (0,5,0)", ox: -36, oy: -18 });
+    labels.push({ pos: to3D(1.55, camY, 0), text: "+X 右", cls: "is-amber" });
+    labels.push({ pos: to3D(0, camY + 1.55, 0), text: "+Y 上", cls: "is-ok" });
+    labels.push({ pos: to3D(0, camY, 1.55), text: "+Z 前", cls: "is-cyan", oy: 18 });
+
+    // 3. Base frustum wireframe (subtle)
+    const maxZ = Math.max(near, linD, 1.2);
+    const fCorners = [
+      to3D(-tanV * aspect * maxZ, camY + tanV * maxZ, maxZ),
+      to3D(tanV * aspect * maxZ, camY + tanV * maxZ, maxZ),
+      to3D(-tanV * aspect * maxZ, camY - tanV * maxZ, maxZ),
+      to3D(tanV * aspect * maxZ, camY - tanV * maxZ, maxZ)
+    ];
+    fCorners.forEach((fc) => root.add(make3DLine(THREE, [C, fc], 0x475569, true, 0.45)));
+
+    // 4. Three planes: z=1, z=near, z=linD
+    const showZ1 = step === "all" || step === "s8" || step === "s9" || step === "s10";
+    const showNear = step !== "s10" || true;
+    const showWall = step === "all" || step === "s10";
+
+    if (showZ1) {
+      root.add(make3DRectPlane(THREE, 1, tanV * aspect, tanV, camY, 0xf59e0b, step === "s9" ? 0.14 : 0.07, step === "s9" || step === "s8" ? 1.0 : 0.65));
+      labels.push({ pos: to3D(tanV * aspect, camY + tanV, 1), text: "z=1 基准面", cls: "is-amber", ox: 26, oy: -14 });
+    }
+    if (showNear) {
+      const hiNear = step === "s6" || step === "s7a" || step === "s7b" || step === "s8";
+      root.add(make3DRectPlane(THREE, near, hw, hh, camY, 0x93c5fd, hiNear ? 0.15 : 0.06, hiNear ? 1.0 : 0.55));
+      labels.push({ pos: to3D(hw, camY - hh, near), text: `z=${f1(near)} 近平面`, cls: "is-accent", ox: 28, oy: 14 });
+    }
+    if (showWall) {
+      root.add(make3DRectPlane(THREE, linD, tanV * aspect * linD, tanV * linD, camY, 0x38bdf8, step === "s10" ? 0.11 : 0.05, step === "s10" ? 0.95 : 0.55));
+      labels.push({ pos: to3D(tanV * aspect * linD, camY + tanV * linD, linD), text: `z=${f1(linD)} 目标墙`, cls: "is-cyan", ox: 20, oy: -14 });
+    }
+
+    // 5. Step-specific 3D geometry highlights
+    if (step === "s6") {
+      root.add(make3DTriMesh(THREE, C, M, T, 0x34d399, 0.28));
+      root.add(make3DArrow(THREE, C, M, 0x38bdf8, 0.055, 0.28, 0.12));
+      root.add(make3DArrow(THREE, M, T, 0x34d399, 0.055, 0.28, 0.12));
+      root.add(make3DLine(THREE, [C, T], 0xf59e0b, false, 1));
+      // Right-angle box at M
+      const sq = Math.min(0.32, near * 0.2, hh * 0.2);
+      root.add(make3DLine(THREE, [to3D(0, camY, near - sq), to3D(0, camY + sq, near - sq), to3D(0, camY + sq, near)], 0xf8fafc, false, 0.95));
+      root.add(make3DSphere(THREE, M, 0.09, 0x38bdf8));
+      root.add(make3DSphere(THREE, T, 0.09, 0x34d399));
+      labels.push({ pos: M, text: `M (0,5,${f1(near)})`, cls: "is-cyan", oy: 18 });
+      labels.push({ pos: T, text: `T 顶中 (halfH=${f3(hh)})`, cls: "is-ok", oy: -16 });
+    }
+
+    if (step === "s7a") {
+      root.add(make3DArrow(THREE, C, M, 0x38bdf8, 0.055, 0.28, 0.12));
+      root.add(make3DArrow(THREE, M, T, 0x34d399, 0.055, 0.28, 0.12));
+      root.add(make3DArrow(THREE, M, R, 0xf59e0b, 0.055, 0.28, 0.12));
+      root.add(make3DSphere(THREE, M, 0.09, 0xf8fafc));
+      labels.push({ pos: M, text: `M (0,5,${f1(near)})`, cls: "is-cyan", oy: 18 });
+      labels.push({ pos: T, text: `toTop (0,${f3(hh)},0)`, cls: "is-ok", oy: -16 });
+      labels.push({ pos: R, text: `toRight (${f3(hw)},0,0)`, cls: "is-amber", ox: 36 });
+    }
+
+    if (step === "s7b") {
+      // 3-segment walk C -> M -> T -> TL
+      root.add(make3DArrow(THREE, C, M, 0x38bdf8, 0.04, 0.24, 0.1, 0.85));
+      root.add(make3DArrow(THREE, M, T, 0x34d399, 0.04, 0.24, 0.1, 0.85));
+      root.add(make3DArrow(THREE, T, TL, 0xf59e0b, 0.04, 0.24, 0.1, 0.85));
+      // All 4 corner rays from C
+      root.add(make3DArrow(THREE, C, TL, 0x60a5fa, 0.06, 0.3, 0.13));
+      root.add(make3DArrow(THREE, C, TR, 0x60a5fa, 0.038, 0.24, 0.1, 0.72));
+      root.add(make3DArrow(THREE, C, BL, 0x60a5fa, 0.038, 0.24, 0.1, 0.72));
+      root.add(make3DArrow(THREE, C, BR, 0x60a5fa, 0.038, 0.24, 0.1, 0.72));
+      [TL, TR, BL, BR].forEach((pt) => root.add(make3DSphere(THREE, pt, 0.1, 0x60a5fa)));
+      labels.push({ pos: TL, text: `TL (${f1(-hw)},+${f1(hh)},${f1(near)})`, cls: "is-accent", ox: -22, oy: -14 });
+      labels.push({ pos: TR, text: `TR (+${f1(hw)},+${f1(hh)},${f1(near)})`, cls: "is-accent", ox: 22, oy: -14 });
+      labels.push({ pos: BL, text: `BL (${f1(-hw)},${f1(-hh)},${f1(near)})`, cls: "is-accent", ox: -22, oy: 14 });
+      labels.push({ pos: BR, text: `BR (+${f1(hw)},${f1(-hh)},${f1(near)})`, cls: "is-accent", ox: 22, oy: 14 });
+    }
+
+    if (step === "s8") {
+      // Diagonal right-triangle C-M-TL and C-M1-TL1
+      root.add(make3DTriMesh(THREE, C, M, TL, 0x60a5fa, 0.16));
+      root.add(make3DTriMesh(THREE, C, M1, TL1, 0xf59e0b, 0.28));
+      root.add(make3DLine(THREE, [C, M, TL, C], 0x93c5fd, false, 0.95));
+      root.add(make3DArrow(THREE, C, TL1, 0xf59e0b, 0.055, 0.28, 0.12));
+      root.add(make3DLine(THREE, [M1, TL1], 0xf59e0b, false, 1));
+      root.add(make3DSphere(THREE, M1, 0.08, 0xf59e0b));
+      root.add(make3DSphere(THREE, TL1, 0.09, 0xf59e0b));
+      root.add(make3DSphere(THREE, TL, 0.09, 0x93c5fd));
+      labels.push({ pos: M1, text: "M₁ (z=1)", cls: "is-amber", oy: 18 });
+      labels.push({ pos: TL1, text: `P₁ (scale=${f3(scale)})`, cls: "is-amber", ox: -24, oy: -14 });
+      labels.push({ pos: TL, text: `TL (|TL|=${f3(p.cLen)})`, cls: "is-accent", ox: -20, oy: -14 });
+    }
+
+    if (step === "s9" || step === "all") {
+      if (mode === "normal") {
+        // 4 calibrated corner rays to z=1
+        [TL1, TR1, BL1, BR1].forEach((pt, idx) => {
+          root.add(make3DArrow(THREE, C, pt, 0xf59e0b, idx === 0 && step === "s9" ? 0.06 : 0.042, 0.25, 0.11));
+          root.add(make3DSphere(THREE, pt, 0.085, 0xf59e0b));
+        });
+        if (step === "s9") {
+          // Overlay cyan unit vector on topLeft
+          const tlUnit = to3D(-hw / p.cLen, camY + hh / p.cLen, near / p.cLen);
+          root.add(make3DArrow(THREE, C, tlUnit, 0x38bdf8, 0.065, 0.22, 0.1));
+          labels.push({ pos: tlUnit, text: "Normalize() 长=1.000", cls: "is-cyan", ox: -24, oy: 18 });
+          labels.push({ pos: TL1, text: `*=scale 落 z=1 (${f1(-tanV * aspect)},+${f1(tanV)},1)`, cls: "is-amber", ox: -16, oy: -18 });
+        }
+      } else if (mode === "noScaleAll") {
+        // 4 corners shrunk uniformly onto flat z = 1/scale plane!
+        const zFlat = 1 / scale;
+        const hwFlat = tanV * aspect * zFlat;
+        const hhFlat = tanV * zFlat;
+        root.add(make3DRectPlane(THREE, zFlat, hwFlat, hhFlat, camY, 0xc084fc, 0.22, 1.0));
+        [
+          to3D(-hwFlat, camY + hhFlat, zFlat),
+          to3D(hwFlat, camY + hhFlat, zFlat),
+          to3D(-hwFlat, camY - hhFlat, zFlat),
+          to3D(hwFlat, camY - hhFlat, zFlat)
+        ].forEach((pt) => {
+          root.add(make3DArrow(THREE, C, pt, 0xc084fc, 0.05, 0.22, 0.1));
+          root.add(make3DSphere(THREE, pt, 0.08, 0xc084fc));
+        });
+        labels.push({ pos: to3D(-hwFlat, camY + hhFlat, zFlat), text: `反例 A：4 角共面 z=${f3(zFlat)}`, cls: "is-err", ox: -16, oy: -16 });
+      } else if (mode === "unitPixel") {
+        // Radius-1 unit sphere cap centered at C + sample unit vectors stopping on sphere!
+        const sphGeo = new THREE.SphereGeometry(1.0, 20, 14, 0, Math.PI * 2, 0, Math.PI);
+        const sphMat = new THREE.MeshBasicMaterial({ color: 0xf87171, wireframe: true, transparent: true, opacity: 0.28 });
+        const sph = new THREE.Mesh(sphGeo, sphMat);
+        sph.position.copy(C);
+        root.add(sph);
+        const samples = [
+          [-tanV * aspect, tanV, 1], [0, tanV, 1], [tanV * aspect, tanV, 1],
+          [-tanV * aspect, 0, 1], [0, 0, 1], [tanV * aspect, 0, 1],
+          [-tanV * aspect, -tanV, 1], [0, -tanV, 1], [tanV * aspect, -tanV, 1]
+        ];
+        samples.forEach(([sx, sy, sz]) => {
+          const l = Math.hypot(sx, sy, sz);
+          const tip = to3D(sx / l, camY + sy / l, sz / l);
+          root.add(make3DArrow(THREE, C, tip, 0xf87171, 0.032, 0.16, 0.075, 0.88));
+          root.add(make3DSphere(THREE, tip, 0.06, 0xf87171));
+        });
+        labels.push({ pos: to3D(0, camY + 1.0, 0.5), text: "反例 B：半径 1 m 单位球面（边缘缩水更狠）", cls: "is-err", oy: -16 });
+      }
+    }
+
+    if (step === "s10" || step === "all") {
+      // Stepping arrows along bottomLeft
+      const useRay = mode === "normal" ? blRay : blUnit;
+      const stepCol = mode === "normal" ? 0xf59e0b : 0xf87171;
+      const whole = Math.floor(linD);
+      const frac = linD - whole;
+      for (let k = 0; k < whole; k++) {
+        const p0 = to3D(k * useRay[0], camY + k * useRay[1], k * useRay[2]);
+        const p1 = to3D((k + 1) * useRay[0], camY + (k + 1) * useRay[1], (k + 1) * useRay[2]);
+        root.add(make3DArrow(THREE, p0, p1, stepCol, 0.055, 0.28, 0.125));
+      }
+      if (frac > 0.02) {
+        const p0 = to3D(whole * useRay[0], camY + whole * useRay[1], whole * useRay[2]);
+        const p1 = to3D(linD * useRay[0], camY + linD * useRay[1], linD * useRay[2]);
+        root.add(make3DArrow(THREE, p0, p1, stepCol, 0.055, 0.24, 0.11));
+      }
+      const W3 = to3D(wPos[0], wPos[1], wPos[2]);
+      root.add(make3DSphere(THREE, W3, 0.15, 0x34d399));
+      if (mode === "normal") {
+        labels.push({ pos: W3, text: `W (${f1(wPos[0])}, ${f1(wPos[1])}, ${f1(wPos[2])})`, cls: "is-ok", oy: 20 });
+      } else {
+        const Wb3 = to3D(wBad[0], wBad[1], wBad[2]);
+        root.add(make3DSphere(THREE, Wb3, 0.14, 0xf87171));
+        root.add(make3DLine(THREE, [Wb3, W3], 0x34d399, true, 0.7));
+        labels.push({ pos: Wb3, text: `W_bad (y=${f3(wBad[1])}, z=${f3(wBad[2])})`, cls: "is-err", oy: -18 });
+        labels.push({ pos: W3, text: `真实 W (y=${f3(wPos[1])}, z=${f1(wPos[2])})`, cls: "is-ok", oy: 20 });
+      }
+    }
+
+    l4Three.labels = labels;
+    renderer.render(scene, camera);
+    projectLab4Labels();
+  }
+
+  function setLab4Step(stepKey, scrollToStage = false) {
+    L4_STATE.step = stepKey;
+    document.querySelectorAll("#l4_stepBtns button").forEach((b) => {
+      b.classList.toggle("is-active", b.dataset.l4step === stepKey);
+    });
+    document.querySelectorAll("#lab4 .deriv-item").forEach((el) => {
+      el.classList.toggle("is-focused", el.id === "card_" + stepKey);
+    });
+    // Pick clearest 3D viewpoint for each step automatically
+    const preferredView = { all: "iso", s6: "side", s7a: "iso", s7b: "iso", s8: "iso", s9: "iso", s10: "iso" }[stepKey] || "iso";
+    if (l4Three) setLab4CameraView(preferredView);
+    renderLab4();
+    if (scrollToStage) {
+      const el = $("lab4");
+      if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }
+
+  function setLab4Mode(modeKey) {
+    L4_STATE.mode = modeKey;
+    document.querySelectorAll("#l4_modeBtns button").forEach((b) => {
+      b.classList.toggle("is-active", b.dataset.l4mode === modeKey);
+    });
+    document.querySelectorAll("[data-l4mode-mirror]").forEach((b) => {
+      b.classList.toggle("is-active", b.dataset.l4modeMirror === modeKey);
+    });
+    renderLab4();
   }
 
   function renderLab4() {
-    const near = clamp(Number($("in_near").value) || 2, 0.4, 3.5);
+    const near = clamp(Number($("in_near").value) || 2, 0.3, 3.5);
     const fov = clamp(Number($("in_fov").value) || 90, 30, 120);
     const linD = clamp(Number($("l4_d").value) || 3, 0.5, 4.0);
-    const scaleOn = $("in_scaleOn").checked;
+    const mode = L4_STATE.mode;
+    const step = L4_STATE.step;
     const aspect = 1.5;
-    const camY = 5;
+    const camY = 5.0;
 
-    $("pb_near").textContent = f1(near);
+    $("pb_near").textContent = f3(near);
     $("pb_fov").textContent = Math.round(fov);
-    $("pb_d").textContent = f1(linD);
-    $("l4_dOut").textContent = f1(linD) + " m";
+    $("pb_d").textContent = f3(linD);
+    $("l4_dOut").textContent = f3(linD) + " m";
 
     const halfFov = fov * 0.5;
     const halfRad = halfFov * Math.PI / 180;
@@ -339,177 +758,336 @@
     const hh = near * tanV;
     const hw = hh * aspect;
 
-    // 2D bottom-center corner
-    const cy = -hh, cz = near;
-    const cLen = Math.hypot(cy, cz);
+    // 3D topLeft & bottomLeft exact values (matches FogWithDepthTexture.cs L69-L85!)
+    const cLen = Math.hypot(hw, hh, near);
     const scale = cLen / near;
-    const ny = cy / cLen, nz = cz / cLen;
-    const rayY = scaleOn ? cy / near : ny;
-    const rayZ = scaleOn ? 1 : nz;
+    const tlUnit = [-hw / cLen, hh / cLen, near / cLen];
+    const tlRay = [-hw / near, hh / near, 1.0];
+    const blUnit = [-hw / cLen, -hh / cLen, near / cLen];
+    const blRay = [-hw / near, -hh / near, 1.0];
 
-    const wy = camY + linD * rayY;
-    const wz = linD * rayZ;
+    const wPos = [linD * blRay[0], camY + linD * blRay[1], linD * blRay[2]];
+    const wBad = [linD * blUnit[0], camY + linD * blUnit[1], linD * blUnit[2]];
+    const activeW = mode === "normal" ? wPos : wBad;
 
-    // Step 6 text & SVG
-    $("out_s6").textContent = `fov/2 = ${f1(halfFov)}° (${f3(halfRad)} 弧度) → tan = ${f3(tanV)} → halfHeight = ${f1(near)} × ${f3(tanV)} = ${f3(hh)} m`;
-    const triW = clamp(near * 65, 50, 190);
-    const triH = clamp(hh * 22, 18, 44);
+    // Ribbon & HUD
+    const ribbons = {
+      all: `总览：3 张竖直平面错开（z=1 琥珀基准面 · z=${f1(near)} 近平面 · z=${f1(linD)} 目标墙），左下角射线连走 ${f1(linD)} 步直戳 W。`,
+      s6: `聚焦第 6 步（右侧剖面）：绿色直角三角形 C-M-T 中，邻边 near=${f3(near)}、对边 halfHeight=${f3(hh)} m。`,
+      s7a: `聚焦第 7a 步（3D 斜后方）：3 根互相垂直的位移箭头——青色 forward×near、绿色 toTop、琥珀色 toRight。`,
+      s7b: `聚焦第 7b 步（3D 斜后方）：按 C→M→T→TL 折线拼出 topLeft，并对称展开全部 4 条近平面角向量。`,
+      s8: `聚焦第 8 步（斜切直角三角形）：C-M₁-P₁（底=1, 斜边=scale=${f3(scale)}）与 C-M-TL（底=${f1(near)}, 斜边=${f3(cLen)}）相似。`,
+      s9: mode === "normal"
+        ? `聚焦第 9 步：先 Normalize() 剪成青色 1 m 短箭，再 *= scale 拉长到琥珀色 z=1 基准面！`
+        : (mode === "noScaleAll"
+          ? `聚焦第 9 步（反例 A）：4 角全删 *= scale，4 个角整齐退回紫色平面 z=${f3(1 / scale)}！`
+          : `聚焦第 9 步（反例 B）：逐像素 normalize 把每条射线压在半径 1 m 红色单位球面上！`),
+      s10: mode === "normal"
+        ? `聚焦第 10 步：沿左下角校准射线首尾相接走 ${f1(linD)} 步，精准命中目标墙绿点 W (${f3(wPos[0])}, ${f3(wPos[1])}, ${f3(wPos[2])})。`
+        : `聚焦第 10 步（${mode === "noScaleAll" ? "反例 A" : "反例 B"}）：步进箭头变红缩水，悬空停在 z=${f3(wBad[2])}（差 ${f3(linD - wBad[2])} m），海拔虚高为 ${f3(wBad[1])} m！`
+    };
+    $("l4_ribbonTxt").textContent = ribbons[step] || ribbons.all;
+    $("l4_hudVals").textContent = `near=${f1(near)} · fov=${Math.round(fov)}° · scale=${f3(scale)} · W.y=${f3(activeW[1])} m`;
+
+    // ---------- STEP 6 SVG & READOUT ----------
+    $("out_s6").textContent = `fov/2 = ${f1(halfFov)}° (${f3(halfRad)} 弧度) → tan = ${f3(tanV)} → halfHeight = ${f3(near)} × ${f3(tanV)} = ${f3(hh)} m`;
+    const s6W = clamp(near * 135, 95, 360);
+    const s6H = clamp(hh * 26, 24, 58);
     $("svg_s6").innerHTML = `
-      <polygon points="44,64 ${44 + triW},64 ${44 + triW},${64 - triH}" fill="var(--ok-soft)" stroke="var(--ok)" stroke-width="1.8"/>
-      <polygon points="44,64 ${44 + triW},64 ${44 + triW},${64 + triH}" fill="none" stroke="var(--muted)" stroke-dasharray="4 3"/>
-      <rect x="${44 + triW - 9}" y="${64 - 9}" width="9" height="9" fill="none" stroke="var(--ink)"/>
-      <circle cx="44" cy="64" r="3.5" fill="var(--ink)"/>
-      <text x="30" y="68" fill="var(--ink)" font-size="11" font-weight="700">C</text>
-      <text x="${44 + triW + 6}" y="68" fill="var(--ink)" font-size="11">M (90°)</text>
-      <text x="${44 + triW + 6}" y="${64 - triH + 4}" fill="var(--ok)" font-size="11">T</text>
-      <text x="68" y="${64 - Math.min(triH * 0.25, 10)}" fill="var(--amber)" font-size="10.5">${f1(halfFov)}°</text>
-      <text x="${44 + triW / 2}" y="79" text-anchor="middle" fill="var(--cyan)" font-size="10.5">邻边 near = ${f1(near)}</text>
-      <text x="${44 + triW + 6}" y="${64 - triH / 2 + 4}" fill="var(--ok)" font-size="10.5">对边 ${f3(hh)}</text>
-      <text x="44" y="114" fill="var(--muted)" font-size="10">下方虚线为对称下半视野（总角 fov = ${Math.round(fov)}°）</text>
+      <rect x="12" y="10" width="248" height="22" rx="4" fill="var(--canvas)" stroke="var(--line-strong)"/>
+      <text x="20" y="25" fill="var(--cyan)" font-size="11" font-family="var(--mono)" font-weight="600">视角：右侧剖面 · → +Z 前 · ↑ +Y 上</text>
+      <polygon points="86,104 ${86 + s6W},104 ${86 + s6W},${104 - s6H}" fill="var(--ok-soft)" stroke="var(--ok)" stroke-width="2"/>
+      <polygon points="86,104 ${86 + s6W},104 ${86 + s6W},${104 + s6H}" fill="none" stroke="var(--muted)" stroke-dasharray="4 3"/>
+      <rect x="${86 + s6W - 11}" y="${104 - 11}" width="11" height="11" fill="none" stroke="var(--ink)"/>
+      <circle cx="86" cy="104" r="4.5" fill="var(--ink)"/>
+      <text x="48" y="108" fill="var(--ink)" font-size="12" font-weight="700">C (相机)</text>
+      <circle cx="${86 + s6W}" cy="104" r="4" fill="var(--cyan)"/>
+      <text x="${86 + s6W + 10}" y="108" fill="var(--cyan)" font-size="12" font-weight="700">M 近平面中心 (90°)</text>
+      <circle cx="${86 + s6W}" cy="${104 - s6H}" r="4" fill="var(--ok)"/>
+      <text x="${86 + s6W + 10}" y="${104 - s6H + 4}" fill="var(--ok)" font-size="12" font-weight="700">T 顶边正中点</text>
+      <text x="124" y="${104 - Math.min(s6H * 0.25, 13)}" fill="var(--amber)" font-size="11.5" font-weight="700">fov/2 = ${f1(halfFov)}°</text>
+      <text x="${86 + s6W / 2}" y="122" text-anchor="middle" fill="var(--cyan)" font-size="12" font-family="var(--mono)">邻边 near = ${f3(near)} m</text>
+      <text x="${86 + s6W + 10}" y="${104 - s6H / 2 + 4}" fill="var(--ok)" font-size="12" font-family="var(--mono)">对边 halfHeight = ${f3(hh)} m</text>
+      <text x="86" y="172" fill="var(--muted)" font-size="11">下方虚线为对称下半视野（上下总张角 fov = ${Math.round(fov)}°；沿 forward 中轴劈成两半才出现直角 M）</text>
     `;
 
-    // Step 7a
-    $("out_s7a").textContent = `forward×${f1(near)} = (0, 0, ${f3(near)})；up×${f3(hh)} = (0, ${f3(hh)}, 0) → corner = (0, ${f3(cy)}, ${f3(cz)})，世界终点 (0, ${f3(camY + cy)}, ${f3(cz)})`;
+    // ---------- STEP 7a SVG & READOUT ----------
+    $("out_s7a").innerHTML =
+      `forward×near = (0, 0, ${f3(near)})（M 世界坐标 = (0, 5.000, ${f3(near)})）<br/>` +
+      `toTop = up × ${f3(hh)} = (0, ${f3(hh)}, 0) · 半宽 = ${f3(hh)} × 1.5 = ${f3(hw)} m → <strong>toRight = (${f3(hw)}, 0, 0)</strong>`;
+    // Clean 3D oblique projection for Step 7a
+    const p7a = (ux, uy, uz) => [170 + uz * 92 + ux * 28, 138 - uy * 26 + ux * 13 - uz * 10];
+    const c7 = p7a(0, 0, 0), m7 = p7a(0, 0, near), t7 = p7a(0, hh, near), r7 = p7a(hw, 0, near);
+    const tl7 = p7a(-hw, hh, near), tr7 = p7a(hw, hh, near), br7 = p7a(hw, -hh, near), bl7 = p7a(-hw, -hh, near);
+    const clamp7 = (pt) => [clamp(pt[0], 70, 650), clamp(pt[1], 36, 204)];
+    const [c7x, c7y] = clamp7(c7), [m7x, m7y] = clamp7(m7), [t7x, t7y] = clamp7(t7), [r7x, r7y] = clamp7(r7);
+    const rectPts = [tl7, tr7, br7, bl7].map(clamp7).map((q) => q.join(",")).join(" ");
+    $("svg_s7a").innerHTML = `
+      <defs>
+        <marker id="mC7" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,1 L9,5 L0,9 z" fill="var(--cyan)"/></marker>
+        <marker id="mG7" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,1 L9,5 L0,9 z" fill="var(--ok)"/></marker>
+        <marker id="mA7" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,1 L9,5 L0,9 z" fill="var(--amber)"/></marker>
+      </defs>
+      <rect x="12" y="10" width="286" height="22" rx="4" fill="var(--canvas)" stroke="var(--line-strong)"/>
+      <text x="20" y="25" fill="var(--cyan)" font-size="11" font-family="var(--mono)" font-weight="600">视角：3D 斜后方 · +X 右 / +Y 上 / +Z 前</text>
+      <!-- Mini 3D compass bottom-left -->
+      <line x1="48" y1="184" x2="86" y2="178" stroke="var(--cyan)" stroke-width="2" marker-end="url(#mC7)"/><text x="89" y="182" fill="var(--cyan)" font-size="10">+Z 前</text>
+      <line x1="48" y1="184" x2="48" y2="148" stroke="var(--ok)" stroke-width="2" marker-end="url(#mG7)"/><text x="36" y="143" fill="var(--ok)" font-size="10">+Y 上</text>
+      <line x1="48" y1="184" x2="72" y2="198" stroke="var(--amber)" stroke-width="2" marker-end="url(#mA7)"/><text x="76" y="204" fill="var(--amber)" font-size="10">+X 右</text>
+      <!-- Near plane -->
+      <polygon points="${rectPts}" fill="var(--accent-soft)" stroke="var(--accent-hi)" stroke-width="1.6"/>
+      <!-- 3 orthogonal vectors -->
+      <line x1="${c7x}" y1="${c7y}" x2="${m7x}" y2="${m7y}" stroke="var(--cyan)" stroke-width="2.6" marker-end="url(#mC7)"/>
+      <line x1="${m7x}" y1="${m7y}" x2="${t7x}" y2="${t7y}" stroke="var(--ok)" stroke-width="2.6" marker-end="url(#mG7)"/>
+      <line x1="${m7x}" y1="${m7y}" x2="${r7x}" y2="${r7y}" stroke="var(--amber)" stroke-width="2.6" marker-end="url(#mA7)"/>
+      <circle cx="${c7x}" cy="${c7y}" r="4.5" fill="var(--ink)"/><text x="${c7x - 36}" y="${c7y + 4}" fill="var(--ink)" font-size="12" font-weight="700">C</text>
+      <circle cx="${m7x}" cy="${m7y}" r="4" fill="var(--cyan)"/><text x="${m7x - 16}" y="${m7y + 18}" fill="var(--cyan)" font-size="11.5" font-weight="700">M</text>
+      <text x="${(c7x + m7x) / 2}" y="${(c7y + m7y) / 2 + 18}" text-anchor="middle" fill="var(--cyan)" font-size="11.5" font-family="var(--mono)">forward×near = (0,0,${f3(near)})</text>
+      <text x="${t7x + 10}" y="${t7y + 4}" fill="var(--ok)" font-size="11.5" font-family="var(--mono)" font-weight="700">T · toTop = (0,${f3(hh)},0)</text>
+      <text x="${Math.min(r7x + 10, 505)}" y="${r7y + 6}" fill="var(--amber)" font-size="11.5" font-family="var(--mono)" font-weight="700">toRight = (${f3(hw)},0,0)</text>
+    `;
 
-    // Step 7b
-    $("out_s7b").innerHTML = `半宽 = ${f3(hh)} × 1.5 = ${f3(hw)} m → toRight = (${f3(hw)}, 0, 0)<br/>` +
-      `topRight = (0,0,${f3(near)}) + (0,${f3(hh)},0) + (${f3(hw)},0,0) = <strong>(${f3(hw)}, ${f3(hh)}, ${f3(near)})</strong><br/>` +
-      `bottomLeft = (${f3(-hw)}, ${f3(-hh)}, ${f3(near)}) · bottomRight = (${f3(hw)}, ${f3(-hh)}, ${f3(near)}) · topLeft = (${f3(-hw)}, ${f3(hh)}, ${f3(near)})`;
+    // ---------- STEP 7b DUAL-VIEW SVG & READOUT ----------
+    $("out_s7b").innerHTML =
+      `topLeft (TL) = (0,0,${f3(near)}) + (0,${f3(hh)},0) − (${f3(hw)},0,0) = <strong>(${f3(-hw)}, +${f3(hh)}, ${f3(near)})</strong><br/>` +
+      `topRight (TR) = (+${f3(hw)}, +${f3(hh)}, ${f3(near)}) · bottomLeft (BL) = (${f3(-hw)}, ${f3(-hh)}, ${f3(near)}) · bottomRight (BR) = (+${f3(hw)}, ${f3(-hh)}, ${f3(near)})`;
     $("svg_s7b").innerHTML = `
-      <rect x="115" y="24" width="150" height="72" fill="var(--accent-soft)" stroke="var(--accent-hi)" stroke-width="1.8"/>
-      <circle cx="190" cy="60" r="3.5" fill="var(--ink)"/>
-      <text x="196" y="64" fill="var(--ink)" font-size="10.5">M (0,0,${f1(near)})</text>
-      <text x="12" y="26" fill="var(--ink)" font-size="10">topLeft (${f1(-hw)},${f1(hh)},${f1(near)})</text>
-      <text x="272" y="26" fill="var(--amber)" font-size="10" font-weight="700">topRight (${f1(hw)},${f1(hh)},${f1(near)})</text>
-      <text x="12" y="102" fill="var(--ink)" font-size="10">bottomLeft (${f1(-hw)},${f1(-hh)},${f1(near)})</text>
-      <text x="272" y="102" fill="var(--ink)" font-size="10">bottomRight (${f1(hw)},${f1(-hh)},${f1(near)})</text>
+      <defs>
+        <marker id="mB7b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,1 L9,5 L0,9 z" fill="var(--accent-hi)"/></marker>
+        <marker id="mA7b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,1 L9,5 L0,9 z" fill="var(--amber)"/></marker>
+      </defs>
+      <!-- Left half: 3D oblique walk C -> M -> T -> TL -->
+      <rect x="10" y="10" width="234" height="22" rx="4" fill="var(--canvas)" stroke="var(--line-strong)"/>
+      <text x="18" y="25" fill="var(--cyan)" font-size="10.5" font-family="var(--mono)" font-weight="600">左：3D 斜后方 · 折线拼出 topLeft</text>
+      <polygon points="212,56 350,86 350,192 212,162" fill="var(--accent-soft)" stroke="var(--accent-hi)" stroke-width="1.6"/>
+      <!-- 4 corner rays from C(56, 134) -->
+      <line x1="56" y1="134" x2="350" y2="86" stroke="var(--muted)" stroke-width="1.2" stroke-dasharray="3 3"/>
+      <line x1="56" y1="134" x2="212" y2="162" stroke="var(--muted)" stroke-width="1.2" stroke-dasharray="3 3"/>
+      <line x1="56" y1="134" x2="350" y2="192" stroke="var(--muted)" stroke-width="1.2" stroke-dasharray="3 3"/>
+      <!-- 3-step treasure walk: C -> M(281,124) -> T(281,71) -> TL(212,56) -->
+      <line x1="56" y1="134" x2="281" y2="124" stroke="var(--cyan)" stroke-width="2" stroke-dasharray="5 3"/>
+      <line x1="281" y1="124" x2="281" y2="71" stroke="var(--ok)" stroke-width="2" stroke-dasharray="5 3"/>
+      <line x1="281" y1="71" x2="215" y2="57" stroke="var(--amber)" stroke-width="2" stroke-dasharray="5 3" marker-end="url(#mA7b)"/>
+      <!-- Resultant topLeft arrow -->
+      <line x1="56" y1="134" x2="209" y2="58" stroke="var(--accent-hi)" stroke-width="2.8" marker-end="url(#mB7b)"/>
+      <circle cx="56" cy="134" r="4.5" fill="var(--ink)"/><text x="38" y="138" fill="var(--ink)" font-size="11.5" font-weight="700">C</text>
+      <circle cx="281" cy="124" r="3.5" fill="var(--cyan)"/><text x="287" y="128" fill="var(--cyan)" font-size="10.5">M</text>
+      <circle cx="212" cy="56" r="4.5" fill="var(--accent-hi)"/><text x="150" y="52" fill="var(--accent-hi)" font-size="11" font-weight="700">TL (topLeft)</text>
+      <text x="108" y="88" fill="var(--accent-hi)" font-size="10.5" font-family="var(--mono)">topLeft</text>
+      <text x="234" y="54" fill="var(--amber)" font-size="10">-toRight</text>
+      <text x="286" y="102" fill="var(--ok)" font-size="10">+toTop</text>
+      <text x="152" y="144" fill="var(--cyan)" font-size="10">+forward×near</text>
+      <text x="354" y="90" fill="var(--muted)" font-size="10">TR</text>
+      <text x="192" y="176" fill="var(--muted)" font-size="10">BL</text>
+      <text x="354" y="198" fill="var(--muted)" font-size="10">BR</text>
+
+      <!-- Divider -->
+      <line x1="382" y1="12" x2="382" y2="224" stroke="var(--line)" stroke-dasharray="4 4"/>
+
+      <!-- Right half: Camera-back orthographic screen view -->
+      <rect x="396" y="10" width="328" height="22" rx="4" fill="var(--canvas)" stroke="var(--line-strong)"/>
+      <text x="404" y="25" fill="var(--ok)" font-size="10.5" font-family="var(--mono)" font-weight="600">右：从相机正后方看屏幕 · →+X ↑+Y ⊗+Z朝里</text>
+      <rect x="462" y="70" width="216" height="110" fill="var(--accent-soft)" stroke="var(--accent-hi)" stroke-width="1.8"/>
+      <circle cx="570" cy="125" r="4" fill="var(--cyan)"/><text x="577" y="129" fill="var(--cyan)" font-size="10.5" font-family="var(--mono)">M (0,0,${f1(near)})</text>
+      <circle cx="462" cy="70" r="4.5" fill="var(--accent-hi)"/>
+      <text x="400" y="56" fill="var(--accent-hi)" font-size="10.5" font-family="var(--mono)" font-weight="700">TL (+toTop −toRight)</text>
+      <text x="400" y="68" fill="var(--ink)" font-size="10" font-family="var(--mono)">(${f1(-hw)}, +${f1(hh)}, ${f1(near)})</text>
+      <circle cx="678" cy="70" r="4.5" fill="var(--amber)"/>
+      <text x="608" y="56" fill="var(--amber)" font-size="10.5" font-family="var(--mono)" font-weight="700">TR (+toTop +toRight)</text>
+      <text x="618" y="68" fill="var(--ink)" font-size="10" font-family="var(--mono)">(+${f1(hw)}, +${f1(hh)}, ${f1(near)})</text>
+      <circle cx="462" cy="180" r="4.5" fill="var(--ok)"/>
+      <text x="400" y="198" fill="var(--ok)" font-size="10.5" font-family="var(--mono)" font-weight="700">BL (−toTop −toRight)</text>
+      <text x="400" y="212" fill="var(--ink)" font-size="10" font-family="var(--mono)">(${f1(-hw)}, ${f1(-hh)}, ${f1(near)})</text>
+      <circle cx="678" cy="180" r="4.5" fill="var(--ink)"/>
+      <text x="608" y="198" fill="var(--ink)" font-size="10.5" font-family="var(--mono)" font-weight="700">BR (−toTop +toRight)</text>
+      <text x="618" y="212" fill="var(--ink)" font-size="10" font-family="var(--mono)">(+${f1(hw)}, ${f1(-hh)}, ${f1(near)})</text>
     `;
 
-    // Step 8
-    const extraSim = (Math.abs(near - 2) < 0.01 && Math.abs(fov - 90) < 0.1) ? "（即 √8 = 2√2 → 2√2 ÷ 2 = √2 ≈ 1.414）" : "";
-    $("out_s8").textContent = `|corner| = √(0² + (${f3(cy)})² + ${f3(cz)}²) = ${f3(cLen)} m → scale = ${f3(cLen)} ÷ ${f3(near)} = ${f3(scale)} m ${extraSim}`;
-    const pxScale = 70;
-    const x1 = 44 + 1 * pxScale, y1 = 28 + clamp(tanV * 40, 14, 48);
-    const xN = 44 + clamp(near, 0.5, 3.2) * pxScale, yN = 28 + clamp(hh * 40, 12, 82);
+    // ---------- STEP 8 SVG & READOUT (handles both near >= 1 and near < 1!) ----------
+    const exactSq = (Math.abs(near - 2) < 0.01 && Math.abs(fov - 90) < 0.1) ? "（精确值 √17 ≈ 4.123 → scale = √17 ÷ 2 ≈ 2.062）" : "";
+    $("out_s8").textContent = `|topLeft| = √((${f3(-hw)})² + ${f3(hh)}² + ${f3(near)}²) = ${f3(cLen)} m → scale = ${f3(cLen)} ÷ ${f3(near)} = ${f3(scale)} ${exactSq}`;
+    const maxZ8 = Math.max(near, 1.0) * 1.15;
+    const xOfZ8 = (z) => 78 + (z / maxZ8) * 430;
+    const diagUnit = Math.hypot(tanV * aspect, tanV);
+    const yScale8 = 112 / Math.max(diagUnit * maxZ8, 1.2);
+    const x1_8 = xOfZ8(1.0), y1_8 = 154 - diagUnit * 1.0 * yScale8;
+    const xN_8 = xOfZ8(near), yN_8 = 154 - diagUnit * near * yScale8;
+    const nearSmaller = near < 0.99;
     $("svg_s8").innerHTML = `
-      <polygon points="44,28 ${xN},28 ${xN},${yN}" fill="none" stroke="var(--muted)" stroke-width="1.6" stroke-dasharray="4 3"/>
-      <polygon points="44,28 ${x1},28 ${x1},${y1}" fill="var(--warn-soft)" stroke="var(--amber)" stroke-width="2"/>
-      <circle cx="44" cy="28" r="3.5" fill="var(--ink)"/>
-      <text x="30" y="32" fill="var(--ink)" font-size="11" font-weight="700">C</text>
-      <text x="${(44 + x1) / 2}" y="21" text-anchor="middle" fill="var(--amber)" font-size="10.5">底 = 1</text>
-      <text x="${xN + 5}" y="32" fill="var(--muted)" font-size="10.5">底 = near (${f1(near)})</text>
-      <text x="${x1 + 5}" y="${y1 + 4}" fill="var(--amber)" font-size="10">斜边 scale=${f3(scale)}</text>
-      <text x="${xN + 5}" y="${Math.min(yN + 4, 118)}" fill="var(--muted)" font-size="10">|corner|=${f3(cLen)}</text>
+      <rect x="12" y="10" width="388" height="22" rx="4" fill="var(--canvas)" stroke="var(--line-strong)"/>
+      <text x="20" y="25" fill="var(--cyan)" font-size="11" font-family="var(--mono)" font-weight="600">视角：从 3D 视锥抽出的斜切平面 C-M-TL（${nearSmaller ? "near < 1，两三角形互换大小" : "相似直角三角形"}）</text>
+      <!-- Outer & inner triangles -->
+      <polygon points="78,154 ${xN_8},154 ${xN_8},${yN_8}" fill="var(--accent-soft)" stroke="var(--accent-hi)" stroke-width="1.8" stroke-dasharray="5 3"/>
+      <polygon points="78,154 ${x1_8},154 ${x1_8},${y1_8}" fill="var(--warn-soft)" stroke="var(--amber)" stroke-width="2.2"/>
+      <!-- Right angle squares at M1 and M -->
+      <rect x="${x1_8 - 9}" y="145" width="9" height="9" fill="none" stroke="var(--amber)"/>
+      <rect x="${xN_8 - 9}" y="145" width="9" height="9" fill="none" stroke="var(--accent-hi)"/>
+      <circle cx="78" cy="154" r="4.5" fill="var(--ink)"/><text x="56" y="158" fill="var(--ink)" font-size="12" font-weight="700">C</text>
+      <circle cx="${x1_8}" cy="154" r="3.5" fill="var(--amber)"/><text x="${x1_8 - 10}" y="172" fill="var(--amber)" font-size="11" font-family="var(--mono)">M₁ (z=1)</text>
+      <circle cx="${xN_8}" cy="154" r="3.5" fill="var(--accent-hi)"/><text x="${xN_8 - 14}" y="187" fill="var(--accent-hi)" font-size="11" font-family="var(--mono)">M (near=${f1(near)})</text>
+      <circle cx="${x1_8}" cy="${y1_8}" r="4.5" fill="var(--amber)"/><text x="${x1_8 + 8}" y="${y1_8 + 4}" fill="var(--amber)" font-size="11.5" font-family="var(--mono)" font-weight="700">P₁ · 斜边 scale = ${f3(scale)}</text>
+      <circle cx="${xN_8}" cy="${yN_8}" r="4.5" fill="var(--accent-hi)"/><text x="${Math.min(xN_8 + 8, 530)}" y="${Math.max(yN_8 + 4, 46)}" fill="var(--accent-hi)" font-size="11.5" font-family="var(--mono)" font-weight="700">TL · |topLeft| = ${f3(cLen)}</text>
     `;
 
-    // Step 9
+    // ---------- STEP 9 SVG & READOUT ----------
     const o9 = $("out_s9");
-    if (scaleOn) {
+    if (mode === "normal") {
       o9.className = "live-readout";
-      o9.textContent = `Normalize = (0, ${f3(ny)}, ${f3(nz)})；乘 scale=${f3(scale)} → (0, ${f3(rayY)}, ${f3(rayZ)})（约分直算 corner÷${f1(near)} 同此；精确值 z 恒为 1.000）`;
+      o9.innerHTML =
+        `第 1 刀 topLeft.Normalize() = (${f3(tlUnit[0])}, +${f3(tlUnit[1])}, ${f3(tlUnit[2])})（长度 1.000 m，前向 z = ${f3(tlUnit[2])} &lt; 1）<br/>` +
+        `第 2 刀 *= scale (${f3(scale)}) → 精确值 <strong>(${f3(tlRay[0])}, +${f3(tlRay[1])}, 1.000)</strong>（三位舍入数 ${f3(tlUnit[0])}×${f3(scale)} = ${f3(tlUnit[0] * scale)}，仅差 0.001 尾差）<br/>` +
+        `4 角汇总：TL (${f3(tlRay[0])},+${f3(tlRay[1])},1) · TR (+${f3(-tlRay[0])},+${f3(tlRay[1])},1) · BL (${f3(blRay[0])},${f3(blRay[1])},1) · BR (+${f3(-blRay[0])},${f3(blRay[1])},1)`;
+    } else if (mode === "noScaleAll") {
+      o9.className = "live-readout is-warn";
+      o9.innerHTML =
+        `反例 A（C# 4 角全删 *= scale）：4 条角射线全部停在 Normalize() 长度 1.000 m，例如 TL = (${f3(tlUnit[0])}, +${f3(tlUnit[1])}, ${f3(tlUnit[2])})！<br/>` +
+        `4 个角的前向 z 全等于 ${f3(tlUnit[2])}（共面于平面 z = ${f3(tlUnit[2])}），经光栅化插值后全屏每个像素都统一缩水 ${f3(scale)} 倍！`;
     } else {
       o9.className = "live-readout is-warn";
-      o9.textContent = `已取消 *= scale！射线停留在单位长度 (0, ${f3(rayY)}, ${f3(rayZ)})，前向 z = ${f3(rayZ)} ≠ 1.000！`;
+      o9.innerHTML =
+        `反例 B（每像素各自用 normalize(ray)）：所有像素射线各自停在半径 1.000 m 单位球面上！<br/>` +
+        `正中像素 z = 1.000（无误差）、底边正中 z = ${f3(1 / Math.hypot(tanV, 1))}、四角 z = ${f3(tlUnit[2])}——越靠边缘缩水越严重！`;
     }
+    const maxZ9 = Math.max(near, 1.05) * 1.18;
+    const x9 = (z) => 84 + (z / maxZ9) * 520;
+    const zUnit9 = tlUnit[2];
+    const xU9 = x9(zUnit9), x1_9 = x9(1.0), xN_9 = x9(near);
+    const arcR9 = x9(1.0) - 84;
+    $("svg_s9").innerHTML = `
+      <defs>
+        <marker id="mC9" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,1 L9,5 L0,9 z" fill="var(--cyan)"/></marker>
+        <marker id="mA9" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,1 L9,5 L0,9 z" fill="var(--amber)"/></marker>
+        <marker id="mR9" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,1 L9,5 L0,9 z" fill="var(--danger-hi)"/></marker>
+      </defs>
+      <rect x="12" y="10" width="380" height="22" rx="4" fill="var(--canvas)" stroke="var(--line-strong)"/>
+      <text x="20" y="25" fill="var(--cyan)" font-size="11" font-family="var(--mono)" font-weight="600">视角：沿 topLeft 同一条射线看 3 阶段变化（横轴为前向 z）</text>
+      <!-- Vertical reference lines z=0, z=1, z=near -->
+      <line x1="84" y1="44" x2="84" y2="196" stroke="var(--line-strong)"/>
+      <text x="72" y="208" fill="var(--muted)" font-size="10.5" font-family="var(--mono)">z=0 (C)</text>
+      <line x1="${x1_9}" y1="44" x2="${x1_9}" y2="196" stroke="var(--amber)" stroke-width="1.6" stroke-dasharray="4 3"/>
+      <text x="${x1_9 - 26}" y="208" fill="var(--amber)" font-size="10.5" font-family="var(--mono)" font-weight="700">z=1 基准面</text>
+      <line x1="${xN_9}" y1="44" x2="${xN_9}" y2="196" stroke="var(--accent-hi)" stroke-width="1.4" stroke-dasharray="3 3"/>
+      <text x="${xN_9 - 28}" y="54" fill="var(--accent-hi)" font-size="10.5" font-family="var(--mono)">z=${f1(near)} 近平面</text>
+      ${mode === "unitPixel" ? `<path d="M ${84 + Math.min(arcR9, 260)},176 A ${Math.min(arcR9, 260)},${Math.min(arcR9, 260)} 0 0,0 ${xU9},68" fill="none" stroke="var(--danger-hi)" stroke-width="1.4" stroke-dasharray="4 3"/>` : ""}
 
-    // Step 10
+      <!-- Track 1: Original topLeft -->
+      <line x1="84" y1="74" x2="${xN_9}" y2="74" stroke="var(--muted)" stroke-width="2.4" stroke-dasharray="6 4"/>
+      <circle cx="${xN_9}" cy="74" r="4" fill="var(--muted)"/>
+      <text x="92" y="67" fill="var(--muted)" font-size="11" font-family="var(--mono)">① 原 topLeft：长 ${f3(cLen)} m（到 z=${f1(near)}）</text>
+
+      <!-- Track 2: After Normalize() -->
+      <line x1="84" y1="118" x2="${xU9}" y2="118" stroke="var(--cyan)" stroke-width="3" marker-end="url(#mC9)"/>
+      <circle cx="${xU9}" cy="118" r="4" fill="var(--cyan)"/>
+      <text x="${xU9 + 10}" y="122" fill="var(--cyan)" font-size="11" font-family="var(--mono)">② Normalize()：剪成 1.000 m（仅到 z=${f3(zUnit9)}）</text>
+
+      <!-- Track 3: After *= scale (or counter-example) -->
+      ${mode === "normal"
+        ? `<line x1="84" y1="164" x2="${x1_9 - 4}" y2="164" stroke="var(--amber)" stroke-width="3.4" marker-end="url(#mA9)"/>
+           <circle cx="${x1_9}" cy="164" r="4.5" fill="var(--amber)"/>
+           <text x="${x1_9 + 10}" y="168" fill="var(--amber)" font-size="11.5" font-family="var(--mono)" font-weight="700">③ *= scale (${f3(scale)})：精准顶在 z=1.000！</text>`
+        : `<line x1="84" y1="164" x2="${xU9 - 4}" y2="164" stroke="var(--danger-hi)" stroke-width="3.2" stroke-dasharray="5 3" marker-end="url(#mR9)"/>
+           <circle cx="${xU9}" cy="164" r="4.5" fill="var(--danger-hi)"/>
+           <text x="${xU9 + 10}" y="168" fill="var(--danger-hi)" font-size="11.5" font-family="var(--mono)" font-weight="700">${mode === "noScaleAll" ? `反例 A：未拉伸！4 角齐停在平面 z=${f3(zUnit9)}` : `反例 B：各像素停在半径 1 m 单位球面！`}</text>`}
+    `;
+
+    // ---------- STEP 10 SVGs (svg_s10a & svg_s10b) & READOUT ----------
+    const fogPct = (yVal) => Math.round(clamp01((5 - yVal) / 4) * 100);
     const o10 = $("out_s10");
-    if (scaleOn) {
+    if (mode === "normal") {
       o10.className = "live-readout";
-      o10.textContent = `W = (0, 5, 0) + ${f1(linD)} × (0, ${f3(rayY)}, ${f3(rayZ)}) = (0, ${f3(wy)}, ${f3(wz)}) → 精准命中 z = ${f1(linD)} m 墙，海拔 W.y = ${f3(wy)} m`;
+      o10.innerHTML =
+        `步进验算（沿左下角 BL = (${f3(blRay[0])}, ${f3(blRay[1])}, 1.000)）：` +
+        `W = (0, 5, 0) + ${f3(linD)} × (${f3(blRay[0])}, ${f3(blRay[1])}, 1.000) = <strong>(${f3(wPos[0])}, ${f3(wPos[1])}, ${f3(wPos[2])})</strong><br/>` +
+        `精准命中 z = ${f3(linD)} m 墙，海拔 W.y = ${f3(wPos[1])} m（按雾底 1 m / 雾顶 5 m 约 ${fogPct(wPos[1])}% 雾浓）`;
     } else {
       o10.className = "live-readout is-warn";
-      const trueY = camY + linD * (-tanV);
-      o10.textContent = `W_bad = (0, 5, 0) + ${f1(linD)} × (0, ${f3(rayY)}, ${f3(rayZ)}) = (0, ${f3(wy)}, ${f3(wz)}) → 没摸到 z=${f1(linD)} 墙（差 ${f3(linD - wz)} m），海拔比真实 ${f3(trueY)} m 虚高！`;
+      o10.innerHTML =
+        `${mode === "noScaleAll" ? "反例 A（4 角全删 *= scale）" : "反例 B（逐像素 normalize）"}：沿左下角走 ${f3(linD)} 步按精确值仅到达 <strong>W_bad = (${f3(wBad[0])}, ${f3(wBad[1])}, ${f3(wBad[2])})</strong>（三位舍入乘积 ${f3(linD * Number(f3(blUnit[0])))} 差 0.001）<br/>` +
+        `悬空在 z = ${f3(linD)} 墙前（差 ${f3(linD - wBad[2])} m），海拔从真实 ${f3(wPos[1])} m 虚高到 ${f3(wBad[1])} m（雾浓降为约 ${fogPct(wBad[1])}%）！`;
     }
 
-    // Side view canvas
-    const sc = $("l4_side");
-    const ctx = sc.getContext("2d");
-    const cw = sc.width, ch = sc.height;
-    ctx.fillStyle = css("--canvas");
-    ctx.fillRect(0, 0, cw, ch);
+    // svg_s10a: Head-to-tail stepping diagram along bottomLeft
+    const maxZ10 = Math.max(4.2, linD + 0.5);
+    const sx10 = (z) => 46 + (z / maxZ10) * 340;
+    const sy10 = (y) => 44 + ((5.5 - y) / 6.2) * 146;
+    let stepArrowsHtml = "";
+    const whole10 = Math.floor(linD), frac10 = linD - whole10;
+    for (let k = 0; k < whole10; k++) {
+      stepArrowsHtml += `<line x1="${sx10(k)}" y1="${sy10(camY + k * blRay[1])}" x2="${sx10(k + 1) - 3}" y2="${sy10(camY + (k + 1) * blRay[1])}" stroke="var(--amber)" stroke-width="2.6" marker-end="url(#mA10)"/>`;
+    }
+    if (frac10 > 0.02) {
+      stepArrowsHtml += `<line x1="${sx10(whole10)}" y1="${sy10(camY + whole10 * blRay[1])}" x2="${sx10(linD) - 3}" y2="${sy10(wPos[1])}" stroke="var(--amber)" stroke-width="2.6" marker-end="url(#mA10)"/>`;
+    }
+    const badOverlay10 = mode !== "normal"
+      ? `<line x1="${sx10(0)}" y1="${sy10(camY)}" x2="${sx10(wBad[2])}" y2="${sy10(wBad[1])}" stroke="var(--danger-hi)" stroke-width="2.8" stroke-dasharray="5 3" marker-end="url(#mR10)"/>
+         <circle cx="${sx10(wBad[2])}" cy="${sy10(wBad[1])}" r="4.5" fill="var(--danger-hi)"/>
+         <text x="${clamp(sx10(wBad[2]) + 8, 90, 270)}" y="${sy10(wBad[1]) - 8}" fill="var(--danger-hi)" font-size="10.5" font-family="var(--mono)" font-weight="700">W_bad (z=${f3(wBad[2])}, y=${f3(wBad[1])})</text>`
+      : "";
+    $("svg_s10a").innerHTML = `
+      <defs>
+        <marker id="mA10" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto"><path d="M0,1 L9,5 L0,9 z" fill="var(--amber)"/></marker>
+        <marker id="mR10" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto"><path d="M0,1 L9,5 L0,9 z" fill="var(--danger-hi)"/></marker>
+      </defs>
+      <rect x="10" y="8" width="290" height="20" rx="4" fill="var(--canvas)" stroke="var(--line-strong)"/>
+      <text x="16" y="22" fill="var(--cyan)" font-size="10" font-family="var(--mono)" font-weight="600">左图：沿 bottomLeft 连走 ${f1(linD)} 步（→+Z ↑+Y）</text>
+      <!-- Fog band y=1..5 -->
+      <rect x="46" y="${sy10(5)}" width="340" height="${sy10(1) - sy10(5)}" fill="rgba(59,130,246,0.09)"/>
+      <text x="342" y="${sy10(1) - 4}" fill="var(--muted)" font-size="9.5">雾带 1~5m</text>
+      <!-- Planes z=1, z=2, z=linD -->
+      <line x1="${sx10(1)}" y1="36" x2="${sx10(1)}" y2="196" stroke="var(--amber)" stroke-dasharray="3 3"/>
+      <text x="${sx10(1) - 10}" y="209" fill="var(--amber)" font-size="10" font-family="var(--mono)">z=1</text>
+      <line x1="${sx10(near)}" y1="36" x2="${sx10(near)}" y2="196" stroke="var(--muted)" stroke-dasharray="2 3"/>
+      <text x="${sx10(near) - 18}" y="209" fill="var(--muted)" font-size="10" font-family="var(--mono)">z=${f1(near)}</text>
+      <line x1="${sx10(linD)}" y1="36" x2="${sx10(linD)}" y2="196" stroke="var(--cyan)" stroke-width="1.8"/>
+      <text x="${sx10(linD) - 16}" y="209" fill="var(--cyan)" font-size="10" font-family="var(--mono)" font-weight="700">z=${f1(linD)}墙</text>
+      ${stepArrowsHtml}
+      ${badOverlay10}
+      <circle cx="${sx10(0)}" cy="${sy10(camY)}" r="4" fill="var(--ink)"/><text x="12" y="${sy10(camY) + 4}" fill="var(--ink)" font-size="10.5" font-weight="700">C(0,5)</text>
+      <circle cx="${sx10(linD)}" cy="${clamp(sy10(wPos[1]), 42, 194)}" r="4.5" fill="var(--ok)"/>
+      <text x="${clamp(sx10(linD) - 110, 60, 275)}" y="${clamp(sy10(wPos[1]) + 15, 56, 198)}" fill="var(--ok)" font-size="10.5" font-family="var(--mono)" font-weight="700">W (y=${f3(wPos[1])}, z=${f3(wPos[2])})</text>
+    `;
 
-    const padL = 44, padR = 26, padT = 26, padB = 34;
-    const maxZ = Math.max(4.4, linD + 0.6, near + 0.6);
-    const minY = -0.5, maxY = 6.2;
-    const toX = (z) => padL + (z / maxZ) * (cw - padL - padR);
-    const toY = (y) => padT + ((maxY - y) / (maxY - minY)) * (ch - padT - padB);
+    // svg_s10b: Screen-space flat-ground contour comparison (Normal vs Mode A vs Mode B bowl)
+    $("svg_s10b").innerHTML = `
+      <rect x="10" y="8" width="320" height="20" rx="4" fill="var(--canvas)" stroke="var(--line-strong)"/>
+      <text x="16" y="22" fill="var(--ok)" font-size="10" font-family="var(--mono)" font-weight="600">右图：相机正后方看平坦谷底 y=2.000m 等雾浓线</text>
+      <!-- Screen frame -->
+      <rect x="34" y="40" width="362" height="154" fill="var(--canvas)" stroke="var(--line-strong)" stroke-width="1.4"/>
+      <line x1="34" y1="86" x2="396" y2="86" stroke="var(--line)" stroke-dasharray="4 3"/>
+      <text x="344" y="81" fill="var(--muted)" font-size="9.5">地平线</text>
+      <!-- Normal straight fog line -->
+      <line x1="38" y1="168" x2="392" y2="168" stroke="var(--ok)" stroke-width="${mode === "normal" ? 3 : 1.6}" opacity="${mode === "normal" ? 1 : 0.55}"/>
+      <text x="148" y="185" fill="var(--ok)" font-size="10" font-family="var(--mono)">正常：笔直水平 y=2.000 (75%)</text>
+      <!-- Mode A uniform raised straight line -->
+      <line x1="38" y1="126" x2="392" y2="126" stroke="#c084fc" stroke-width="${mode === "noScaleAll" ? 3 : 1.5}" stroke-dasharray="6 4" opacity="${mode === "noScaleAll" ? 1 : 0.65}"/>
+      <text x="42" y="120" fill="#c084fc" font-size="10" font-family="var(--mono)">反例A：整条变薄仍水平 y=3.545 (36%)</text>
+      <!-- Mode B upward bowl curve -->
+      <path d="M 42,102 Q 215,178 388,102" fill="none" stroke="var(--danger-hi)" stroke-width="${mode === "unitPixel" ? 3.2 : 1.6}" opacity="${mode === "unitPixel" ? 1 : 0.65}"/>
+      <circle cx="215" cy="140" r="3.5" fill="var(--danger-hi)"/>
+      <text x="150" y="155" fill="var(--danger-hi)" font-size="9.8" font-family="var(--mono)">底中 y=2.879 (53%)</text>
+      <circle cx="118" cy="127" r="3.5" fill="var(--amber)"/>
+      <text x="42" y="99" fill="var(--amber)" font-size="9.5" font-family="var(--mono)">(-0.8,-0.6,1) 同为 53% → 向上弯成碗!</text>
+      <text x="292" y="162" fill="var(--danger-hi)" font-size="9.5" font-family="var(--mono)">角 y=3.545 (36%)</text>
+    `;
 
-    // Fog band (from Step 12 inputs)
+    // ---------- Dual 3D Valley Preview (wider & truthful to Normal / Mode A / Mode B) ----------
     const fs = Number($("in_fs").value) || 1;
     const fe = Number($("in_fe").value) || 5;
-    ctx.fillStyle = "rgba(59,130,246,0.10)";
-    ctx.fillRect(padL, toY(Math.min(fe, maxY)), cw - padL - padR, toY(Math.max(fs, minY)) - toY(Math.min(fe, maxY)));
-    ctx.font = "11px " + css("--mono");
-
-    // Axes
-    ctx.strokeStyle = css("--line-strong");
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(padL, toY(0)); ctx.lineTo(cw - padR, toY(0));
-    ctx.moveTo(padL, padT); ctx.lineTo(padL, ch - padB);
-    ctx.stroke();
-    ctx.fillStyle = css("--muted");
-    ctx.fillText("y=0", 12, toY(0) + 4);
-    ctx.fillText("+Z (深度 m)", cw - padR - 72, ch - 10);
-    ctx.fillText("+Y", 16, padT + 4);
-
-    // 3 vertical planes: z=1, z=near, z=linD
-    const planes = [
-      { z: 1, label: "z=1 基准", col: css("--amber"), dash: [4, 4] },
-      { z: near, label: `z=${f1(near)} 近平面`, col: css("--ink"), dash: [2, 3] },
-      { z: linD, label: `z=${f1(linD)} 墙`, col: css("--cyan"), dash: [] }
-    ];
-    planes.forEach((p, idx) => {
-      const px = toX(p.z);
-      ctx.save();
-      ctx.strokeStyle = p.col;
-      ctx.lineWidth = idx === 2 ? 2 : 1.3;
-      ctx.setLineDash(p.dash);
-      ctx.beginPath();
-      ctx.moveTo(px, padT); ctx.lineTo(px, ch - padB);
-      ctx.stroke();
-      ctx.restore();
-      ctx.fillStyle = p.col;
-      ctx.fillText(p.label, px - 24, padT - 8 + (idx === 1 ? 14 : 0));
-    });
-
-    // Camera C
-    const cxP = toX(0), cyP = toY(camY);
-    // corner dashed vector
-    drawArrow(ctx, cxP, cyP, toX(cz), toY(camY + cy), css("--muted"), 1.6, [5, 4]);
-    ctx.fillStyle = css("--muted");
-    ctx.fillText("corner", toX(cz) - 38, toY(camY + cy) - 6);
-
-    // Repeated ray arrows
-    const whole = Math.floor(linD);
-    const frac = linD - whole;
-    const stepCol = scaleOn ? css("--amber") : css("--danger-hi");
-    for (let k = 0; k < whole; k++) {
-      drawArrow(ctx, toX(k * rayZ), toY(camY + k * rayY), toX((k + 1) * rayZ), toY(camY + (k + 1) * rayY), stepCol, 2.4, scaleOn ? [] : [5, 3]);
-    }
-    if (frac > 0.02) {
-      drawArrow(ctx, toX(whole * rayZ), toY(camY + whole * rayY), toX(wz), toY(wy), stepCol, 2.4, scaleOn ? [] : [5, 3]);
-    }
-
-    // Points C and W
-    ctx.fillStyle = css("--ink");
-    ctx.beginPath(); ctx.arc(cxP, cyP, 4.5, 0, Math.PI * 2); ctx.fill();
-    ctx.fillText("C(0,5)", 4, cyP - 6);
-
-    const wxP = toX(wz), wyP = clamp(toY(wy), padT, ch - padB);
-    ctx.fillStyle = scaleOn ? css("--ok") : css("--danger-hi");
-    ctx.beginPath(); ctx.arc(wxP, wyP, 5, 0, Math.PI * 2); ctx.fill();
-    ctx.fillText(scaleOn ? `W(y=${f1(wy)}, z=${f1(wz)})` : `W_bad(y=${f2(wy)}, z=${f2(wz)})`, Math.min(wxP - 52, cw - 142), Math.max(wyP + 16, padT + 14));
-
-    // Dual 3D valley preview
-    const gb = getGBuffer(200, 132, -8, 5.0, fov);
+    const gb = getGBuffer(380, 210, -10, 5.0, fov);
     putBuf($("l4_3dOk"), shadeFog(gb, { mode: "height", fogStart: fs, fogEnd: fe, dens: 1 }).outColor);
-    putBuf($("l4_3dCur"), shadeFog(gb, { mode: scaleOn ? "height" : "noScale", fogStart: fs, fogEnd: fe, dens: 1 }).outColor);
-    $("l4_3dCurCap").innerHTML = scaleOn ? "当前：开启 <code>*= scale</code>" : "当前：<span class='v-err'>漏乘 *= scale（边缘上翘）</span>";
+    const fogMode3d = mode === "normal" ? "height" : (mode === "noScaleAll" ? "noScaleAll" : "unitPixel");
+    putBuf($("l4_3dCur"), shadeFog(gb, { mode: fogMode3d, fogStart: fs, fogEnd: fe, dens: 1 }).outColor);
+    const capMap = {
+      normal: "当前：正常开启 <code>*= scale</code>（与左图一致）",
+      noScaleAll: "当前：<span class='v-err'>反例 A（C# 4 角全删 *= scale）→ 整片雾均匀变薄抬高，仍保持水平</span>",
+      unitPixel: "当前：<span class='v-err'>反例 B（逐像素 normalize）→ 越靠屏幕边缘越薄，雾面两侧上翘成碗！</span>"
+    };
+    $("l4_3dCurCap").innerHTML = capMap[mode];
 
-    renderStep12(wy);
+    // Update Three.js 3D Stage
+    updateLab4Three({ near, tanV, aspect, camY, linD, hh, hw, cLen, scale, mode, step, blRay, blUnit, wPos, wBad });
+
+    renderStep12(activeW[1]);
   }
 
   function renderStep12(wy) {
@@ -543,12 +1121,25 @@
       <line x1="36" y1="24" x2="80" y2="24" stroke="var(--ink)"/><text x="88" y="28" fill="var(--ink)" font-size="11">雾顶 ${f1(fe)} m → 0.00</text>
       <line x1="36" y1="116" x2="80" y2="116" stroke="var(--ink)"/><text x="88" y="120" fill="var(--ink)" font-size="11">雾底 ${f1(fs)} m → 1.00</text>
       <circle cx="56" cy="${clamp(yDot, 10, 130)}" r="5" fill="var(--ok)" stroke="var(--bg)" stroke-width="1.5"/>
-      <text x="88" y="${clamp(yDot + 4, 44, 104)}" fill="var(--ok)" font-size="11.5" font-weight="700">← W.y = ${f2(wy)} m (${f2(ff)})</text>
+      <text x="88" y="${clamp(yDot + 4, 44, 104)}" fill="var(--ok)" font-size="11.5" font-weight="700">← W.y = ${f3(wy)} m (${f2(ff)})</text>
     `;
   }
 
   ["in_near", "in_fov", "l4_d", "in_fs", "in_fe", "in_fd"].forEach((id) => $(id).addEventListener("input", renderLab4));
-  $("in_scaleOn").addEventListener("change", renderLab4);
+  document.querySelectorAll("#l4_stepBtns button").forEach((b) => b.addEventListener("click", () => setLab4Step(b.dataset.l4step, false)));
+  document.querySelectorAll("[data-focus3d]").forEach((b) => b.addEventListener("click", () => setLab4Step(b.dataset.focus3d, true)));
+  document.querySelectorAll("#l4_viewBtns button").forEach((b) => b.addEventListener("click", () => setLab4CameraView(b.dataset.l4view)));
+  document.querySelectorAll("#l4_modeBtns button").forEach((b) => b.addEventListener("click", () => setLab4Mode(b.dataset.l4mode)));
+  document.querySelectorAll("[data-l4mode-mirror]").forEach((b) => b.addEventListener("click", () => setLab4Mode(b.dataset.l4modeMirror)));
+  $("l4_prevStep").addEventListener("click", () => {
+    const idx = L4_STEP_ORDER.indexOf(L4_STATE.step);
+    setLab4Step(L4_STEP_ORDER[(idx - 1 + L4_STEP_ORDER.length) % L4_STEP_ORDER.length], false);
+  });
+  $("l4_nextStep").addEventListener("click", () => {
+    const idx = L4_STEP_ORDER.indexOf(L4_STATE.step);
+    setLab4Step(L4_STEP_ORDER[(idx + 1) % L4_STEP_ORDER.length], false);
+  });
+  initLab4Three();
 
   // ==================== LAB 5: DISTANCE FOG CURVES ====================
   function renderLab5() {
