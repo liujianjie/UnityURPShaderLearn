@@ -635,27 +635,40 @@
     }
     details.more-note {
       margin-top: 10px;
-      padding: 9px 13px;
-      border-radius: var(--r-sm);
-      background: var(--surface);
-      border: 1px dashed var(--line-strong);
-      font-size: 13px;
+      padding: 8px 14px;
+      border-radius: 0 var(--r-sm) var(--r-sm) 0;
+      background: var(--code-bg);
+      border: 1px solid var(--line-soft);
+      border-left: 3px solid var(--line-strong);
+      font-size: 13.2px;
       color: var(--ink-2);
-      line-height: 1.7;
+      line-height: 1.72;
+    }
+    details.more-note[open] {
+      border-left-color: var(--accent-hi);
+      padding-bottom: 12px;
     }
     details.more-note summary {
       cursor: pointer;
-      color: var(--muted);
+      color: var(--ink);
       font-weight: 600;
-      font-size: 12.8px;
+      font-size: 13px;
       list-style: none;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
+      gap: 10px;
     }
     details.more-note summary::-webkit-details-marker { display: none; }
-    details.more-note summary:hover { color: var(--ink); }
+    details.more-note summary::after {
+      content: "展开细节 ▾";
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--accent-hi);
+      font-weight: 500;
+      white-space: nowrap;
+    }
+    details.more-note[open] summary::after { content: "收起 ▴"; }
     details.more-note[open] summary { color: var(--accent-hi); margin-bottom: 8px; }
     details.more-note p { margin: 0 0 8px; }
     details.more-note p:last-child { margin-bottom: 0; }
@@ -1203,10 +1216,13 @@
           </div>
           <div class="slice-list" id="l2_list"></div>
           <div class="callout warn" style="margin-top:14px; margin-bottom:0;">
-            <strong>为什么必须截断？（单通道口算复验）</strong><br/>
-            电脑颜色由红（R）、绿（G）、蓝（B）三个通道组成，每个通道亮度范围是 <code>0 ~ 255</code>（<code>0</code> 最黑，<code>255</code> 最亮）。取其中一个通道，设原色亮度 <code>80</code>、雾色亮度 <code>240</code>（差值 <code>240 - 80 = 160</code>）：<br/>
-            · <code>6 m</code> 的 <code>-25%</code>：<code>80 + 160 × (-0.25) = 80 - 40 = 40</code>，比原色 <code>80</code> 更暗（把雾色倒扣出去；三通道各自倒扣失衡就会发暗偏色）。<br/>
-            · <code>0 m</code> 的 <code>125%</code>：<code>80 + 160 × 1.25 = 80 + 200 = 280</code>，超过亮度上限 <code>255</code> 与雾色 <code>240</code>（导致过曝）。
+            <strong>为什么必须截断到 0% ~ 100%？</strong> 不截断时，高于雾顶（<code>&lt; 0%</code>）会把雾色倒扣出去导致发暗偏色，低于雾底（<code>&gt; 100%</code>）会冲破亮度上限导致过曝。
+            <details class="more-note" style="margin-top:8px;">
+              <summary>想复算：单通道 0 ~ 255 亮度口算验算</summary>
+              <p>电脑颜色由红（R）、绿（G）、蓝（B）三个通道组成，每通道范围 <code>0 ~ 255</code>。取一通道设原色 <code>80</code>、雾色 <code>240</code>（差值 <code>160</code>）：</p>
+              <p>· <code>6 m</code> 的 <code>-25%</code>：<code>80 + 160 × (-0.25) = 40</code>（比原色更暗，三通道失衡发暗偏色）；</p>
+              <p>· <code>0 m</code> 的 <code>125%</code>：<code>80 + 160 × 1.25 = 280</code>（超过上限 <code>255</code> 过曝）。</p>
+            </details>
           </div>
         </div>
       </div>
@@ -1300,10 +1316,10 @@
       </div>
 
       <div class="lab-wrap">
-        <details class="glossary" open>
+        <details class="glossary">
           <summary>
-            <span>前置扩展阅读：读公式前先认全 10 个名词（零基础配图）</span>
-            <span class="hint">默认展开 · 点击可折叠</span>
+            <span>前置扩展阅读：读公式前可随时查这 10 个零基础配图名词</span>
+            <span class="hint">默认折叠 · 卡壳时点击展开</span>
           </summary>
           <div class="gloss-grid">
             <div class="gloss-item">
@@ -1464,9 +1480,12 @@
         </div>
 
         <h3 class="h3-route"><span>2.1 手电筒照竖直墙：为什么不能用长度 1 的方向直接乘深度？</span><span class="pipe-badge is-builtin">Built-in 原书</span></h3>
-        <p>先看下面侧视图：相机在 <code>C</code>，前方 <code>3 m</code> 有一堵竖直墙 <code>z = 3</code>。正中央光线垂直打过去，走的是直角边 <code>3 m</code>；朝下 <code>45°</code> 斜着照过去的光线走的是斜边。</p>
-        <p><code>45°</code> 斜向下光线、水平前向线与竖直墙构成等腰直角三角形（两个锐角都是 <code>45°</code>，两条直角边等长：水平 <code>3 m</code>，竖直向下也是 <code>3 m</code>）。按勾股定理 <code>c = √(a² + b²)</code>，斜边长度 = <code>√(3² + 3²) = √18 ≈ 4.243 m</code>。</p>
-        <p>如果拿长度为 <code>1</code> 的方向箭头只走 <span class="v-depth">linearDepth = 3 m</span>：先算每走 <code>1 m</code> 斜边能前进多少水平深度：<code>3 ÷ 4.243 ≈ 0.707 m</code>；所以只走 <code>3 m</code> 斜边时，水平前进了 <code>3 × 0.707 ≈ 2.121 m</code>（离 <code>z = 3 m</code> 的墙还差 <code>0.879 m</code>！）。因此，我们需要一根专门校准过的斜向步子，让它<strong>每往前跨出 1 m 垂直深度，斜边刚好拉长到对应倍数</strong>。</p>
+        <div class="step-goal"><strong>本步核心</strong>：深度图给的是到竖直墙的<strong>垂直距离</strong>（直角边 <code>3 m</code>），而斜向下 <code>45°</code> 的视线走的是更长的<strong>斜边</strong>（<code>4.243 m</code>）；拿长度 1 的单位方向只走 <code>3 m</code> 会停在半路，必须造一根“前向刚好推进 <code>1 m</code>”的拉长步子。</div>
+        <details class="more-note" style="margin-bottom:12px;">
+          <summary>想复算：为什么斜边是 4.243 m、只走 3 m 会差 0.879 m？</summary>
+          <p><code>45°</code> 斜向下光线、水平前向线与竖直墙构成等腰直角三角形（水平 <code>3 m</code>、向下 <code>3 m</code>），按勾股定理斜边长 <code>√(3² + 3²) = √18 ≈ 4.243 m</code>。</p>
+          <p>若拿长度 <code>1</code> 的方向走 <span class="v-depth">linearDepth = 3 m</span>：每走 <code>1 m</code> 斜边仅推进水平深度 <code>3 ÷ 4.243 ≈ 0.707 m</code>，走 <code>3 m</code> 只推进到 <code>3 × 0.707 ≈ 2.121 m</code>（离 <code>z = 3 m</code> 的墙还差 <code>0.879 m</code>）。</p>
+        </details>
 
         <svg class="fig-svg" viewBox="0 0 680 198" aria-label="手电筒照竖直墙：直角边与斜边">
           <rect x="12" y="10" width="236" height="22" rx="4" fill="var(--surface)" stroke="var(--line-strong)" />
@@ -1615,7 +1634,7 @@
               </div>
               <div class="live-readout" id="out_s6"></div>
               <details class="more-note">
-                <summary><span>展开补充：0.5f / 弧度是什么？为什么 tan(45°) = 1？</span><span>点击展开 ▾</span></summary>
+                <summary>想追问：0.5f / 弧度是什么？为什么 tan(45°) = 1？</summary>
                 <p><code>float</code> 表小数；<code>0.5f</code> 末尾的 <code>f</code> 是 C# 单精度小数后缀，表示除以 <code>2</code>；<strong>弧度</strong>是用半圆弧长 <code>π ≈ 3.14159</code> 代表 <code>180°</code> 的角度单位，<code>Mathf.Tan</code> 只接收弧度，故乘 <code>Mathf.Deg2Rad = π / 180 ≈ 0.01745</code>。</p>
                 <p>当 <code>fov / 2 = 45°</code> 时，直角三角形另一个锐角也是 <code>45°</code>，两直角边等长（等腰直角三角形），所以 <code>tan(45°) = 对边 ÷ 邻边 = 1.000</code>。</p>
               </details>
@@ -1637,7 +1656,7 @@
 L67  Vector3 toTop   = cameraTransform.up * halfHeight;</div>
               <div class="live-readout" id="out_s7a"></div>
               <details class="more-note">
-                <summary><span>展开补充：向量数乘、Vector3 与 cameraTransform 说明</span><span>点击展开 ▾</span></summary>
+                <summary>想追问：向量数乘、Vector3 与 cameraTransform 说明</summary>
                 <p><strong>向量数乘</strong>（向量 × 数）就是把 <code>x, y, z</code> 三个分量各自乘这个数；<code>aspect = 整宽 ÷ 整高</code> 分子分母同除以 <code>2</code> 得 <code>半宽 ÷ halfHeight</code>，两边同乘 <code>halfHeight</code> 即可得半宽。</p>
                 <p><code>Vector3</code> 是打包 <code>(x, y, z)</code> 三个小数的三维向量类型；<code>cameraTransform</code> 是相机的位置与朝向组件，从中读出相机此刻的 <code>forward / up / right</code>。</p>
               </details>
@@ -1678,7 +1697,7 @@ L83  Vector3 bottomRight = cameraTransform.forward * near + toRight - toTop;</di
               <div class="code-snippet">L70  float scale = topLeft.magnitude / near;</div>
               <div class="live-readout" id="out_s8"></div>
               <details class="more-note">
-                <summary><span>展开进阶证明：三维勾股怎么来？为什么 4 角共用 scale、改 near（含 &lt;1）或旋转相机都不变？</span><span>点击展开 ▾</span></summary>
+                <summary>想追问：三维勾股怎么来？为什么 4 角共用 scale、改 near（含 &lt;1）或旋转相机都不变？</summary>
                 <p><strong>① 三维长度 <code>|topLeft|</code>（<code>.magnitude</code>）由来</strong>：先在水平面用二维勾股 <code>a² + b² = c²</code> 算水平对角线 <code>d_xz = √(x² + z²)</code>，再与竖直边 <code>y</code> 做第二次勾股并让平方与开方抵消：<code>|(x, y, z)| = √((√(x² + z²))² + y²) = √(x² + y² + z²)</code>。</p>
                 <p><strong>② 为何 4 角只算一次 <code>scale</code>？</strong> 第 7b 步 4 个角对称，负号平方后消去，总长全等于 <code>√17 ≈ 4.123 m</code>，所以 L77 / L81 / L85 直接共用同一个 <code>scale</code>。</p>
                 <p><strong>③ 为何改任意正数 <code>near</code>（含 <code>0.3 m &lt; 1 m</code>）或旋转相机，<code>scale</code> 都不变？</strong> <code>near &lt; 1</code> 时 <code>z = 1</code> 基准面跑到近平面后方，两三角形大小互换但相似比不变。把半高/半宽代回得 <code>topLeft = near × (forward + up·tan(fov/2) − right·tan(fov/2)·aspect)</code>，开方时把正数 <code>near²</code> 提到根号外得 <code>|topLeft| = near × √(1 + (tan(fov/2))² + (tan(fov/2)·aspect)²)</code>，除以 <code>near</code> 后彻底约掉！</p>
@@ -1709,7 +1728,7 @@ L84–L85  bottomRight.Normalize(); bottomRight *= scale;</div>
               </div>
               <div class="live-readout" id="out_s9"></div>
               <details class="more-note">
-                <summary><span>展开进阶证明：原书为何不直接写 /= near？相机旋转后世界 z 还是 1 吗？</span><span>点击展开 ▾</span></summary>
+                <summary>想追问：原书为何不直接写 /= near？相机旋转后世界 z 还是 1 吗？</summary>
                 <p><strong>① 原书写法原因</strong>：按“先定 <code>1 m</code> 方向、再拉长到相似比斜边 <code>scale</code>”的几何思路拆成两步更直观，数学上与直接 <code>topLeft /= near</code> 完全等价。</p>
                 <p><strong>② 改 <code>near</code> 与相机旋转情形</strong>：把第 8 步式子除以 <code>near</code> 得 <code>forward + up·tan(fov/2) − right·tan(fov/2)·aspect</code>，3 个分量全与 <code>near</code> 无关。相机自身 <code>up</code> 与 <code>right</code> 始终垂直于 <code>forward</code>（前向推进量为 <code>0</code>），故沿 <code>forward</code> 的推进量永远为 <code>1.000 m</code>。本例相机水平朝 <code>+Z</code> 时正好是世界 <code>z = 1.000</code>；<strong>一旦相机旋转，世界 <code>z</code> 不再是 <code>1</code>，恒为 <code>1</code> 的是沿相机 <code>forward</code> 方向的前进量</strong>。</p>
               </details>
@@ -1751,7 +1770,7 @@ float3 worldPos = _WorldSpaceCameraPos + linearDepth * i.interpolatedRay.xyz;</d
                   </div>
                 </div>
                 <details class="more-note" style="margin-top:10px;">
-                  <summary><span>展开完整推演：LinearEyeDepth(d) / .xyz 由来 &amp; 为什么反例 B 会“向上弯成碗”（含 3 点代数验算）</span><span>点击展开 ▾</span></summary>
+                  <summary>想追问：LinearEyeDepth(d) / .xyz 由来 &amp; 为什么反例 B 会“向上弯成碗”（含 3 点代数验算）</summary>
                   <p><strong>① 深度图 <code>d</code> 与 <code>.xyz</code> 说明</strong>：深度图存的是显卡“近密远疏”透视压缩后的 <code>0~1</code> 原始值 <code>d</code>（OpenGL 近 <code>0</code> 远 <code>1</code>，DX11/Metal/Vulkan 反转深度近 <code>1</code> 远 <code>0</code>）；<code>LinearEyeDepth(d)</code> 自动抹平平台差异，还原出到相机垂直平面的真实距离 <code>linearDepth</code>（若存的是斜线距离才该乘 <code>1 m</code> 单位向量）。因 C# 用 4×4 矩阵按行传 4 维向量，Shader 插值器常为 4 分量，<code>.xyz</code> 只取前 3 个坐标。边界验算：<code>linearDepth = 0 → W = C</code>；<code>linearDepth = 1 →</code> 前向恰推进 <code>1.000 m</code>。</p>
                   <p><strong>② 平坦谷底 <code>y = 2.000 m</code> 的 3 步代数桥</strong>（命中点 <code>W</code> 恰落在此平地上；雾浓度沿用 1.3 节 <code>(5 − y) ÷ 4</code>）：无论像素远近，正确竖直下沉量 <code>linearDepth × ray_correct.y</code> 恒等于 <code>2.000 − 5.000 = −3.000 m</code>。记每像素校准射线长度为 <code>scale_pixel = |ray_correct|</code>（HLSL <code>normalize(ray)</code> 与 C# <code>.Normalize()</code> 同理，只是返回新向量）：</p>
                   <p>· <strong>反例 A</strong>：全屏每像素除以同一常数 <code>2.062</code> → <code>W_badA.y = 5 + (−3) ÷ 2.062 = 3.545 m</code>（约 <code>36%</code> 雾），处处相同故仍笔直水平。</p>
@@ -1820,12 +1839,12 @@ float3 worldPos = _WorldSpaceCameraPos + linearDepth * i.interpolatedRay.xyz;</d
         </div>
 
         <h3 class="h3-route"><span>2.4 为什么本仓库 URP 14 放弃 4 角射线、改用逆矩阵法？</span><span class="pipe-badge is-urp">URP 14 现行</span></h3>
-        <div class="callout info">
-          <strong>本步前置小卡（逆矩阵倒带黑盒）</strong><br/>
-          <strong>矩阵</strong>是把一个坐标变成另一个坐标的数字表格；为方便矩阵运算，3D 点会临时补成 4 个数 <code>(x, y, z, w)</code>（<code>w</code> 记录远近缩放）。<code>VP</code> 矩阵由“视图 <code>V</code>（转到相机视角）+ 投影 <code>P</code>（拍扁到屏幕）”合成，先把 3D 点压进<strong>裁剪空间</strong>（裁掉屏幕外部分），再除以 <code>w</code>（<strong>透视除法</strong>）落进<strong>归一化设备坐标 <code>NDC</code></strong>（横纵都在 <code>[-1, 1]</code>；Z 轴因图形接口而异：<code>DX11</code> 为 <code>[0, 1]</code>，<code>OpenGL</code> 为 <code>[-1, 1]</code>）。<strong>视图投影逆矩阵 <code>VP⁻¹</code></strong> 就是倒带黑盒，把屏幕点重新拉回 3D 世界。
-        </div>
-        <p>Built-in 的 4 角射线法强依赖 <strong>4 顶点</strong> 全屏四边形，才能在顶点阶段给 4 个角分别塞入 4 条射线。但在 <strong>URP 14</strong>（Unity 通用渲染管线第 14 版）中，内置全屏绘制工具 <code>Blitter.BlitCameraTexture</code> 画的是 <strong>3 顶点全屏大三角形</strong>；按 <code>OpenGL</code> 约定（UV 原点 <code>(0, 0)</code> 在左下角、<code>(1, 1)</code> 在右上角），三个顶点 UV 为 <code>(0, 0)</code>、<code>(2, 0)</code>、<code>(0, 2)</code>。因为 <code>(1, 1)</code> 正好是 <code>(2, 0)</code> 与 <code>(0, 2)</code> 的中点，连接两者的斜边刚好穿过屏幕右上角，把整个 <code>[0, 1] × [0, 1]</code> 屏幕严严实实盖住——但只有 3 个顶点且 2 个在屏幕外，照搬 Built-in 的 4 顶点判角会丢掉第 4 个角（见 <code>FogWithDepthTextureFeature.cs · L94</code>）。</p>
-        <p>因此本仓库 URP 14 改用<strong>逆矩阵法</strong>：在片元阶段只靠当前单个像素的<strong>视口坐标</strong>（严格落在 <code>[0, 1]</code> 的整屏坐标）与深度值，配合 C# 提前算好的视图投影逆矩阵 <code>VP⁻¹</code>，直接调 <code>ComputeWorldSpacePosition</code> 还原 <code>worldPos</code>，<strong>完全不依赖网格顶点数</strong>，也自动完成了透视几何还原（无需手算 <code>scale</code>）。</p>
+        <div class="step-goal"><strong>本步核心</strong>：URP 14 的 <code>Blitter</code> 画的是 <strong>3 顶点全屏大三角形</strong>（2 个顶点在屏幕外），没法像 Built-in 那样给 4 顶点塞 4 条角射线；因此改为片元内用 <code>viewportUV + rawDepth + VP⁻¹</code> 一步还原 <code>worldPos</code>，完全脱离顶点数限制。</div>
+        <details class="more-note" style="margin-bottom:14px;">
+          <summary>前置小卡与细节：逆矩阵 VP⁻¹ 倒带黑盒 &amp; 3 顶点大三角形为何能盖满整屏？</summary>
+          <p><strong>逆矩阵倒带黑盒</strong>：矩阵是把坐标变到另一空间的数字表格；<code>VP</code> 矩阵（视图 <code>V</code> + 投影 <code>P</code>）把 3D 点压进裁剪空间，除以 <code>w</code>（透视除法）落进归一化设备坐标 <code>NDC</code>（横纵 <code>[-1, 1]</code>，Z 轴 DX11 为 <code>[0, 1]</code>、OpenGL 为 <code>[-1, 1]</code>）。<strong>逆矩阵 <code>VP⁻¹</code></strong> 相当于倒带，配合 <code>ComputeWorldSpacePosition</code> 直接把屏幕点拉回 3D 世界，自动完成透视还原（无需手算 <code>scale</code>）。</p>
+          <p><strong>3 顶点大三角形为何盖满屏幕？</strong> 按 OpenGL 约定，三顶点 UV 为 <code>(0,0)</code>、<code>(2,0)</code>、<code>(0,2)</code>，斜边中点恰好是屏幕右上角 <code>(1,1)</code>，刚好把整个 <code>[0,1]×[0,1]</code> 严实盖住——但只有 3 个顶点，照搬 Built-in 的 4 顶点判角会丢掉第 4 个角（见 <code>FogWithDepthTextureFeature.cs · L94</code>）。</p>
+        </details>
 
         <svg class="fig-svg" viewBox="0 0 680 185" aria-label="Built-in 4顶点四边形 vs URP 14 3顶点全屏大三角形">
           <!-- Left: Quad -->
@@ -1890,8 +1909,12 @@ float3 worldPos = _WorldSpaceCameraPos + linearDepth * i.interpolatedRay.xyz;</d
         </div>
 
         <h3 class="h3-route"><span>2.5 合流：用海拔 W.y 算出 fogFactor 并 lerp 混色</span><span class="pipe-badge is-common">Built-in &amp; URP 通用</span></h3>
-        <p>沿用前文：雾底 <code>fogStart = 1 m</code>、雾顶 <code>fogEnd = 5 m</code>、倍率 <code>fogDensity = 1</code>；<code>fogFactor</code> 就是第 3 步“雾浓度百分比”的 <code>0 ~ 1</code> 小数写法（如 <code>75% = 0.75</code>）。</p>
-        <p>分母（总厚度）写成 <code>span = max(fogEnd - fogStart, 1e-5)</code>（URP 14 加的防除零保护，<code>1e-5 = 0.00001</code>），防止 <code>fogEnd = fogStart</code> 时除以 <code>0</code>；若误把 <code>fogEnd</code> 设得比 <code>fogStart</code> 还小，<code>span</code> 被锁在 <code>0.00001</code>，会在 <code>fogEnd</code> 处硬切，不会变成“越高越浓”。分子（下沉深度）写成 <code>fogEnd - W.y</code>，越低分子越大。<strong>边界验算</strong>：<code>W.y = 5</code> → <code>0</code>；<code>W.y = 1</code> → <code>4 ÷ 4 = 1</code>。</p>
+        <div class="step-goal"><strong>本步核心</strong>：算当前海拔比雾顶低了多少（<code>fogEnd − W.y</code>），除以雾层总厚 <code>span</code>，乘倍率并夹紧到 <code>0 ~ 1</code>（<code>saturate</code>），再用一次 <code>lerp</code> 混合原画与雾色。</div>
+        <details class="more-note" style="margin-bottom:12px;">
+          <summary>想追问：为什么分母要写 max(fogEnd - fogStart, 1e-5)？边界怎么验算？</summary>
+          <p><code>1e-5 = 0.00001</code> 是 URP 14 加的防除零保护，防止面板把 <code>fogEnd</code> 调等于 <code>fogStart</code> 时除以 <code>0</code>；若设反（<code>fogEnd &lt; fogStart</code>），<code>span</code> 被锁在 <code>0.00001</code> 会在 <code>fogEnd</code> 处硬切，不会倒置成“越高越浓”。</p>
+          <p><strong>边界验算</strong>（<code>fogStart = 1, fogEnd = 5, fogDensity = 1</code>）：<code>W.y = 5 → 0</code>（全清）；<code>W.y = 1 → 4 ÷ 4 = 1</code>（纯雾）；<code>W.y = 2 → 3 ÷ 4 = 0.75</code>（75% 雾）。</p>
+        </details>
       </div>
 
       <div class="lab-wrap">
@@ -1985,10 +2008,10 @@ float3 worldPos = _WorldSpaceCameraPos + linearDepth * i.interpolatedRay.xyz;</d
       </div>
 
       <div class="lab-wrap">
-        <details class="glossary gloss-compact" open>
+        <details class="glossary gloss-compact">
           <summary>
             <span>URP 14 隐式符号与 Shader 词汇速查（16 项白话）</span>
-            <span class="hint">点击代码行时右栏也会同步提示</span>
+            <span class="hint">默认折叠 · 读代码遇到生词再展开</span>
           </summary>
           <div class="gloss-grid">
             <div class="gloss-item"><div class="g-term">Built-in / URP</div><div><code>Built-in</code> 是 Unity 旧版内置管线；<code>URP</code> 是本仓库使用的通用渲染管线。</div></div>
@@ -2014,44 +2037,47 @@ float3 worldPos = _WorldSpaceCameraPos + linearDepth * i.interpolatedRay.xyz;</d
       <!-- Step 14 -->
       <div class="prose">
         <h3 class="h3-route"><span>3.1 URP 14 一帧数据流（C# → Blit.hlsl → Frag）</span><span class="pipe-badge is-urp">URP 14 现行</span></h3>
-        <svg class="fig-svg" viewBox="0 0 680 118" aria-label="URP 14 一帧数据流">
-          <rect x="14" y="18" width="184" height="82" rx="8" fill="var(--surface)" stroke="var(--accent-hi)" stroke-width="1.2" />
-          <text x="28" y="40" fill="var(--accent-hi)" font-size="11" font-family="var(--mono)" font-weight="700">1. C# (每帧 1 次)</text>
-          <text x="28" y="60" fill="var(--ink)" font-size="12.5" font-weight="700">FogWithDepthTextureFeature</text>
-          <text x="28" y="79" fill="var(--muted)" font-size="11">算逆矩阵 + 录 5 行 SetGlobal*</text>
-          <line x1="202" y1="59" x2="250" y2="59" stroke="var(--accent-hi)" stroke-width="1.6" marker-end="url(#arrB)" />
-          <text x="226" y="49" text-anchor="middle" fill="var(--muted)" font-size="10">SetGlobal 传入</text>
-          <rect x="256" y="18" width="184" height="82" rx="8" fill="var(--surface)" stroke="var(--amber)" stroke-width="1.2" />
-          <text x="270" y="40" fill="var(--amber)" font-size="11" font-family="var(--mono)" font-weight="700">2. Pass 0 混雾</text>
-          <text x="270" y="60" fill="var(--ink)" font-size="12.5" font-weight="700">cameraColor → m_Temp</text>
-          <text x="270" y="79" fill="var(--muted)" font-size="11">Vert(3顶点) + Frag 算雾写入</text>
-          <line x1="444" y1="59" x2="492" y2="59" stroke="var(--accent-hi)" stroke-width="1.6" marker-end="url(#arrB)" />
-          <text x="468" y="49" text-anchor="middle" fill="var(--muted)" font-size="10">纯拷贝回写</text>
-          <rect x="498" y="18" width="168" height="82" rx="8" fill="var(--surface)" stroke="var(--ok)" stroke-width="1.2" />
-          <text x="512" y="40" fill="var(--ok)" font-size="11" font-family="var(--mono)" font-weight="700">3. 回写上屏</text>
-          <text x="512" y="60" fill="var(--ink)" font-size="12.5" font-weight="700">m_Temp → cameraColor</text>
-          <text x="512" y="79" fill="var(--muted)" font-size="11">避免同一通道同时读写</text>
+        <svg class="fig-svg" viewBox="0 0 700 118" aria-label="URP 14 一帧数据流">
+          <rect x="10" y="18" width="194" height="82" rx="8" fill="var(--surface)" stroke="var(--accent-hi)" stroke-width="1.2" />
+          <text x="22" y="40" fill="var(--accent-hi)" font-size="11" font-family="var(--mono)" font-weight="700">1. C# (每帧 1 次)</text>
+          <text x="22" y="60" fill="var(--ink)" font-size="11.5" font-weight="700">FogWithDepthTextureFeature</text>
+          <text x="22" y="79" fill="var(--muted)" font-size="11">算逆矩阵 + 录 5 行 SetGlobal*</text>
+          <line x1="208" y1="59" x2="256" y2="59" stroke="var(--accent-hi)" stroke-width="1.6" marker-end="url(#arrB)" />
+          <text x="232" y="49" text-anchor="middle" fill="var(--muted)" font-size="9.5">SetGlobal</text>
+          <rect x="262" y="18" width="184" height="82" rx="8" fill="var(--surface)" stroke="var(--amber)" stroke-width="1.2" />
+          <text x="276" y="40" fill="var(--amber)" font-size="11" font-family="var(--mono)" font-weight="700">2. Pass 0 混雾</text>
+          <text x="276" y="60" fill="var(--ink)" font-size="12" font-weight="700">cameraColor → m_Temp</text>
+          <text x="276" y="79" fill="var(--muted)" font-size="11">Vert(3顶点) + Frag 算雾写入</text>
+          <line x1="450" y1="59" x2="498" y2="59" stroke="var(--accent-hi)" stroke-width="1.6" marker-end="url(#arrB)" />
+          <text x="474" y="49" text-anchor="middle" fill="var(--muted)" font-size="9.5">纯拷贝回写</text>
+          <rect x="504" y="18" width="186" height="82" rx="8" fill="var(--surface)" stroke="var(--ok)" stroke-width="1.2" />
+          <text x="518" y="40" fill="var(--ok)" font-size="11" font-family="var(--mono)" font-weight="700">3. 回写上屏</text>
+          <text x="518" y="60" fill="var(--ink)" font-size="12" font-weight="700">m_Temp → cameraColor</text>
+          <text x="518" y="79" fill="var(--muted)" font-size="11">避免同一通道同时读写</text>
         </svg>
 
         <pre class="diff"><span class="d-ctx">// [URP 14 现行] FogWithDepthTextureFeature.cs · L95–L111（Id 在 L42–L46 预注册）</span>
-<span class="d-ctx">Matrix4x4 gpuProj = GL.GetGPUProjectionMatrix(cameraData.GetProjectionMatrix(), true); // true=渲染到纹理，补齐反转深度与 Y 翻转</span>
-<span class="d-ctx">Matrix4x4 vpInverse = (gpuProj * cameraData.GetViewMatrix()).inverse;                  // 从右到左先 V 后 P，再求逆倒带</span>
+<span class="d-ctx">// true=渲染到纹理，补齐反转深度与 Y 翻转；先 V 后 P 再求逆倒带</span>
+<span class="d-ctx">Matrix4x4 gpuProj = GL.GetGPUProjectionMatrix(cameraData.GetProjectionMatrix(), true);</span>
+<span class="d-ctx">Matrix4x4 vpInverse = (gpuProj * cameraData.GetViewMatrix()).inverse;</span>
 <span class="d-ctx">cmd.SetGlobalMatrix(VPInverseId, vpInverse);                    // → _Chapter13FogVPInverse</span>
 <span class="d-ctx">cmd.SetGlobalFloat(FogDensityId, m_Volume.fogDensity.value);    // → _Chapter13FogDensity</span>
 <span class="d-ctx">cmd.SetGlobalColor(FogColorId, m_Volume.fogColor.value);        // → _Chapter13FogColor</span>
 <span class="d-ctx">cmd.SetGlobalFloat(FogStartId, m_Volume.fogStart.value);        // → _Chapter13FogStart</span>
 <span class="d-ctx">cmd.SetGlobalFloat(FogEndId, m_Volume.fogEnd.value);            // → _Chapter13FogEnd</span>
-<span class="d-ctx">Blitter.BlitCameraTexture(cmd, cameraColor, m_Temp, m_Material, 0); // 跑 Pass 0 写入中转画布 m_Temp</span>
-<span class="d-ctx">Blitter.BlitCameraTexture(cmd, m_Temp, cameraColor);                // 不传材质，纯拷贝回写上屏</span></pre>
+<span class="d-ctx">// Pass 0 混雾写入 m_Temp，再不传材质纯拷贝回写 cameraColor 上屏</span>
+<span class="d-ctx">Blitter.BlitCameraTexture(cmd, cameraColor, m_Temp, m_Material, 0);</span>
+<span class="d-ctx">Blitter.BlitCameraTexture(cmd, m_Temp, cameraColor);</span></pre>
         <p style="font-size:13.5px; color:var(--muted);">注：URP 14 用 <code>cmd.SetGlobal*</code> 录进命令流按顺序排队执行（区别于 Built-in 的 <code>material.Set*</code>）；若直接改共享材质属性，同帧连续画游戏画面窗口（<code>Game</code>）与场景编辑窗口（<code>SceneView</code>）时后者会覆盖前者。</p>
 
         <!-- Step 15 -->
         <h3 class="h3-route"><span>3.2 URP 14 Frag() 逐行源码实验室</span><span class="pipe-badge is-urp">URP 14 现行</span></h3>
-        <div class="callout info">
-          <strong>URP 14 关键对比：为什么 L28 用 <code>input.texcoord</code>，而 L33 / L50 要重新算 <code>viewportUV</code>？</strong><br/>
-          · <strong>L28 采原画 <code>_BlitTexture</code></strong>：因 URP 底层贴图池只扩不缩，动态分辨率 80%（<code>_BlitScaleBias.xy = (0.8, 0.8)</code>）下有效画面只占 <code>[0, 0.8]</code> 内框，必须传已缩放的 <code>input.texcoord</code>（中心 <code>(0.4, 0.4)</code>）才不会采到右侧/上侧留白区。<br/>
-          · <strong>L33 / L50 采深度与反推坐标</strong>：<code>ComputeWorldSpacePosition</code> 要求<strong>严格 <code>[0, 1]</code> 整屏视口坐标</strong>，把 <code>(0.5, 0.5)</code> 当屏幕正中心（NDC <code>(0, 0)</code>）；<code>SampleSceneDepth</code> 按 URP 14 契约同样接收 <code>[0, 1]</code> 视口坐标。若误传 <code>(0.4, 0.4)</code>，深度采样与世界坐标反推会<strong>整体偏左下</strong>。
-        </div>
+        <div class="step-goal"><strong>本步核心</strong>：采原画 <code>_BlitTexture</code> 必须用 URP 缩放过的 <code>input.texcoord</code> 防采到边缘留白；采深度与反推世界坐标必须用严格 <code>[0, 1]</code> 的 <code>viewportUV</code>，否则雾遮罩会整体偏左下。</div>
+        <details class="more-note" style="margin-bottom:14px;">
+          <summary>想追问：为什么动态分辨率 80% 时 input.texcoord 和 viewportUV 中心不一样？</summary>
+          <p>· <strong>L28 采原画 <code>_BlitTexture</code></strong>：因 URP 底层贴图池只扩不缩，动态分辨率 80%（<code>_BlitScaleBias.xy = (0.8, 0.8)</code>）下有效画面只占 <code>[0, 0.8]</code> 内框，必须传已缩放的 <code>input.texcoord</code>（中心 <code>(0.4, 0.4)</code>）才不会采到右侧/上侧留白区。</p>
+          <p>· <strong>L33 / L50 采深度与反推坐标</strong>：<code>ComputeWorldSpacePosition</code> 把 <code>(0.5, 0.5)</code> 当屏幕正中心（NDC <code>(0, 0)</code>），<code>SampleSceneDepth</code> 同样按 URP 14 契约接收 <code>[0, 1]</code> 视口坐标；误传 <code>(0.4, 0.4)</code> 会让深度采样与世界坐标整体偏左下。</p>
+        </details>
       </div>
 
       <div class="lab-wrap">
@@ -2121,7 +2147,11 @@ float3 worldPos = _WorldSpaceCameraPos + linearDepth * i.interpolatedRay.xyz;</d
               <button class="btn is-danger" id="l7_bug">当前代码：SetRow(2, toRight)</button>
             </div>
           </div>
-          <p style="font-size:14px; margin:0 0 12px;">仓库保留的原书 Built-in 脚本里，<code>frustumCorners</code> 是打包 4 条角射线的 <code>Matrix4x4</code>，<code>SetRow(行号, 向量)</code> 把一条向量写进对应行。第 89 行少写了字母 <code>p</code>——把 <code>topRight</code> 写成了 <code>toRight</code>。沿用 02-A 的数字（<code>near = 2</code>），正确 <code>topRight</code> 校准后是 <code>(3, 2, 2) ÷ 2 = (1.5, 1, 1)</code>；错写成的 <code>toRight</code> 是 <code>(3, 0, 0)</code>——前向 <code>z = 0</code>（完全不往前推进）、<code>y = 0</code>（失去向上偏移）、且未除以 <code>near</code> 做基准缩放，导致<strong>右上象限塌陷最严重（并随权重 <code>a2</code> 向其余内部衰减波及）</strong>。</p>
+          <div class="step-goal" style="margin-bottom:10px;"><strong>Bug 一句话</strong>：第 89 行少写了字母 <code>p</code>，把右上角 <code>topRight (1.5, 1, 1)</code> 错写成水平偏移 <code>toRight (3, 0, 0)</code>——前向 <code>z = 0</code> 且未缩放，导致<strong>右上象限塌陷最严重</strong>。</div>
+          <details class="more-note" style="margin-bottom:10px;">
+            <summary>想追问：SetRow 怎么传给 Shader？为什么其余象限也会被轻微波及？</summary>
+            <p><code>frustumCorners</code> 是打包 4 条角射线的 <code>Matrix4x4</code>，<code>SetRow(行号, 向量)</code> 把射线写入对应行（0=左下、1=右下、2=右上、3=左上）。右上角权重 <code>a2 = u × v</code> 在右上象限最大，但画面内部所有像素的 <code>a2 &gt; 0</code>，所以畸变会随 <code>a2</code> 向其余区域衰减波及。</p>
+          </details>
           <pre class="diff"><span class="d-ctx">// [Built-in 遗留脚本] Assets/Scripts/Chapter13/FogWithDepthTexture.cs · L87–L90</span>
 <span class="d-ctx">L87  frustumCorners.SetRow(0, bottomLeft);   // (-1.5, -1, 1)</span>
 <span class="d-ctx">L88  frustumCorners.SetRow(1, bottomRight);  // ( 1.5, -1, 1)</span>
