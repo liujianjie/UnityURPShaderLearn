@@ -532,7 +532,14 @@
       padding: 7px 10px;
       border-bottom: 1px solid var(--line-soft);
       text-align: left;
+      overflow-wrap: anywhere;
     }
+    .tbl-scroll {
+      overflow-x: auto;
+      max-width: 100%;
+      margin: 10px 0;
+    }
+    .tbl-scroll table.mini-tbl { margin: 0; }
     table.mini-tbl th { color: var(--muted); font-weight: 600; font-size: 12px; }
 
     /* Interactive line-by-line code table */
@@ -621,6 +628,108 @@
       margin: 16px 0;
     }
 
+    /* Pipeline distinction badges & route banners (strictly using tutorial-theme tokens) */
+    .pipe-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 2px 9px;
+      border-radius: 999px;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+      vertical-align: middle;
+    }
+    .pipe-badge.is-common {
+      background: var(--surface-2);
+      color: var(--cyan);
+      border: 1px solid var(--line-strong);
+    }
+    .pipe-badge.is-builtin {
+      background: var(--warn-soft);
+      color: var(--warn-hi);
+      border: 1px solid var(--warn-line);
+    }
+    .pipe-badge.is-urp {
+      background: var(--ok-soft);
+      color: var(--ok);
+      border: 1px solid var(--ok-line);
+    }
+    .layer-tag-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px 10px;
+      margin-bottom: 6px;
+    }
+    .layer-tag-row .layer-tag { margin-bottom: 0; }
+    .h3-route {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px 10px;
+    }
+    .route-banner {
+      padding: 14px 18px;
+      border-radius: var(--r-md);
+      border: 1px solid var(--line);
+      background: var(--surface);
+      margin: 28px 0 18px;
+    }
+    .route-banner.is-builtin { border-left: 4px solid var(--warn); }
+    .route-banner.is-urp { border-left: 4px solid var(--ok); }
+    .route-banner.is-common { border-left: 4px solid var(--cyan); }
+    .route-banner .rb-top {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px 10px;
+      margin-bottom: 6px;
+    }
+    .route-banner .rb-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+    .route-banner .rb-desc {
+      font-size: 13.5px;
+      color: var(--muted);
+      margin: 0;
+      line-height: 1.65;
+    }
+    .lab.is-builtin { border-left: 3px solid var(--warn); }
+    .lab.is-urp { border-left: 3px solid var(--ok); }
+    .lab.is-common { border-left: 3px solid var(--cyan); }
+    .file-strip {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin: 18px 0 6px;
+    }
+    .file-card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--r-md);
+      padding: 12px 14px;
+      font-size: 13px;
+      line-height: 1.65;
+    }
+    .file-card.is-urp { border-left: 3px solid var(--ok); }
+    .file-card.is-builtin { border-left: 3px solid var(--warn); }
+    .file-card ul { margin: 8px 0 0; padding-left: 18px; }
+    .file-card li { margin-bottom: 4px; }
+    .legend-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 12px;
+      align-items: center;
+      margin: 14px 0 10px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
     /* Footer */
     .page-footer {
       padding: 28px 0 44px;
@@ -633,7 +742,7 @@
     }
 
     @media (max-width: 920px) {
-      .deriv-layout, .two-col, #lab6 .two-col { grid-template-columns: 1fr; }
+      .deriv-layout, .two-col, #lab6 .two-col, .file-strip { grid-template-columns: 1fr; }
       .sticky-stage { position: static; }
       .triptych { grid-template-columns: 1fr; }
     }
@@ -652,9 +761,11 @@
     <div class="nav-wrap">
       <div class="brand">Chapter 13.3 · 深度纹理雾效</div>
       <nav class="layer-nav" aria-label="章节导航">
-        <a href="#layer1" class="is-active">Layer 01 直觉</a>
-        <a href="#layer2">Layer 02 推导</a>
-        <a href="#layer3">Layer 03 源码</a>
+        <a href="#layer1" class="is-active">01 通用直觉</a>
+        <a href="#route-builtin-math">02-A Built-in 射线法</a>
+        <a href="#route-urp-math">02-B URP 14 逆矩阵</a>
+        <a href="#route-urp-code">03-A URP 14 源码</a>
+        <a href="#route-builtin-code">03-B Built-in 遗留</a>
       </nav>
       <div class="back-links">
         <a href="Chapter13-FogWithDepthTexture.md">配套笔记</a>
@@ -673,17 +784,75 @@
           深度纹理雾效不改任何物体的材质，而是在整幅画面画完后，读取记录距离的灰度图（深度图）把每个像素还原回 3D 世界坐标（拿到真实海拔或距镜头距离），再算出 <code>0% ~ 100%</code> 的雾浓度，用一次 <code>lerp</code> 把原画颜色和雾色混在一起。
         </p>
         <p class="hero-sub">
-          按难度从浅到深顺读即可：Layer 01 零公式零代码；Layer 02 一步步推完 4 角射线法与 URP 14 逆矩阵切换（附配图前置词典）；Layer 03 直接对照本仓库真实 URP 14 源码与遗留脚本的 L89 Bug。
+          本页已用 3 种颜色标签严格区分管线归属，避免把原书旧写法与本仓库 URP 14 写法混在一起：
         </p>
+        <div class="legend-row">
+          <span><span class="pipe-badge is-common">Built-in &amp; URP 通用</span> 两套管线完全相同的直觉与混雾公式</span>
+          <span><span class="pipe-badge is-builtin">Built-in 原书做法</span> 4 角射线插值法（仓库仅留对照）</span>
+          <span><span class="pipe-badge is-urp">URP 14 现行做法</span> 逆矩阵 <code>VP⁻¹</code> 法（本仓库实际运行）</span>
+        </div>
+
+        <svg class="fig-svg" viewBox="0 0 700 186" aria-label="Built-in 与 URP 14 两条路线分叉与合流总览图">
+          <defs>
+            <marker id="arrW" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M0,1 L9,5 L0,9 z" fill="var(--warn)" />
+            </marker>
+            <marker id="arrG" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M0,1 L9,5 L0,9 z" fill="var(--ok)" />
+            </marker>
+            <marker id="arrC" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M0,1 L9,5 L0,9 z" fill="var(--cyan)" />
+            </marker>
+          </defs>
+          <!-- Input -->
+          <rect x="8" y="56" width="106" height="74" rx="8" fill="var(--surface)" stroke="var(--cyan)" stroke-width="1.4" />
+          <text x="61" y="81" text-anchor="middle" fill="var(--cyan)" font-size="11" font-family="var(--mono)" font-weight="700">起点 · 通用</text>
+          <text x="61" y="101" text-anchor="middle" fill="var(--ink)" font-size="13" font-weight="700">深度纹理</text>
+          <text x="61" y="118" text-anchor="middle" fill="var(--muted)" font-size="10.5">DepthTexture</text>
+
+          <!-- Fork arrows -->
+          <path d="M114,80 L180,48" fill="none" stroke="var(--warn)" stroke-width="1.6" marker-end="url(#arrW)" />
+          <text x="142" y="47" text-anchor="middle" fill="var(--warn-hi)" font-size="10.5" font-weight="700">Built-in</text>
+          <path d="M114,106 L180,138" fill="none" stroke="var(--ok)" stroke-width="1.6" marker-end="url(#arrG)" />
+          <text x="142" y="148" text-anchor="middle" fill="var(--ok)" font-size="10.5" font-weight="700">URP 14</text>
+
+          <!-- Branch A: Built-in -->
+          <rect x="186" y="12" width="302" height="72" rx="8" fill="var(--surface)" stroke="var(--warn)" stroke-width="1.5" />
+          <text x="200" y="32" fill="var(--warn-hi)" font-size="11" font-family="var(--mono)" font-weight="700">路线 A · Built-in 原书做法（历史对照）</text>
+          <text x="200" y="52" fill="var(--ink)" font-size="12.5" font-weight="700">4 顶点四边形 → 4 角射线插值 (interpolatedRay)</text>
+          <text x="200" y="70" fill="var(--muted)" font-size="11">LinearEyeDepth + C + z · ray · 见 02-A 与 03-B</text>
+
+          <!-- Branch B: URP 14 -->
+          <rect x="186" y="102" width="302" height="72" rx="8" fill="var(--surface)" stroke="var(--ok)" stroke-width="1.5" />
+          <text x="200" y="122" fill="var(--ok)" font-size="11" font-family="var(--mono)" font-weight="700">路线 B · URP 14 现行做法（本仓库运行）</text>
+          <text x="200" y="142" fill="var(--ink)" font-size="12.5" font-weight="700">3 顶点大三角形 → viewportUV + 逆矩阵 VP⁻¹</text>
+          <text x="200" y="160" fill="var(--muted)" font-size="11">ComputeWorldSpacePosition · 见 02-B 与 03-A</text>
+
+          <!-- Merge arrows -->
+          <path d="M488,48 L540,80" fill="none" stroke="var(--cyan)" stroke-width="1.6" marker-end="url(#arrC)" />
+          <path d="M488,138 L540,106" fill="none" stroke="var(--cyan)" stroke-width="1.6" marker-end="url(#arrC)" />
+          <text x="510" y="96" text-anchor="middle" fill="var(--cyan)" font-size="10.5" font-weight="700">合流</text>
+
+          <!-- Output -->
+          <rect x="546" y="42" width="146" height="102" rx="8" fill="var(--surface)" stroke="var(--cyan)" stroke-width="1.4" />
+          <text x="619" y="65" text-anchor="middle" fill="var(--cyan)" font-size="11" font-family="var(--mono)" font-weight="700">合流 · 两者通用</text>
+          <text x="619" y="86" text-anchor="middle" fill="var(--ink)" font-size="13" font-weight="700">拿到海拔 W.y</text>
+          <text x="619" y="106" text-anchor="middle" fill="var(--muted)" font-size="11">算 fogFactor (0~1)</text>
+          <text x="619" y="122" text-anchor="middle" fill="var(--muted)" font-size="11">lerp 原画与雾色</text>
+          <text x="619" y="137" text-anchor="middle" fill="var(--muted)" font-size="10.5">见 01 与 02-C</text>
+        </svg>
       </div>
     </div>
 
     <!-- ==================== LAYER 01 ==================== -->
     <section id="layer1" class="layer">
       <div class="prose">
-        <div class="layer-tag">Layer 01 · 纯直觉 · 零公式 · 零代码</div>
+        <div class="layer-tag-row">
+          <div class="layer-tag">Layer 01 · 纯直觉 · 零公式 · 零代码</div>
+          <span class="pipe-badge is-common">Built-in &amp; URP 通用</span>
+        </div>
         <h2>先忘掉代码：怎么让雾稳稳“沉”在山谷里？</h2>
-        <p class="lead">这一层不写任何数学符号和代码，只用日常物理画面和能口算的整数，讲清为什么用深度图、浓度怎么算、以及少了哪一步会穿帮。</p>
+        <p class="lead">这一层讲的是 <strong>Built-in 与 URP 14 完全共用</strong> 的视觉逻辑：不写数学符号、不涉管线 API，只用日常物理画面和能口算的整数讲清为什么用深度图、浓度怎么算、以及少了哪一步会穿帮。</p>
 
         <h3>1.1 为什么不给每个物体单独写雾？</h3>
         <p>最容易想到的做法，是给场景里每块石头、每栋房子、每棵树的<strong>材质</strong>（决定物体表面颜色与质感的设置）都加上“算雾”的逻辑。但只要场景一大，漏改一个材质，那个物体就会在浓雾里显得格格不入；想调整雾效逻辑，还得把所有材质全部重改一遍。</p>
@@ -878,9 +1047,14 @@
     <!-- ==================== LAYER 02 ==================== -->
     <section id="layer2" class="layer">
       <div class="prose">
-        <div class="layer-tag">Layer 02 · 数学与常数身世 · 进阶选读</div>
-        <h2>为什么斜角射线必须乘 scale？一步步推出来</h2>
-        <p class="lead">这一层先拆透原书经典的 4 角射线法，再看清为什么本仓库 URP 14 改用逆矩阵法。不记得 3D 相机或三角函数名词很正常——先花 2 分钟扫一眼下面的配图词典。</p>
+        <div class="layer-tag-row">
+          <div class="layer-tag">Layer 02 · 数学与常数身世 · 进阶选读</div>
+          <span class="pipe-badge is-builtin">02-A Built-in</span>
+          <span class="pipe-badge is-urp">02-B URP 14</span>
+          <span class="pipe-badge is-common">02-C 通用合流</span>
+        </div>
+        <h2>深度怎么变 3D 坐标？Built-in 射线法 vs URP 14 逆矩阵法</h2>
+        <p class="lead">这一层严格按管线分成三段：先推透 <strong>02-A Built-in 原书的 4 角射线法</strong>，再看 <strong>02-B URP 14 本仓库为何改用逆矩阵法</strong>，最后在 <strong>02-C 通用合流</strong>算雾浓度与混色。不记得 3D 相机或三角函数名词很正常——先花 2 分钟扫一眼下面的配图词典。</p>
       </div>
 
       <div class="lab-wrap">
@@ -1023,7 +1197,7 @@
         </details>
 
         <div id="paramsBar">
-          <span class="p-label">当前核心前提：</span>
+          <span class="p-label">02-A Built-in 射线法试算前提：</span>
           <span>C = (0, 5, 0)</span>
           <span>forward = (0, 0, 1)</span>
           <span>up = (0, 1, 0)</span>
@@ -1035,9 +1209,19 @@
         </div>
       </div>
 
+      <!-- ==================== ROUTE 2-A: BUILT-IN ==================== -->
+      <div id="route-builtin-math">
       <!-- Step 5 -->
       <div class="prose">
-        <h3>2.1 手电筒照竖直墙：为什么不能用长度 1 的方向直接乘深度？</h3>
+        <div class="route-banner is-builtin">
+          <div class="rb-top">
+            <span class="pipe-badge is-builtin">路线 02-A · Built-in 原书做法</span>
+            <span class="rb-title">4 角射线插值法（《入门精要》经典写法）</span>
+          </div>
+          <p class="rb-desc">对应遗留脚本 <code>FogWithDepthTexture.cs</code> 与旧版 4 顶点四边形全屏后处理；<strong>本仓库 URP 14 不再运行此套代码</strong>，但它是理解斜角视线拉伸的经典几何模型。若想直看 URP 14 现行做法，可先跳至 <a href="#route-urp-math">02-B URP 14 逆矩阵法</a>。</p>
+        </div>
+
+        <h3 class="h3-route"><span>2.1 手电筒照竖直墙：为什么不能用长度 1 的方向直接乘深度？</span><span class="pipe-badge is-builtin">Built-in 原书</span></h3>
         <p>先看下面侧视图：相机在 <code>C</code>，前方 <code>3 m</code> 有一堵竖直墙 <code>z = 3</code>。正中央光线垂直打过去，走的是直角边 <code>3 m</code>；朝下 <code>45°</code> 斜着照过去的光线走的是斜边。</p>
         <p><code>45°</code> 斜向下光线、水平前向线与竖直墙构成等腰直角三角形（两个锐角都是 <code>45°</code>，两条直角边等长：水平 <code>3 m</code>，竖直向下也是 <code>3 m</code>）。按勾股定理 <code>c = √(a² + b²)</code>，斜边长度 = <code>√(3² + 3²) = √18 ≈ 4.243 m</code>。</p>
         <p>如果拿长度为 <code>1</code> 的方向箭头只走 <span class="v-depth">linearDepth = 3 m</span>：先算每走 <code>1 m</code> 斜边能前进多少水平深度：<code>3 ÷ 4.243 ≈ 0.707 m</code>；所以只走 <code>3 m</code> 斜边时，水平前进了 <code>3 × 0.707 ≈ 2.121 m</code>（离 <code>z = 3 m</code> 的墙还差 <code>0.879 m</code>！）。因此，我们需要一根专门校准过的斜向步子，让它<strong>每往前跨出 1 m 垂直深度，斜边刚好拉长到对应倍数</strong>。</p>
@@ -1075,16 +1259,16 @@
           <div class="quiz-fb" data-ok="答对了！直角三角形里斜边永远比直角边长，3 × √2 ≈ 4.243 m。" data-bad="记住：斜边永远长于直角边，3 m 只是垂直距离，斜边需要 √(3²+3²) ≈ 4.243 m。"></div>
         </div>
 
-        <h3>2.2 构造 4 角射线法（第 6 ~ 10 步联动推导）</h3>
-        <p>我们故意把 <code>near = 2 m</code> 而不是 <code>1 m</code>，让 <code>z = 1</code>（基准面）、<code>z = 2</code>（近平面）、<code>z = 3</code>（目标墙）在左图里<strong>三面错开</strong>。改右边代码框里的蓝色数字，左边侧视图和下方 3D 山谷会同步更新。</p>
+        <h3 class="h3-route"><span>2.2 构造 4 角射线法（第 6 ~ 10 步联动推导）</span><span class="pipe-badge is-builtin">Built-in 原书</span></h3>
+        <p>以下 5 步全部对应 Built-in 遗留脚本 <code>FogWithDepthTexture.cs</code>。我们故意把 <code>near = 2 m</code> 而不是 <code>1 m</code>，让 <code>z = 1</code>（基准面）、<code>z = 2</code>（近平面）、<code>z = 3</code>（目标墙）在左图里<strong>三面错开</strong>。改右边代码框里的蓝色数字，左边侧视图和下方 3D 山谷会同步更新。</p>
       </div>
 
       <div class="lab-wrap">
-        <div class="lab" id="lab4">
+        <div class="lab is-builtin" id="lab4">
           <div class="lab-head">
             <div>
-              <div class="lab-title">实验 4｜interpolatedRay × linearDepth：三面错开侧视图 + 真实代码 + 3D 对照</div>
-              <div class="lab-sub">所有小数统一保留 3 位；先完成构造与边界验算，再代入试算点</div>
+              <div class="lab-title">实验 4｜[Built-in 4 角射线法] interpolatedRay × linearDepth：三面错开侧视图 + 原书代码</div>
+              <div class="lab-sub">所有小数统一保留 3 位；先完成构造与边界验算，再代入试算点（URP 14 现行做法见下方 02-B）</div>
             </div>
             <label class="slider-field">
               <span class="v-depth">linearDepth（连走几步）</span>
@@ -1118,7 +1302,7 @@
               <div class="deriv-item">
                 <div class="deriv-head">
                   <span class="deriv-title">第 6 步 · 求近平面半高 halfHeight</span>
-                  <span class="deriv-ref">FogWithDepthTexture.cs · L65</span>
+                  <span class="deriv-ref">[Built-in] FogWithDepthTexture.cs · L65</span>
                 </div>
                 <p><strong>先找直角三角形</strong>：从相机正侧面看，整片视野是顶角为 <code>fov</code> 的等腰三角形（不是直角三角形）。沿正前方 <code>forward</code> 中轴线劈成上下对称两半，上半边是直角三角形 <code>C-M-T</code>（<code>C</code> 相机、<code>M</code> 近平面中心、<code>T</code> 近平面顶边，直角在 <code>M</code>）。</p>
                 <svg class="mini-svg" id="svg_s6" viewBox="0 0 380 128" aria-label="直角三角形 C-M-T"></svg>
@@ -1139,7 +1323,7 @@
               <div class="deriv-item">
                 <div class="deriv-head">
                   <span class="deriv-title">第 7a 步 · 拼出 2D 侧视图下沿向量 corner</span>
-                  <span class="deriv-ref">FogWithDepthTexture.cs · L67</span>
+                  <span class="deriv-ref">[Built-in] FogWithDepthTexture.cs · L67</span>
                 </div>
                 <p>从相机 <code>C</code> 出发，先沿 <code>forward</code> 往前走 <code>near</code> 米（位移 <code>forward × near</code>），再沿 <code>up</code> 向下退 <code>halfHeight</code> 米（减去 <code>up × halfHeight</code>）：</p>
                 <div class="formula-line">corner = forward × near − up × halfHeight</div>
@@ -1150,19 +1334,19 @@
               <div class="deriv-item">
                 <div class="deriv-head">
                   <span class="deriv-title">第 7b 步 · 扩展到 3D 四个角（加上 toRight）</span>
-                  <span class="deriv-ref">FogWithDepthTexture.cs · L66, L69, L75, L79, L83</span>
+                  <span class="deriv-ref">[Built-in] FogWithDepthTexture.cs · L66, L69, L75, L79, L83</span>
                 </div>
                 <p>把上一步的 <code>up × halfHeight</code> 记作 <code>toTop</code>。对于水平方向，<code>aspect = 宽 ÷ 高</code>，分子分母同除以 <code>2</code> 得 <code>aspect = 半宽 ÷ halfHeight</code>，两边同乘 <code>halfHeight</code> 得 <code>半宽 = halfHeight × aspect</code>；再乘 <code>right = (1, 0, 0)</code> 得 <code>toRight = right × 半宽</code>。</p>
                 <svg class="mini-svg" id="svg_s7b" viewBox="0 0 380 120" aria-label="近平面 3D 四角矩形"></svg>
                 <div class="live-readout" id="out_s7b"></div>
-                <p style="font-size:12.5px; color:var(--muted);">后续 Layer 3 末尾「选读彩蛋」复查 L89 Bug 会直接复用这里的 <code>topRight</code>。第 8 ~ 10 步回到 2D 侧视图 <code>corner</code> 继续跟踪。</p>
+                <p style="font-size:12.5px; color:var(--muted);">后续 <a href="#route-builtin-code">Part 3-B（Built-in 遗留脚本对照）</a>复查 L89 Bug 会直接复用这里的 <code>topRight</code>。第 8 ~ 10 步回到 2D 侧视图 <code>corner</code> 继续跟踪。</p>
               </div>
 
               <!-- Step 8 -->
               <div class="deriv-item">
                 <div class="deriv-head">
                   <span class="deriv-title">第 8 步 · 相似三角形求目标斜边长度 scale</span>
-                  <span class="deriv-ref">FogWithDepthTexture.cs · L70</span>
+                  <span class="deriv-ref">[Built-in] FogWithDepthTexture.cs · L70</span>
                 </div>
                 <p>我们要造一根与 <code>corner</code> 同方向、但前向只跨出 <code>z = 1 m</code> 的斜向步子。大直角三角形（底边 <code>near</code>、斜边 <code>|corner|</code>）与小直角三角形（底边 <code>1</code>、斜边 <code>scale</code>）共享 <code>C</code> 处夹角且各有 <code>90°</code>，对应边成比例：<code>scale ÷ 1 = |corner| ÷ near</code>，两边化简得：</p>
                 <svg class="mini-svg" id="svg_s8" viewBox="0 0 380 128" aria-label="大小相似直角三角形"></svg>
@@ -1175,7 +1359,7 @@
               <div class="deriv-item">
                 <div class="deriv-head">
                   <span class="deriv-title">第 9 步 · 合成基准步子 interpolatedRay</span>
-                  <span class="deriv-ref">FogWithDepthTexture.cs · L72–L73</span>
+                  <span class="deriv-ref">[Built-in] FogWithDepthTexture.cs · L72–L73</span>
                 </div>
                 <p>先 <code>Normalize()</code> 除以原长得到长度 <code>1 m</code> 的单位方向 <code>corner / |corner|</code>，再 <code>*= scale</code>（把自身乘以 <code>scale</code>）。代入 <code>scale = |corner| / near</code>，前项分母与后项分子的 <code>|corner|</code> 约去：</p>
                 <div class="formula-line"><span class="v-ray">interpolatedRay</span> = (corner / |corner|) × (|corner| / near) = corner / near</div>
@@ -1191,7 +1375,7 @@
               <div class="deriv-item">
                 <div class="deriv-head">
                   <span class="deriv-title">第 10 步 · 连走 linearDepth 步求 W（及上翘成碗原因）</span>
-                  <span class="deriv-ref">原书 worldPos = _WorldSpaceCameraPos + linearDepth * i.interpolatedRay.xyz</span>
+                  <span class="deriv-ref">[Built-in 原书 Shader] worldPos = _WorldSpaceCameraPos + linearDepth * i.interpolatedRay.xyz</span>
                 </div>
                 <p>每走 1 步 <span class="v-ray">interpolatedRay</span> 沿 <code>forward</code> 前进 <code>1 m</code>，到前方 <span class="v-depth">linearDepth</span> 米的墙需连走 <code>linearDepth ÷ 1 = linearDepth</code> 步。总位移（终点减起点）为 <code>W − C = linearDepth × interpolatedRay</code>，两边同加 <code>C</code>：</p>
                 <div class="formula-line"><span class="v-world">W</span> = C + <span class="v-depth">linearDepth</span> × <span class="v-ray">interpolatedRay</span></div>
@@ -1223,8 +1407,8 @@
 
       <!-- Step 11 -->
       <div class="prose">
-        <h3>2.3 为什么只算 4 个角，中间几百万像素也全对？</h3>
-        <p>经过第 9 步，4 条角射线的 <code>z</code> 分量全为 <code>1</code>（终点全部贴在 <code>z = 1</code> 平面）。显卡光栅化插值时，给 4 个角分配 4 个权重 <code>a0, a1, a2, a3</code>（避开与透视 <code>w</code>、世界点 <code>W</code> 重名），且权重之和恒为 <code>a0 + a1 + a2 + a3 = 1</code>。</p>
+        <h3 class="h3-route"><span>2.3 为什么只算 4 个角，中间几百万像素也全对？</span><span class="pipe-badge is-builtin">Built-in 原书</span></h3>
+        <p>经过第 9 步，4 条角射线的 <code>z</code> 分量全为 <code>1</code>（终点全部贴在 <code>z = 1</code> 平面）。Built-in <code>Graphics.Blit</code> 画出的<strong>4 顶点全屏四边形</strong>在显卡光栅化插值时，会给 4 个角分配 4 个权重 <code>a0, a1, a2, a3</code>（避开与透视 <code>w</code>、世界点 <code>W</code> 重名），且权重之和恒为 <code>a0 + a1 + a2 + a3 = 1</code>。</p>
         <p><strong>一般证明</strong>：插值结果的 <code>z</code> 分量 = <code>a0 × 1 + a1 × 1 + a2 × 1 + a3 × 1 = (a0 + a1 + a2 + a3) × 1 = 1 × 1 = 1</code>。以屏幕中心为例（各 <code>0.25</code>）：<code>0.25 × 1 × 4 = 1.000</code>。</p>
         <svg class="fig-svg" viewBox="0 0 680 120" aria-label="z=1 平面 4 角权重插值">
           <rect x="210" y="20" width="260" height="80" fill="var(--accent-soft)" stroke="var(--amber)" stroke-width="1.8" />
@@ -1236,18 +1420,101 @@
           <text x="340" y="50" text-anchor="middle" fill="var(--ok)" font-size="11.5" font-weight="700">中心：a0=a1=a2=a3=0.25</text>
           <text x="340" y="79" text-anchor="middle" fill="var(--ink)" font-size="11">(0.25+0.25+0.25+0.25) × 1 = 1</text>
         </svg>
+      </div>
+      </div><!-- /#route-builtin-math -->
 
-        <!-- Step 12 -->
-        <h3>2.4 用海拔 W.y 算出 fogFactor 并 lerp 混色</h3>
+      <!-- ==================== ROUTE 2-B: URP 14 ==================== -->
+      <div id="route-urp-math">
+      <!-- Step 13 (moved ahead of merge for clean Built-in -> URP -> Common Merge reading order) -->
+      <div class="prose">
+        <div class="route-banner is-urp">
+          <div class="rb-top">
+            <span class="pipe-badge is-urp">路线 02-B · URP 14 现行做法</span>
+            <span class="rb-title">改用视图投影逆矩阵 VP⁻¹ 法（本仓库实际运行）</span>
+          </div>
+          <p class="rb-desc">前面 2.1 ~ 2.3 的 4 角射线法属于 <strong>Built-in 旧管线</strong>；从这里开始切到 <strong>本仓库 URP 14.0.12 实际运行的路线</strong>（<code>FogWithDepthTextureFeature.cs</code> + <code>Chapter13-FogWithDepthTexture.shader</code>）。</p>
+        </div>
+
+        <h3 class="h3-route"><span>2.4 为什么本仓库 URP 14 放弃 4 角射线、改用逆矩阵法？</span><span class="pipe-badge is-urp">URP 14 现行</span></h3>
+        <div class="callout info">
+          <strong>本步前置小卡（逆矩阵倒带黑盒）</strong><br/>
+          <strong>矩阵</strong>是把一个坐标变成另一个坐标的数字表格；为方便矩阵运算，3D 点会临时补成 4 个数 <code>(x, y, z, w)</code>（<code>w</code> 记录远近缩放）。<code>VP</code> 矩阵由“视图 <code>V</code>（转到相机视角）+ 投影 <code>P</code>（拍扁到屏幕）”合成，先把 3D 点压进<strong>裁剪空间</strong>（裁掉屏幕外部分），再除以 <code>w</code>（<strong>透视除法</strong>）落进<strong>归一化设备坐标 <code>NDC</code></strong>（横纵都在 <code>[-1, 1]</code>；Z 轴因图形接口而异：<code>DX11</code> 为 <code>[0, 1]</code>，<code>OpenGL</code> 为 <code>[-1, 1]</code>）。<strong>视图投影逆矩阵 <code>VP⁻¹</code></strong> 就是倒带黑盒，把屏幕点重新拉回 3D 世界。
+        </div>
+        <p>Built-in 的 4 角射线法强依赖 <strong>4 顶点</strong> 全屏四边形，才能在顶点阶段给 4 个角分别塞入 4 条射线。但在 <strong>URP 14</strong>（Unity 通用渲染管线第 14 版）中，内置全屏绘制工具 <code>Blitter.BlitCameraTexture</code> 画的是 <strong>3 顶点全屏大三角形</strong>；按 <code>OpenGL</code> 约定（UV 原点 <code>(0, 0)</code> 在左下角、<code>(1, 1)</code> 在右上角），三个顶点 UV 为 <code>(0, 0)</code>、<code>(2, 0)</code>、<code>(0, 2)</code>。因为 <code>(1, 1)</code> 正好是 <code>(2, 0)</code> 与 <code>(0, 2)</code> 的中点，连接两者的斜边刚好穿过屏幕右上角，把整个 <code>[0, 1] × [0, 1]</code> 屏幕严严实实盖住——但只有 3 个顶点且 2 个在屏幕外，照搬 Built-in 的 4 顶点判角会丢掉第 4 个角（见 <code>FogWithDepthTextureFeature.cs · L94</code>）。</p>
+        <p>因此本仓库 URP 14 改用<strong>逆矩阵法</strong>：在片元阶段只靠当前单个像素的<strong>视口坐标</strong>（严格落在 <code>[0, 1]</code> 的整屏坐标）与深度值，配合 C# 提前算好的视图投影逆矩阵 <code>VP⁻¹</code>，直接调 <code>ComputeWorldSpacePosition</code> 还原 <code>worldPos</code>，<strong>完全不依赖网格顶点数</strong>，也自动完成了透视几何还原（无需手算 <code>scale</code>）。</p>
+
+        <svg class="fig-svg" viewBox="0 0 680 185" aria-label="Built-in 4顶点四边形 vs URP 14 3顶点全屏大三角形">
+          <!-- Left: Quad -->
+          <text x="165" y="24" text-anchor="middle" fill="var(--warn-hi)" font-size="13" font-weight="700">Built-in 原书：4 顶点四边形</text>
+          <rect x="95" y="55" width="140" height="96" fill="var(--warn-soft)" stroke="var(--warn)" stroke-width="2" />
+          <circle cx="95" cy="55" r="4.5" fill="var(--amber)" /><text x="64" y="52" fill="var(--ink)" font-size="11">(0,1)</text>
+          <circle cx="235" cy="55" r="4.5" fill="var(--amber)" /><text x="242" y="52" fill="var(--ink)" font-size="11">(1,1)</text>
+          <circle cx="95" cy="151" r="4.5" fill="var(--amber)" /><text x="64" y="162" fill="var(--ink)" font-size="11">(0,0)</text>
+          <circle cx="235" cy="151" r="4.5" fill="var(--amber)" /><text x="242" y="162" fill="var(--ink)" font-size="11">(1,0)</text>
+          <text x="165" y="108" text-anchor="middle" fill="var(--muted)" font-size="11">4 角都在屏幕上</text>
+          <!-- Right: Big triangle -->
+          <text x="495" y="24" text-anchor="middle" fill="var(--ok)" font-size="13" font-weight="700">URP 14 现行：3 顶点全屏大三角形</text>
+          <polygon points="395,155 595,155 395,35" fill="var(--ok-soft)" stroke="var(--ok)" stroke-width="2" stroke-dasharray="5 3" />
+          <rect x="395" y="95" width="100" height="60" fill="var(--accent-soft)" stroke="var(--accent-hi)" stroke-width="2" />
+          <circle cx="395" cy="155" r="4.5" fill="var(--ok)" /><text x="364" y="166" fill="var(--ink)" font-size="11">(0,0)</text>
+          <circle cx="595" cy="155" r="4.5" fill="var(--ok)" /><text x="602" y="160" fill="var(--ok)" font-size="11">(2,0) 屏外</text>
+          <circle cx="395" cy="35" r="4.5" fill="var(--ok)" /><text x="404" y="40" fill="var(--ok)" font-size="11">(0,2) 屏外</text>
+          <circle cx="495" cy="95" r="4" fill="var(--cyan)" /><text x="504" y="92" fill="var(--cyan)" font-size="11">(1,1) 斜边中点</text>
+          <text x="445" y="130" text-anchor="middle" fill="var(--ink)" font-size="11">有效屏幕</text>
+        </svg>
+
+        <div class="tbl-scroll">
+        <table class="mini-tbl">
+          <thead>
+            <tr>
+              <th>差异点</th>
+              <th>Built-in 原书做法（02-A）</th>
+              <th>URP 14 现行做法（02-B）</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>全屏网格与入口</td>
+              <td><code>OnRenderImage</code> + 4 顶点四边形</td>
+              <td><code>RendererFeature</code> + <code>Blitter</code> 3 顶点大三角形</td>
+            </tr>
+            <tr>
+              <td>坐标还原方式</td>
+              <td>C# 算 4 角射线 → <code>C + linearDepth × ray</code></td>
+              <td>C# 算 <code>VP⁻¹</code> → <code>ComputeWorldSpacePosition</code></td>
+            </tr>
+            <tr>
+              <td>拿到 <code>W.y</code> 之后</td>
+              <td colspan="2">完全合流：走下方 02-C 同一套高度雾浓度与 <code>lerp</code> 混色公式</td>
+            </tr>
+          </tbody>
+        </table>
+        </div>
+      </div>
+      </div><!-- /#route-urp-math -->
+
+      <!-- ==================== ROUTE 2-C: COMMON MERGE ==================== -->
+      <div id="route-common-math">
+      <!-- Step 12 -->
+      <div class="prose">
+        <div class="route-banner is-common">
+          <div class="rb-top">
+            <span class="pipe-badge is-common">路线 02-C · Built-in &amp; URP 通用合流</span>
+            <span class="rb-title">拿到世界坐标 W.y 后，两套管线公式完全一致</span>
+          </div>
+          <p class="rb-desc">无论前面是用 <strong>02-A（Built-in 射线法）</strong> 还是 <strong>02-B（URP 14 逆矩阵法）</strong> 还原出当前点的世界海拔 <code>W.y</code>（沿用上面实验 4 算出的 <code>W.y</code>），接下来的算雾浓度与 RGB 混色完全相同。</p>
+        </div>
+
+        <h3 class="h3-route"><span>2.5 合流：用海拔 W.y 算出 fogFactor 并 lerp 混色</span><span class="pipe-badge is-common">Built-in &amp; URP 通用</span></h3>
         <p>沿用前文：雾底 <code>fogStart = 1 m</code>、雾顶 <code>fogEnd = 5 m</code>、倍率 <code>fogDensity = 1</code>；<code>fogFactor</code> 就是第 3 步“雾浓度百分比”的 <code>0 ~ 1</code> 小数写法（如 <code>75% = 0.75</code>）。</p>
-        <p>分母（总厚度）写成 <code>span = max(fogEnd - fogStart, 1e-5)</code>（<code>1e-5 = 0.00001</code>），防止 <code>fogEnd = fogStart</code> 时除以 <code>0</code>；若误把 <code>fogEnd</code> 设得比 <code>fogStart</code> 还小，<code>span</code> 被锁在 <code>0.00001</code>，会在 <code>fogEnd</code> 处硬切，不会变成“越高越浓”。分子（下沉深度）写成 <code>fogEnd - W.y</code>，越低分子越大。<strong>边界验算</strong>：<code>W.y = 5</code> → <code>0</code>；<code>W.y = 1</code> → <code>4 ÷ 4 = 1</code>。</p>
+        <p>分母（总厚度）写成 <code>span = max(fogEnd - fogStart, 1e-5)</code>（URP 14 加的防除零保护，<code>1e-5 = 0.00001</code>），防止 <code>fogEnd = fogStart</code> 时除以 <code>0</code>；若误把 <code>fogEnd</code> 设得比 <code>fogStart</code> 还小，<code>span</code> 被锁在 <code>0.00001</code>，会在 <code>fogEnd</code> 处硬切，不会变成“越高越浓”。分子（下沉深度）写成 <code>fogEnd - W.y</code>，越低分子越大。<strong>边界验算</strong>：<code>W.y = 5</code> → <code>0</code>；<code>W.y = 1</code> → <code>4 ÷ 4 = 1</code>。</p>
       </div>
 
       <div class="lab-wrap">
-        <div class="deriv-item" style="max-width:760px; margin:0 auto;">
+        <div class="deriv-item" style="max-width:760px; margin:0 auto; border-left:3px solid var(--cyan);">
           <div class="deriv-head">
-            <span class="deriv-title">第 12 步 · 海拔映射与 RGB 混色口算</span>
-            <span class="deriv-ref">Chapter13-FogWithDepthTexture.shader · L54–L57</span>
+            <span class="deriv-title">第 12 步 · 海拔映射与 RGB 混色口算（通用合流）</span>
+            <span class="deriv-ref">[URP 14] Chapter13-FogWithDepthTexture.shader · L54–L57（Built-in 同公式）</span>
           </div>
           <div class="formula-line"><span class="v-fog">fogFactor</span> = saturate( ((fogEnd − <span class="v-world">W.y</span>) ÷ span) × fogDensity )</div>
           <div class="di-code">
@@ -1267,42 +1534,11 @@
         </div>
       </div>
 
-      <!-- Step 13 -->
-      <div class="prose">
-        <h3>2.5 为什么本仓库 URP 14 改用逆矩阵法而非 4 角射线法？</h3>
-        <div class="callout info">
-          <strong>本步前置小卡（逆矩阵倒带黑盒）</strong><br/>
-          <strong>矩阵</strong>是把一个坐标变成另一个坐标的数字表格；为方便矩阵运算，3D 点会临时补成 4 个数 <code>(x, y, z, w)</code>（<code>w</code> 记录远近缩放）。<code>VP</code> 矩阵由“视图 <code>V</code>（转到相机视角）+ 投影 <code>P</code>（拍扁到屏幕）”合成，先把 3D 点压进<strong>裁剪空间</strong>（裁掉屏幕外部分），再除以 <code>w</code>（<strong>透视除法</strong>）落进<strong>归一化设备坐标 <code>NDC</code></strong>（横纵都在 <code>[-1, 1]</code>；Z 轴因图形接口而异：<code>DX11</code> 为 <code>[0, 1]</code>，<code>OpenGL</code> 为 <code>[-1, 1]</code>）。<strong>视图投影逆矩阵 <code>VP⁻¹</code></strong> 就是倒带黑盒，把屏幕点重新拉回 3D 世界。
-        </div>
-        <p>4 角射线法依赖 <strong>4 顶点</strong> 全屏四边形，才能在顶点阶段给 4 个角分别塞入 4 条射线。但在 <strong>URP 14</strong>（Unity 通用渲染管线第 14 版）中，内置全屏绘制工具 <code>Blitter.BlitCameraTexture</code> 画的是 <strong>3 顶点全屏大三角形</strong>；按 <code>OpenGL</code> 约定（UV 原点 <code>(0, 0)</code> 在左下角、<code>(1, 1)</code> 在右上角），三个顶点 UV 为 <code>(0, 0)</code>、<code>(2, 0)</code>、<code>(0, 2)</code>。因为 <code>(1, 1)</code> 正好是 <code>(2, 0)</code> 与 <code>(0, 2)</code> 的中点，连接两者的斜边刚好穿过屏幕右上角，把整个 <code>[0, 1] × [0, 1]</code> 屏幕严严实实盖住——但只有 3 个顶点且 2 个在屏幕外，照搬 4 顶点判角会丢掉第 4 个角（见 <code>FogWithDepthTextureFeature.cs · L94</code>）。</p>
-        <p>因此本仓库 URP 14 改用<strong>逆矩阵法</strong>：在片元阶段只靠当前单个像素的<strong>视口坐标</strong>（严格落在 <code>[0, 1]</code> 的整屏坐标）与深度值，配合 C# 提前算好的视图投影逆矩阵 <code>VP⁻¹</code>，直接还原 <code>worldPos</code>，<strong>完全不依赖网格顶点数</strong>。</p>
-
-        <svg class="fig-svg" viewBox="0 0 680 185" aria-label="4顶点四边形 vs 3顶点全屏大三角形">
-          <!-- Left: Quad -->
-          <text x="165" y="24" text-anchor="middle" fill="var(--ink)" font-size="13" font-weight="700">旧版：4 顶点四边形</text>
-          <rect x="95" y="55" width="140" height="96" fill="var(--accent-soft)" stroke="var(--accent-hi)" stroke-width="2" />
-          <circle cx="95" cy="55" r="4.5" fill="var(--amber)" /><text x="64" y="52" fill="var(--ink)" font-size="11">(0,1)</text>
-          <circle cx="235" cy="55" r="4.5" fill="var(--amber)" /><text x="242" y="52" fill="var(--ink)" font-size="11">(1,1)</text>
-          <circle cx="95" cy="151" r="4.5" fill="var(--amber)" /><text x="64" y="162" fill="var(--ink)" font-size="11">(0,0)</text>
-          <circle cx="235" cy="151" r="4.5" fill="var(--amber)" /><text x="242" y="162" fill="var(--ink)" font-size="11">(1,0)</text>
-          <text x="165" y="108" text-anchor="middle" fill="var(--muted)" font-size="11">4 角都在屏幕上</text>
-          <!-- Right: Big triangle -->
-          <text x="495" y="24" text-anchor="middle" fill="var(--ink)" font-size="13" font-weight="700">URP 14：3 顶点全屏大三角形</text>
-          <polygon points="395,155 595,155 395,35" fill="var(--warn-soft)" stroke="var(--amber)" stroke-width="2" stroke-dasharray="5 3" />
-          <rect x="395" y="95" width="100" height="60" fill="var(--accent-soft)" stroke="var(--accent-hi)" stroke-width="2" />
-          <circle cx="395" cy="155" r="4.5" fill="var(--amber)" /><text x="364" y="166" fill="var(--ink)" font-size="11">(0,0)</text>
-          <circle cx="595" cy="155" r="4.5" fill="var(--amber)" /><text x="602" y="160" fill="var(--amber)" font-size="11">(2,0) 屏外</text>
-          <circle cx="395" cy="35" r="4.5" fill="var(--amber)" /><text x="404" y="40" fill="var(--amber)" font-size="11">(0,2) 屏外</text>
-          <circle cx="495" cy="95" r="4" fill="var(--ok)" /><text x="504" y="92" fill="var(--ok)" font-size="11">(1,1) 斜边中点</text>
-          <text x="445" y="130" text-anchor="middle" fill="var(--ink)" font-size="11">有效屏幕</text>
-        </svg>
-      </div>
-
       <!-- Optional collapsible Step A: distance fog curves -->
       <div class="lab-wrap">
         <details class="glossary">
           <summary>
-            <span>选读折叠：三种距离雾曲线对照（Linear / Exp / Exp2）</span>
+            <span>选读折叠：三种距离雾曲线对照（Linear / Exp / Exp2 · 通用理论）</span>
             <span class="hint">本仓库 URP 14 仅实现高度雾 · 点击展开</span>
           </summary>
           <div style="margin-top:14px; font-size:14px;">
@@ -1319,20 +1555,55 @@
           </div>
         </details>
       </div>
+      </div><!-- /#route-common-math -->
     </section>
 
     <!-- ==================== LAYER 03 ==================== -->
     <section id="layer3" class="layer">
       <div class="prose">
-        <div class="layer-tag">Layer 03 · 源码对照与实战 · URP 14.0.12</div>
-        <h2>对照本仓库真实代码：点坏一行，看画面怎么崩</h2>
-        <p class="lead">下面全部对齐当前仓库已落地的 URP 14 源码（<code>FogWithDepthTextureFeature.cs</code> 与 <code>Chapter13-FogWithDepthTexture.shader</code>）。先展开扫一眼 Shader 里的内置符号白话。</p>
+        <div class="layer-tag-row">
+          <div class="layer-tag">Layer 03 · 源码对照与实战</div>
+          <span class="pipe-badge is-urp">03-A URP 14 现行源码</span>
+          <span class="pipe-badge is-builtin">03-B Built-in 遗留对照</span>
+        </div>
+        <h2>源码对照：URP 14 现行实现 vs Built-in 遗留脚本</h2>
+        <p class="lead">本层把两套管线的真实文件彻底拆开：先看 <strong>Part 3-A（本仓库实际运行的 URP 14 源码）</strong>，再看 <strong>Part 3-B（仅留作对照的 Built-in 遗留脚本）</strong>。</p>
+
+        <div class="file-strip">
+          <div class="file-card is-urp">
+            <div><span class="pipe-badge is-urp">URP 14 现行 · 实际运行</span></div>
+            <ul>
+              <li><code>FogWithDepthTextureVolume.cs</code>（面板参数）</li>
+              <li><code>FogWithDepthTextureFeature.cs</code>（算 <code>VP⁻¹</code> + Blit）</li>
+              <li><code>Chapter13-FogWithDepthTexture.shader</code>（<code>Frag()</code> 混雾）</li>
+            </ul>
+          </div>
+          <div class="file-card is-builtin">
+            <div><span class="pipe-badge is-builtin">Built-in 遗留 · URP 下不执行</span></div>
+            <ul>
+              <li><code>FogWithDepthTexture.cs</code>（原书 <code>OnRenderImage</code> 4 角射线脚本，含 L89 Bug）</li>
+              <li>原书 Built-in Shader 已原地升级为 URP 14 版本（历史片段见配套 <code>.md</code> 3.1 节）</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== PART 3-A: URP 14 CODE ==================== -->
+      <div id="route-urp-code">
+      <div class="prose">
+        <div class="route-banner is-urp">
+          <div class="rb-top">
+            <span class="pipe-badge is-urp">Part 3-A · URP 14 现行源码</span>
+            <span class="rb-title">本仓库实际运行：Feature + Shader 逐行拆解</span>
+          </div>
+          <p class="rb-desc">以下词汇表、数据流图与逐行破坏实验全部对应当前工程真正跑在 URP 14.0.12 上的代码（逆矩阵法）。</p>
+        </div>
       </div>
 
       <div class="lab-wrap">
         <details class="glossary gloss-compact" open>
           <summary>
-            <span>Layer 3 隐式符号与 Shader 词汇速查（16 项白话）</span>
+            <span>URP 14 隐式符号与 Shader 词汇速查（16 项白话）</span>
             <span class="hint">点击代码行时右栏也会同步提示</span>
           </summary>
           <div class="gloss-grid">
@@ -1358,7 +1629,7 @@
 
       <!-- Step 14 -->
       <div class="prose">
-        <h3>3.1 URP 14 一帧数据流（C# → Blit.hlsl → Frag）</h3>
+        <h3 class="h3-route"><span>3.1 URP 14 一帧数据流（C# → Blit.hlsl → Frag）</span><span class="pipe-badge is-urp">URP 14 现行</span></h3>
         <svg class="fig-svg" viewBox="0 0 680 118" aria-label="URP 14 一帧数据流">
           <rect x="14" y="18" width="184" height="82" rx="8" fill="var(--surface)" stroke="var(--accent-hi)" stroke-width="1.2" />
           <text x="28" y="40" fill="var(--accent-hi)" font-size="11" font-family="var(--mono)" font-weight="700">1. C# (每帧 1 次)</text>
@@ -1378,7 +1649,7 @@
           <text x="512" y="79" fill="var(--muted)" font-size="11">避免同一通道同时读写</text>
         </svg>
 
-        <pre class="diff"><span class="d-ctx">// FogWithDepthTextureFeature.cs · L95–L111（Id 在 L42–L46 预注册）</span>
+        <pre class="diff"><span class="d-ctx">// [URP 14 现行] FogWithDepthTextureFeature.cs · L95–L111（Id 在 L42–L46 预注册）</span>
 <span class="d-ctx">Matrix4x4 gpuProj = GL.GetGPUProjectionMatrix(cameraData.GetProjectionMatrix(), true); // true=渲染到纹理，补齐反转深度与 Y 翻转</span>
 <span class="d-ctx">Matrix4x4 vpInverse = (gpuProj * cameraData.GetViewMatrix()).inverse;                  // 从右到左先 V 后 P，再求逆倒带</span>
 <span class="d-ctx">cmd.SetGlobalMatrix(VPInverseId, vpInverse);                    // → _Chapter13FogVPInverse</span>
@@ -1388,22 +1659,22 @@
 <span class="d-ctx">cmd.SetGlobalFloat(FogEndId, m_Volume.fogEnd.value);            // → _Chapter13FogEnd</span>
 <span class="d-ctx">Blitter.BlitCameraTexture(cmd, cameraColor, m_Temp, m_Material, 0); // 跑 Pass 0 写入中转画布 m_Temp</span>
 <span class="d-ctx">Blitter.BlitCameraTexture(cmd, m_Temp, cameraColor);                // 不传材质，纯拷贝回写上屏</span></pre>
-        <p style="font-size:13.5px; color:var(--muted);">注：用 <code>cmd.SetGlobal*</code> 录进命令流按顺序排队执行；若直接改共享材质属性，同帧连续画游戏画面窗口（<code>Game</code>）与场景编辑窗口（<code>SceneView</code>）时后者会覆盖前者。</p>
+        <p style="font-size:13.5px; color:var(--muted);">注：URP 14 用 <code>cmd.SetGlobal*</code> 录进命令流按顺序排队执行（区别于 Built-in 的 <code>material.Set*</code>）；若直接改共享材质属性，同帧连续画游戏画面窗口（<code>Game</code>）与场景编辑窗口（<code>SceneView</code>）时后者会覆盖前者。</p>
 
         <!-- Step 15 -->
-        <h3>3.2 URP 14 Frag() 逐行源码实验室</h3>
+        <h3 class="h3-route"><span>3.2 URP 14 Frag() 逐行源码实验室</span><span class="pipe-badge is-urp">URP 14 现行</span></h3>
         <div class="callout info">
-          <strong>关键对比：为什么 L28 用 <code>input.texcoord</code>，而 L33 / L50 要重新算 <code>viewportUV</code>？</strong><br/>
-          · <strong>L28 采原画 <code>_BlitTexture</code></strong>：因底层贴图池只扩不缩，动态分辨率 80%（<code>_BlitScaleBias.xy = (0.8, 0.8)</code>）下有效画面只占 <code>[0, 0.8]</code> 内框，必须传已缩放的 <code>input.texcoord</code>（中心 <code>(0.4, 0.4)</code>）才不会采到右侧/上侧留白区。<br/>
+          <strong>URP 14 关键对比：为什么 L28 用 <code>input.texcoord</code>，而 L33 / L50 要重新算 <code>viewportUV</code>？</strong><br/>
+          · <strong>L28 采原画 <code>_BlitTexture</code></strong>：因 URP 底层贴图池只扩不缩，动态分辨率 80%（<code>_BlitScaleBias.xy = (0.8, 0.8)</code>）下有效画面只占 <code>[0, 0.8]</code> 内框，必须传已缩放的 <code>input.texcoord</code>（中心 <code>(0.4, 0.4)</code>）才不会采到右侧/上侧留白区。<br/>
           · <strong>L33 / L50 采深度与反推坐标</strong>：<code>ComputeWorldSpacePosition</code> 要求<strong>严格 <code>[0, 1]</code> 整屏视口坐标</strong>，把 <code>(0.5, 0.5)</code> 当屏幕正中心（NDC <code>(0, 0)</code>）；<code>SampleSceneDepth</code> 按 URP 14 契约同样接收 <code>[0, 1]</code> 视口坐标。若误传 <code>(0.4, 0.4)</code>，深度采样与世界坐标反推会<strong>整体偏左下</strong>。
         </div>
       </div>
 
       <div class="lab-wrap">
-        <div class="lab" id="lab6">
+        <div class="lab is-urp" id="lab6">
           <div class="lab-head">
             <div>
-              <div class="lab-title">实验 6｜Chapter13-FogWithDepthTexture.shader · L24–L59 逐行对照与破坏现场</div>
+              <div class="lab-title">实验 6｜[URP 14 现行] Chapter13-FogWithDepthTexture.shader · L24–L59 逐行对照与破坏现场</div>
               <div class="lab-sub">点击左边任意一行查看实时值；点顶部“坏掉”按钮看右边 3D 山谷如何崩坏</div>
             </div>
             <div class="btn-group">
@@ -1439,43 +1710,56 @@
           </div>
         </div>
       </div>
+      </div><!-- /#route-urp-code -->
 
-      <!-- Optional Easter Egg: L89 Bug -->
+      <!-- ==================== PART 3-B: BUILT-IN LEGACY CODE ==================== -->
+      <div id="route-builtin-code">
+      <div class="prose">
+        <div class="route-banner is-builtin">
+          <div class="rb-top">
+            <span class="pipe-badge is-builtin">Part 3-B · Built-in 遗留脚本对照</span>
+            <span class="rb-title">仅作原书 4 角射线法对照（URP 14 不会执行此脚本）</span>
+          </div>
+          <p class="rb-desc">下方内容与 URP 14 现行实现无关，专门拆解仓库保留的原书 Built-in 脚本 <code>FogWithDepthTexture.cs</code> 中的 L89 笔误，呼应前面 <a href="#route-builtin-math">02-A（Built-in 4 角射线法）</a>。</p>
+        </div>
+        <h3 class="h3-route"><span>3.3 Built-in 遗留脚本的真实 Bug（FogWithDepthTexture.cs · L89）</span><span class="pipe-badge is-builtin">Built-in 原书 · 不执行</span></h3>
+      </div>
+
       <div class="lab-wrap">
-        <details class="glossary" open>
-          <summary>
-            <span>选读彩蛋：仓库遗留 Built-in 脚本的真实 Bug（FogWithDepthTexture.cs · L89）</span>
-            <span class="hint">URP 14 不再调用此脚本 · 仅作原理对照</span>
-          </summary>
-          <div style="margin-top:14px;">
-            <p style="font-size:14px; margin-bottom:10px;">仓库保留的原书 Built-in 脚本里，<code>frustumCorners</code> 是打包 4 条角射线的 <code>Matrix4x4</code>，<code>SetRow(行号, 向量)</code> 把一条向量写进对应行。第 89 行少写了字母 <code>p</code>——把 <code>topRight</code> 写成了 <code>toRight</code>。沿用 Layer 2 数字（<code>near = 2</code>），正确 <code>topRight</code> 校准后是 <code>(3, 2, 2) ÷ 2 = (1.5, 1, 1)</code>；错写成的 <code>toRight</code> 是 <code>(3, 0, 0)</code>——前向 <code>z = 0</code>（完全不往前推进）、<code>y = 0</code>（失去向上偏移）、且未除以 <code>near</code> 做基准缩放，导致<strong>右上象限塌陷最严重（并随权重 <code>a2</code> 向其余内部衰减波及）</strong>。</p>
-            <pre class="diff"><span class="d-ctx">L87  frustumCorners.SetRow(0, bottomLeft);   // (-1.5, -1, 1)</span>
+        <div class="lab is-builtin" id="lab7">
+          <div class="lab-head">
+            <div>
+              <div class="lab-title">实验 7｜[Built-in 遗留] FogWithDepthTexture.cs · L89 少写字母 p 导致的右上角塌陷</div>
+              <div class="lab-sub">URP 14 不调用 OnRenderImage · 仅用于复现原书 4 角射线法的插值畸变</div>
+            </div>
+            <div class="btn-group">
+              <button class="btn is-active" id="l7_fix">修复后：SetRow(2, topRight)</button>
+              <button class="btn is-danger" id="l7_bug">当前代码：SetRow(2, toRight)</button>
+            </div>
+          </div>
+          <p style="font-size:14px; margin:0 0 12px;">仓库保留的原书 Built-in 脚本里，<code>frustumCorners</code> 是打包 4 条角射线的 <code>Matrix4x4</code>，<code>SetRow(行号, 向量)</code> 把一条向量写进对应行。第 89 行少写了字母 <code>p</code>——把 <code>topRight</code> 写成了 <code>toRight</code>。沿用 02-A 的数字（<code>near = 2</code>），正确 <code>topRight</code> 校准后是 <code>(3, 2, 2) ÷ 2 = (1.5, 1, 1)</code>；错写成的 <code>toRight</code> 是 <code>(3, 0, 0)</code>——前向 <code>z = 0</code>（完全不往前推进）、<code>y = 0</code>（失去向上偏移）、且未除以 <code>near</code> 做基准缩放，导致<strong>右上象限塌陷最严重（并随权重 <code>a2</code> 向其余内部衰减波及）</strong>。</p>
+          <pre class="diff"><span class="d-ctx">// [Built-in 遗留脚本] Assets/Scripts/Chapter13/FogWithDepthTexture.cs · L87–L90</span>
+<span class="d-ctx">L87  frustumCorners.SetRow(0, bottomLeft);   // (-1.5, -1, 1)</span>
 <span class="d-ctx">L88  frustumCorners.SetRow(1, bottomRight);  // ( 1.5, -1, 1)</span>
 <span class="d-del">L89  frustumCorners.SetRow(2, toRight);      // Bug：(3, 0, 0)，z=0 且少 p！</span>
 <span class="d-add">L89  frustumCorners.SetRow(2, topRight);     // 修复：(1.5, 1, 1)</span>
 <span class="d-ctx">L90  frustumCorners.SetRow(3, topLeft);      // (-1.5,  1, 1)</span></pre>
-            <div class="ctrl-row" style="margin-top:12px;">
-              <div class="btn-group">
-                <button class="btn is-active" id="l7_fix">修复后：SetRow(2, topRight)</button>
-                <button class="btn is-danger" id="l7_bug">当前代码：SetRow(2, toRight)</button>
-              </div>
+          <div class="two-col" style="margin-top:12px;">
+            <div class="stage-panel">
+              <canvas id="l7_grid" width="320" height="200"></canvas>
+              <div class="stage-cap">4 角射线插值网格（0=左下 · 1=右下 · 2=右上 · 3=左上）</div>
             </div>
-            <div class="two-col">
-              <div class="stage-panel">
-                <canvas id="l7_grid" width="320" height="200"></canvas>
-                <div class="stage-cap">4 角射线插值网格（0=左下 · 1=右下 · 2=右上 · 3=左上）</div>
-              </div>
-              <div class="stage-panel">
-                <canvas id="l7_3d" width="320" height="200"></canvas>
-                <div class="stage-cap" id="l7_cap">修复后：4 条角射线构成对称矩形，左右山坡与两座塔雾线水平对齐。</div>
-              </div>
+            <div class="stage-panel">
+              <canvas id="l7_3d" width="320" height="200"></canvas>
+              <div class="stage-cap" id="l7_cap">修复后：4 条角射线构成对称矩形，左右山坡与两座塔雾线水平对齐。</div>
             </div>
           </div>
-        </details>
+        </div>
       </div>
+      </div><!-- /#route-builtin-code -->
 
       <div class="prose" style="margin-top:24px;">
-        <p style="font-size:14px; color:var(--muted);">如需查看 URP 14 完整迁移差异、避坑表与 Inspector 手动配置清单，请阅读配套笔记：<a href="Chapter13-FogWithDepthTexture.md">Chapter13-FogWithDepthTexture.md</a>。</p>
+        <p style="font-size:14px; color:var(--muted);">如需查看 Built-in 与 URP 14 全链路差异总表、4 个迁移避坑与知乎原文对比，请阅读配套笔记：<a href="Chapter13-FogWithDepthTexture.md">Chapter13-FogWithDepthTexture.md</a>。</p>
       </div>
     </section>
   </main>
