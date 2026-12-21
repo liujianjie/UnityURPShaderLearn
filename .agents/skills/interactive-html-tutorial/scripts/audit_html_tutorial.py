@@ -91,17 +91,41 @@ def scan_teaching_contract(html_file: pathlib.Path, allow_migration: bool = Fals
         if not has_code_ref:
             errs.append("DERIV_MISSING_CODE_LINK: found .deriv-item math cards without source file + line-number references (e.g. Foo.cs · L65)")
 
-    # 4. Warn if a single .lab packs > 4 range sliders (control overload)
-    for idx, m in enumerate(re.finditer(r'class="[^"]*\blab\b[^"]*"', body_only), start=1):
-        chunk = body_only[m.start():m.start() + 6000]
-        next_lab = chunk.find('class="lab"', 20)
-        if next_lab != -1:
-            chunk = chunk[:next_lab]
+    # 4. Warn if a static .lab (without a stepper) packs too many sliders/controls/diagrams
+    lab_matches = list(re.finditer(r'class=["\'](?:[^"\']*\s)?lab(?:\s[^"\']*)?["\']', body_only))
+    for idx, m in enumerate(lab_matches, start=1):
+        end = lab_matches[idx].start() if idx < len(lab_matches) else min(len(body_only), m.start() + 9000)
+        chunk = body_only[m.start():end]
+        # Stop at the next closing </section> or next prose heading so sibling <details> SVGs aren't counted
+        stop_pos = len(chunk)
+        for marker in ('</section>', 'class="prose"', 'class="dict"'):
+            pos = chunk.find(marker, 20)
+            if pos != -1 and pos < stop_pos:
+                stop_pos = pos
+        chunk = chunk[:stop_pos]
         n_ranges = len(re.findall(r'type=["\']range["\']', chunk))
         if n_ranges > 4:
             warns.append(f"TOO_MANY_SLIDERS_IN_LAB #{idx}: {n_ranges} range sliders in one lab (prefer 1-2 per lab)")
+        has_stepper = any(k in chunk for k in ('role="tablist"', "nm-stepper", "step-guide"))
+        if not has_stepper:
+            n_visuals = len(re.findall(r"<(?:svg|canvas)\b", chunk, flags=re.IGNORECASE))
+            n_groups = len(re.findall(r'class="[^"]*\bbtn-group\b[^"]*"|role=["\']group["\']', chunk))
+            # Avoid double-counting btn-group that also carries role="group"
+            n_groups -= len(re.findall(r'class="[^"]*\bbtn-group\b[^"]*"[^>]*role=["\']group["\']|role=["\']group["\'][^>]*class="[^"]*\bbtn-group\b[^"]*"', chunk))
+            if n_visuals > 3 or (n_ranges + n_groups) > 4:
+                warns.append(
+                    f"COGNITIVE_OVERLOAD_IN_LAB #{idx}: static lab has {n_visuals} visuals and {n_ranges + n_groups} control groups (split into a stepper or separate labs)"
+                )
 
-    # 5. Warn on hand-waving jump words in visible text
+    # 5. Warn on wall-of-text <li> items (> 120 visible chars)
+    for idx, m in enumerate(re.finditer(r"<li\b[^>]*>(.*?)</li>", body_only, flags=re.IGNORECASE | re.DOTALL), start=1):
+        li_txt = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", m.group(1))).strip()
+        if len(li_txt) > 120:
+            warns.append(
+                f"WALL_OF_TEXT_IN_LIST #{idx}: <li> has {len(li_txt)} chars (split into short cards or a diagram)"
+            )
+
+    # 6. Warn on hand-waving jump words in visible text
     plain_body = re.sub(r"<[^>]+>", " ", body_only)
     jump_hits = sorted(set(JUMP_WORDS_RE.findall(plain_body)))
     if jump_hits:
