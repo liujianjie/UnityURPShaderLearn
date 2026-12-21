@@ -2,14 +2,14 @@
 
 一句话先给结论：**卡通风格渲染把写实连续光影拆成“两遍绘制 + 三步切分”——用一个只画背面并略微外扩（且把观察空间 `normalVS.z` 压为 `-0.5` 防戳破正面）的纯色壳套出轮廓线，再用半兰伯特映射配合 1D Ramp 色卡把明暗切成硬朗色块，并用 `fwidth(spec)` 自适应抗锯齿的 `smoothstep` 画出硬边高光；迁移到 URP 14 时，须把两个 Pass 的 `LightMode` 分别设为白名单内的 `UniversalForward` 与 `SRPDefaultUnlit`（或用自定义标签 + `RenderObjects` Feature 集中调度），并改用 `CBUFFER_START(UnityPerMaterial)` 与 `GetMainLight(shadowCoord)`。**
 
-> 参考说明：本笔记基于本仓库 [Chapter14-ToonShading.shader](../Assets/Shaders/Chapter14/Chapter14-ToonShading.shader)（Built-in 原书代码）、材质 [ToonShadingMat.mat](../Assets/Materials/Chapter14/ToonShadingMat.mat)（引用 `Ramp_Texture0.psd`，`_Outline = 0.04`，`_SpecularScale = 0.0268`，`_Color = (0.94, 0.82, 0.64)`）以及本仓库环境 **Unity 2022.3 + URP 14.0.12**（`Packages/manifest.json` L8）整理核对。
+> 参考说明：本笔记对应本仓库已原地迁移为 **Unity 2022.3 + URP 14.0.12**（`Packages/manifest.json` L8）的 [Chapter14-ToonShading.shader](../Assets/Shaders/Chapter14/Chapter14-ToonShading.shader)、材质 [ToonShadingMat.mat](../Assets/Materials/Chapter14/ToonShadingMat.mat)（引用 `Ramp_Texture0.psd`，`_Outline = 0.04`，`_SpecularScale = 0.0268`，`_Color = (0.94, 0.82, 0.64)`）以及场景 [Scene_14_1卡通风格的渲染.unity](../Assets/Scenes/Chapter14/Scene_14_1卡通风格的渲染.unity)。
 >
 > *(注：提问附带的知乎专栏链接 `zhuanlan.zhihu.com/p/576002602` 访问时触发了知乎登录/安全验证，本文未绕过验证，而是直接结合仓库源码与 URP 14 现行架构讲透卡通渲染底层原理与迁移机制。)*
 >
 > **读前先分清：Built-in 原书做法与 URP 14 现行做法在哪分叉、在哪合流？**
 > - **分叉点**：
 >   1. **双 Pass 调度标签**：**【Built-in 原书】**描边 Pass 不写 `LightMode`、主体 Pass 写 `"LightMode"="ForwardBase"`；**【URP 14 现行】**`DrawObjectsPass` 只认 `SRPDefaultUnlit` / `UniversalForward` / `UniversalForwardOnly` 白名单（`DrawObjectsPass.cs` L133），主体须写 `UniversalForward`，描边须写 `SRPDefaultUnlit`（或自定义工牌配 `RenderObjects` Feature 集中调度）。
->   2. **空间变换与光照宏**：**【Built-in 原书】**用 `UNITY_MATRIX_MV` / `UNITY_MATRIX_IT_MV` 与 `UNITY_LIGHT_ATTENUATION`；**【URP 14 现行】**改用 `TransformObjectToWorld` + `TransformWorldToView` / `TransformObjectToWorldNormal` + `TransformWorldToViewDir` / `TransformWViewToHClip`、`GetMainLight(shadowCoord)` 与 `CBUFFER_START(UnityPerMaterial)`（保 SRP Batcher 合批），并补齐 `ShadowCaster` 与 `DepthNormals` Pass。
+>   2. **空间变换与光照宏**：**【Built-in 原书】**用 `UNITY_MATRIX_MV` / `UNITY_MATRIX_IT_MV` 与 `UNITY_LIGHT_ATTENUATION`；**【URP 14 现行】**改用 `TransformObjectToWorld` + `TransformWorldToView` / `TransformObjectToWorldNormal` + `TransformWorldToViewDir` / `TransformWViewToHClip`、`GetMainLight(shadowCoord)` 与共享 `CBUFFER_START(UnityPerMaterial)`（保 SRP Batcher 合批），并补齐内联 `ShadowCaster`、`DepthOnly` 与 `DepthNormals` Pass。
 > - **合流点**：进入计算后，**观察空间压负 `normal.z = -0.5` 外扩、半兰伯特 `(N·L×0.5+0.5)×atten` 查 `_Ramp`、以及 `fwidth` 抗锯齿硬边高光（【通用】）**的数学与视觉原理完全一致。
 
 ```mermaid
@@ -112,7 +112,7 @@ flowchart LR
 
 ### A. 为什么观察空间外扩必须写 `normal.z = -0.5f` 并重新归一化？
 
-对照 [Chapter14-ToonShading.shader](../Assets/Shaders/Chapter14/Chapter14-ToonShading.shader#L50-L57)（顶点着色器）：
+对照 Built-in 原书写法（现已原地迁移，URP 14 对应位置见 [Chapter14-ToonShading.shader](../Assets/Shaders/Chapter14/Chapter14-ToonShading.shader#L74-L87)）：
 
 ```hlsl
 float4 pos = mul(UNITY_MATRIX_MV, v.vertex);
@@ -128,7 +128,7 @@ o.pos = mul(UNITY_MATRIX_P, pos);
 
 ### B. 半兰伯特映射、`atten` 乘法与 `float2(diff, diff)` 的来历
 
-对照 [Chapter14-ToonShading.shader](../Assets/Shaders/Chapter14/Chapter14-ToonShading.shader#L135-L142)（片元着色器）：
+对照 [Chapter14-ToonShading.shader](../Assets/Shaders/Chapter14/Chapter14-ToonShading.shader#L153-L157)（片元着色器）：
 
 - `dot(N, L)` 范围 `[-1, 1]`（跨度 `2`）而贴图横坐标 `u` 只收 `[0, 1]`（跨度 `1`）：先 `× 0.5` 压缩至 `[-0.5, +0.5]`，再 `+ 0.5` 平移至 `[0, 1]`。
 - **固定试算微背光点 `dot(N, L) = -0.20`**：
@@ -139,7 +139,7 @@ o.pos = mul(UNITY_MATRIX_P, pos);
 
 ### C. 高光圆盘、`fwidth` 自适应抗锯齿与 `step(0.0001, _SpecularScale)`
 
-对照 [Chapter14-ToonShading.shader](../Assets/Shaders/Chapter14/Chapter14-ToonShading.shader#L145-L148)：
+对照 [Chapter14-ToonShading.shader](../Assets/Shaders/Chapter14/Chapter14-ToonShading.shader#L162-L165)：
 
 1. **圆盘移项**：高光中心 `spec = dot(N, H) = 1.0`。截取 `spec > 1 - _SpecularScale` 移项记作 `specOffset = spec + _SpecularScale - 1 > 0`。设 `spec = 0.960, _SpecularScale = 0.05`，门槛 `0.950`，`specOffset = +0.010`。
 2. **`halfBand = fwidth(spec) * 2.0` 的像素宽推导**：`smoothstep(-halfBand, +halfBand, specOffset)` 总宽为 `2 × halfBand = 4 × fwidth(spec)`。因 `_SpecularScale - 1` 为常数故 `ΔspecOffset = Δspec`；横/竖边界占 **`4` 像素**，`45°` 斜边界垂直方向变化率为 $\frac{\sqrt{2}}{2}\text{fwidth} \approx 0.707\text{fwidth}$，故占 `4√2 ≈ 5.66` 像素——不管拉近拉远始终锁在少数几个柔和抗锯齿像素。
@@ -160,182 +160,32 @@ o.pos = mul(UNITY_MATRIX_P, pos);
 
 ## 第三层：源码对照与 URP 14 工程避坑（写代码时再看）
 
-### 3.1 Built-in 原书源码关键片段（[Chapter14-ToonShading.shader](../Assets/Shaders/Chapter14/Chapter14-ToonShading.shader)）
+### 3.1 Built-in 原书 → URP 14.0.12 已落地 Pass 对照
 
-- **L46–L59**：Pass 1（无 `LightMode`，`Cull Front`）观察空间法线外扩描边；
-- **L135–L151**：Pass 2（`ForwardBase`，`Cull Back`）半兰伯特 + `_Ramp` + `fwidth` 抗锯齿高光 + `step(0.0001, _SpecularScale)`。
+仓库文件 [Chapter14-ToonShading.shader](../Assets/Shaders/Chapter14/Chapter14-ToonShading.shader) 已保留原 Shader 名称、GUID（`34b42a0b41833d94f91e7d4b7bf06d8e`）与全部 7 个材质属性名原地升级为 URP 14.0.12（`ToonShadingMat.mat` 与 `Scene_14_1` 可直接复用）：
 
-### 3.2 URP 14.0.12 完整规范参考实现（不修改仓库原 Built-in 文件，可直接新建 `.shader` 使用）
+| Pass | 原书 Built-in | 已落地 URP 14（行号） | 关键变化 |
+| --- | --- | --- | --- |
+| `Outline` | 无 `LightMode` + `UNITY_MATRIX_IT_MV` | `SRPDefaultUnlit`（[L47-L96](../Assets/Shaders/Chapter14/Chapter14-ToonShading.shader#L47-L96)） | `TransformObjectToWorldNormal` + `TransformWorldToViewDir`，`normalVS.z = -0.5`（L84） |
+| `ForwardLit` | `ForwardBase` + `UNITY_LIGHT_ATTENUATION` | `UniversalForward`（[L99-L170](../Assets/Shaders/Chapter14/Chapter14-ToonShading.shader#L99-L170)） | `GetMainLight(shadowCoord)` + `SampleSH` + `float` `fwidth` 防闪烁（L162-L164） |
+| `ShadowCaster` | `FallBack Off`（无投影） | 内联 `ShadowCaster`（[L173-L236](../Assets/Shaders/Chapter14/Chapter14-ToonShading.shader#L173-L236)） | 共享 `UnityPerMaterial`；`_LightDirection` / `_LightPosition` 放 CBUFFER 外 |
+| `DepthOnly` | 无 | 内联 `DepthOnly`（[L239-L274](../Assets/Shaders/Chapter14/Chapter14-ToonShading.shader#L239-L274)） | 写入 `_CameraDepthTexture`（`ColorMask R`） |
+| `DepthNormals` | 无 | 内联 `DepthNormals`（[L277-L326](../Assets/Shaders/Chapter14/Chapter14-ToonShading.shader#L277-L326)） | 兼容 `_GBUFFER_NORMALS_OCT` 八面体编码，供 SSAO 与 Chapter 13.4 读取 |
 
-```hlsl
-Shader "Unity Shaders Book/Chapter 14/Toon Shading (URP)"
-{
-    Properties
-    {
-        _Color ("Color Tint", Color) = (1, 1, 1, 1)
-        _MainTex ("Main Tex", 2D) = "white" {}
-        _Ramp ("Ramp Texture", 2D) = "white" {}
-        _Outline ("Outline", Range(0, 1)) = 0.04
-        _OutlineColor ("Outline Color", Color) = (0, 0, 0, 1)
-        _Specular ("Specular", Color) = (1, 1, 1, 1)
-        _SpecularScale ("Specular Scale", Range(0, 0.1)) = 0.0268
-    }
+### 3.2 已落地核心实现要点（[Chapter14-ToonShading.shader](../Assets/Shaders/Chapter14/Chapter14-ToonShading.shader)）
 
-    SubShader
-    {
-        Tags { "RenderPipeline" = "UniversalPipeline" "RenderType" = "Opaque" "Queue" = "Geometry" }
+1. **共享常量块（[L23-L42](../Assets/Shaders/Chapter14/Chapter14-ToonShading.shader#L23-L42)）**：全部 5 个 Pass 共用 `HLSLINCLUDE` 中的 `CBUFFER_START(UnityPerMaterial)`；`_Ramp` 标记 `[NoScaleOffset]` 且导入设置必须为 `Clamp`。
+2. **双 Pass 白名单与外扩（[L47-L96](../Assets/Shaders/Chapter14/Chapter14-ToonShading.shader#L47-L96)）**：`SRPDefaultUnlit` + `Cull Front` 观察空间压 `normalVS.z = -0.5` 外扩，无需额外 C# `RendererFeature`。
+3. **主体光照与抗锯齿高光（[L140-L168](../Assets/Shaders/Chapter14/Chapter14-ToonShading.shader#L140-L168)）**：`GetMainLight(shadowCoord)` 取阴影衰减，`dot(N, L) * 0.5h + 0.5h` 查 `_Ramp`，高光用 `float` 精度算 `max(fwidth(spec) * 2.0, 1e-5)` 与 `step(0.0001, _SpecularScale)`。
+4. **内联辅助 Pass 替代 `UsePass`（[L173-L326](../Assets/Shaders/Chapter14/Chapter14-ToonShading.shader#L173-L326)）**：完整实现 `ShadowCaster`、`DepthOnly` 与 `DepthNormals`（含 `_CASTING_PUNCTUAL_LIGHT_SHADOW`、`UNITY_REVERSED_Z` 钳制与 `_GBUFFER_NORMALS_OCT` 编码），确保整个 Shader **100% SRP Batcher 兼容**。
 
-        HLSLINCLUDE
-        #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
-        #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
-
-        // SRP Batcher 硬约束：两个绘制 Pass 须共享完全一致的 UnityPerMaterial 常量块布局，
-        // 否则引擎无法合批，甚至报 SRP Batcher 不兼容。
-        CBUFFER_START(UnityPerMaterial)
-            half4 _Color;
-            float4 _MainTex_ST;
-            float _Outline;
-            half4 _OutlineColor;
-            half4 _Specular;
-            half _SpecularScale;
-        CBUFFER_END
-
-        TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex);
-        TEXTURE2D(_Ramp);    SAMPLER(sampler_Ramp);
-        ENDHLSL
-
-        // Pass 1：轮廓线（使用 URP 14 白名单标签 SRPDefaultUnlit，免写 C# RendererFeature 即可执行）
-        Pass
-        {
-            Name "Outline"
-            Tags { "LightMode" = "SRPDefaultUnlit" }
-            Cull Front
-            ZWrite On
-            ZTest LEqual
-
-            HLSLPROGRAM
-            #pragma vertex vert
-            #pragma fragment frag
-
-            struct Attributes
-            {
-                float4 positionOS : POSITION;
-                float3 normalOS   : NORMAL;
-            };
-            struct Varyings
-            {
-                float4 positionCS : SV_POSITION;
-            };
-
-            Varyings vert(Attributes input)
-            {
-                Varyings output;
-                float3 posWS = TransformObjectToWorld(input.positionOS.xyz);
-                float3 posVS = TransformWorldToView(posWS);
-
-                // TransformObjectToWorldNormal 内部在非均匀缩放下自动使用逆转置矩阵；
-                // View 矩阵为刚体正交变换，可直接用 TransformWorldToViewDir 转入观察空间。
-                float3 normalWS = TransformObjectToWorldNormal(input.normalOS);
-                float3 normalVS = TransformWorldToViewDir(normalWS, true);
-
-                // 强压远离相机的 -Z，防凹槽/平滑法线朝前的背面外扩后戳破正面（如 z=-4.05 变 -3.93 盖住 -4.00）
-                normalVS.z = -0.5;
-                posVS += normalize(normalVS) * _Outline;
-
-                output.positionCS = TransformWViewToHClip(posVS);
-                return output;
-            }
-
-            half4 frag(Varyings input) : SV_Target
-            {
-                return half4(_OutlineColor.rgb, 1.0h);
-            }
-            ENDHLSL
-        }
-
-        // Pass 2：卡通主体光照
-        Pass
-        {
-            Name "ForwardLit"
-            Tags { "LightMode" = "UniversalForward" }
-            Cull Back
-
-            HLSLPROGRAM
-            #pragma vertex vert
-            #pragma fragment frag
-            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
-            #pragma multi_compile _ _SHADOWS_SOFT
-
-            struct Attributes
-            {
-                float4 positionOS : POSITION;
-                float3 normalOS   : NORMAL;
-                float2 uv         : TEXCOORD0;
-            };
-            struct Varyings
-            {
-                float4 positionCS : SV_POSITION;
-                float2 uv         : TEXCOORD0;
-                float3 normalWS   : TEXCOORD1;
-                float3 positionWS : TEXCOORD2;
-            };
-
-            Varyings vert(Attributes input)
-            {
-                Varyings output;
-                VertexPositionInputs posInputs = GetVertexPositionInputs(input.positionOS.xyz);
-                output.positionCS = posInputs.positionCS;
-                output.positionWS = posInputs.positionWS;
-                output.normalWS = TransformObjectToWorldNormal(input.normalOS);
-                output.uv = TRANSFORM_TEX(input.uv, _MainTex);
-                return output;
-            }
-
-            half4 frag(Varyings input) : SV_Target
-            {
-                half3 normalWS = NormalizeNormalPerPixel(input.normalWS);
-                float4 shadowCoord = TransformWorldToShadowCoord(input.positionWS);
-                Light mainLight = GetMainLight(shadowCoord);
-
-                half3 lightDirWS = normalize(mainLight.direction);
-                half3 viewDirWS = normalize(GetCameraPositionWS() - input.positionWS);
-                half3 halfDirWS = normalize(lightDirWS + viewDirWS);
-
-                half3 albedo = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv).rgb * _Color.rgb;
-                half3 ambient = SampleSH(normalWS) * albedo;
-
-                half atten = mainLight.distanceAttenuation * mainLight.shadowAttenuation;
-                half diff = (dot(normalWS, lightDirWS) * 0.5h + 0.5h) * atten;
-                half3 ramp = SAMPLE_TEXTURE2D(_Ramp, sampler_Ramp, float2(diff, 0.5)).rgb;
-                half3 diffuse = mainLight.color * albedo * ramp;
-
-                // 用 float 算 spec/fwidth 可避免移动端 half 精度下边缘闪烁抖动
-                float spec = dot(normalWS, halfDirWS);
-                float w = max(fwidth(spec) * 2.0, 1e-5);
-                half specMask = (half)(smoothstep(-w, w, spec + _SpecularScale - 1.0) * step(0.0001, _SpecularScale));
-                half3 specular = _Specular.rgb * specMask;
-
-                return half4(ambient + diffuse + specular, 1.0h);
-            }
-            ENDHLSL
-        }
-
-        // 投影 Pass：缺少则角色无法投射实时阴影（复用官方标准实现最省心）
-        UsePass "Universal Render Pipeline/Lit/ShadowCaster"
-        // 法线深度 Pass：供 Chapter 13.4 屏幕边缘检测或 SSAO 正确读取该物体法线
-        UsePass "Universal Render Pipeline/Lit/DepthNormals"
-    }
-
-    FallBack "Hidden/Universal Render Pipeline/FallbackError"
-}
-```
-
-### 3.3 URP 14 工程避坑清单（7 条）
+### 3.3 URP 14 工程避坑清单（8 条）
 
 1. **双 Pass 描边凭空消失**：确认 Pass 1 的 `LightMode` 设为 `SRPDefaultUnlit`（或自定义工牌配 `RenderObjects` Feature），Pass 2 为 `UniversalForward`；**绝不能**两个 Pass 都写 `UniversalForward`。
 2. **模型最亮处出现一圈诡异黑线/黑点**：检查 `_Ramp` 贴图的 **Wrap Mode**——必须是 `Clamp`（仓库 [Ramp_Texture0.psd.meta](../Assets/Textures/Chapter7/Ramp_Texture0.psd.meta) L35 为 `wrapMode: 1`，即 Clamp），若误设为 `Repeat`，`diff = 1.0` 处可能绕回 `u = 0.0` 采到最暗色！
-3. **SRP Batcher 失效 / 多 Pass 报错**：所有材质属性必须放进 `HLSLINCLUDE` 的同一份 `CBUFFER_START(UnityPerMaterial)` 中，纹理用 `TEXTURE2D / SAMPLER` 放外面。
-4. **移动端高光边缘闪烁抖动**：`spec` 与 `fwidth(spec)` 在移动端用 `half` 容易发生量化跳变（且平坦区可能出现 `fwidth == 0`），建议升到 `float` 并用 `max(fwidth(spec) * 2.0, 1e-5)` 兜底。
-5. **非均匀缩放物体描边与光照歪斜**：不要手写 `mul((float3x3)UNITY_MATRIX_M, normalOS)`；统一用 `TransformObjectToWorldNormal`，它在非均匀缩放时自动乘逆转置矩阵（`SpaceTransforms.hlsl` L205）。
-6. **硬边物体描边在棱角处裂口**：属于几何法线不连续导致的固有现象，不是 Shader 写错；工程里常用离线脚本烘烤平滑法线（Average Normal）存进顶点色或 `TEXCOORD3`。
-7. **配合 SSAO / 屏幕边缘检测（Chapter 13.4）法线丢失**：手写卡通 Shader 若不加 `DepthNormals` Pass，在 `_CameraNormalsTexture` 里会是全黑 `(0,0,0)`；复用 `UsePass "Universal Render Pipeline/Lit/DepthNormals"` 或手写一份输出世界法线的 Pass 即可。
+3. **SRP Batcher 失效 / 多 Pass 报错**：所有材质属性必须放进 `HLSLINCLUDE` 的同一份 `CBUFFER_START(UnityPerMaterial)` 中，纹理用 `TEXTURE2D / SAMPLER` 放外面；`ShadowCaster` 中的 `_LightDirection` / `_LightPosition` 是 URP 引擎全局变量，**绝不能**放进 `UnityPerMaterial` CBUFFER。
+4. **误用 `UsePass "Universal Render Pipeline/Lit/..."` 导致整份 Shader 退出 SRP Batcher**：URP 14 的 `Lit` 辅助 Pass（`Lit.shader` L219 / L342 / L392）引入了 `LitInput.hlsl` 自身的 `UnityPerMaterial` 布局，与自定义 Shader 的 CBUFFER 不一致；需要保持合批时应像本文件一样**手写内联** `ShadowCaster` / `DepthOnly` / `DepthNormals`。
+5. **移动端高光边缘闪烁抖动**：`spec` 与 `fwidth(spec)` 在移动端用 `half` 容易发生量化跳变（且平坦区可能出现 `fwidth == 0`），建议升到 `float` 并用 `max(fwidth(spec) * 2.0, 1e-5)` 兜底。
+6. **非均匀缩放物体描边与光照歪斜**：不要手写 `mul((float3x3)UNITY_MATRIX_M, normalOS)`；统一用 `TransformObjectToWorldNormal`，它在非均匀缩放时自动乘逆转置矩阵（`SpaceTransforms.hlsl` L205）。
+7. **硬边物体描边在棱角处裂口**：属于几何法线不连续导致的固有现象，不是 Shader 写错；工程里常用离线脚本烘烤平滑法线（Average Normal）存进顶点色或 `TEXCOORD3`。
+8. **配合 SSAO / 屏幕边缘检测（Chapter 13.4）法线丢失或编码错乱**：手写卡通 Shader 若不加 `DepthNormals` Pass，在 `_CameraNormalsTexture` 里会是全黑 `(0,0,0)`；内联实现时须保留 `#pragma multi_compile_fragment _ _GBUFFER_NORMALS_OCT` 分支（`PackNormalOctQuadEncode` + `PackFloat2To888`），与 URP 14 `DepthNormalsPass.hlsl` L68-L77 保持一致。
