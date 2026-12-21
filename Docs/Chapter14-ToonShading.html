@@ -472,9 +472,151 @@
     .color-spec { color: var(--c-spec); font-weight: 600; }
     .color-depth { color: var(--c-depth); font-weight: 600; }
 
+    /* Relaxed 2x2 quick-ref cards & normal-matrix stepper */
+    .quick-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 12px;
+    }
+    .quick-card {
+      background: var(--surface-2);
+      border: 1px solid var(--line-soft);
+      border-radius: var(--r-md);
+      padding: 12px 14px;
+      font-size: 13px;
+      line-height: 1.65;
+    }
+    .quick-card h4 {
+      margin: 0 0 6px;
+      font-size: 13.5px;
+      color: var(--ink);
+    }
+    .quick-card p { margin: 0; color: var(--ink-2); }
+
+    .nm-stepper {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px 14px;
+      padding-bottom: 14px;
+      margin-bottom: 14px;
+      border-bottom: 1px solid var(--line-soft);
+    }
+    .nm-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+    .nm-nav { display: flex; gap: 6px; }
+    .nm-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px 18px;
+      margin-bottom: 12px;
+      font-size: 13px;
+    }
+    .nm-mat-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 12px;
+      margin: 12px 0;
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+    }
+    .nm-mat-box {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+    .nm-mat-title {
+      font-family: var(--sans);
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .nm-mat-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(46px, auto));
+      gap: 4px 6px;
+      padding: 8px 10px;
+      background: var(--canvas);
+      border: 1px solid var(--line-strong);
+      border-radius: var(--r-sm);
+      color: var(--ink);
+      font-size: 13.5px;
+      text-align: center;
+    }
+    .nm-mat-grid.is-4 {
+      grid-template-columns: repeat(4, minmax(34px, auto));
+      font-size: 12.5px;
+    }
+    .nm-cell {
+      padding: 2px 6px;
+      border-radius: 4px;
+      border: 1px solid transparent;
+    }
+    .nm-cell.hi-warn {
+      background: var(--warn-soft);
+      border-color: var(--warn-line);
+      color: var(--warn-hi);
+      font-weight: 700;
+    }
+    .nm-cell.hi-ok {
+      background: var(--ok-soft);
+      border-color: var(--ok-line);
+      color: var(--ok);
+      font-weight: 700;
+    }
+    .nm-cell.hi-danger {
+      background: var(--danger-soft);
+      border-color: var(--danger-line);
+      color: var(--danger-hi);
+      font-weight: 700;
+    }
+    .nm-cell.hi-blue {
+      background: var(--accent-soft);
+      border-color: var(--accent-line);
+      color: var(--accent-hi);
+      font-weight: 700;
+    }
+    .nm-cell.dim { color: var(--faint); }
+    .nm-arrow { color: var(--muted); font-size: 16px; padding-top: 18px; }
+    .nm-eq-list {
+      display: grid;
+      gap: 8px;
+      font-family: var(--mono);
+      font-size: 13px;
+      margin-top: 10px;
+    }
+    .nm-eq-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 12px;
+      border-radius: var(--r-sm);
+      background: var(--surface-2);
+      border: 1px solid var(--line-soft);
+      flex-wrap: wrap;
+    }
+    .nm-eq-row.is-bad { border-color: var(--danger-line); background: var(--danger-soft); color: var(--danger-hi); }
+    .nm-eq-row.is-good { border-color: var(--ok-line); background: var(--ok-soft); color: var(--ok); }
+    .nm-summary {
+      margin-top: 12px;
+      padding: 10px 14px;
+      border-radius: var(--r-sm);
+      background: var(--surface-2);
+      border-left: 3px solid var(--accent);
+      font-size: 13.5px;
+      line-height: 1.68;
+      color: var(--ink-2);
+    }
+    .nm-summary strong { color: var(--ink); }
+
     @media (max-width: 820px) {
       .triptych { grid-template-columns: 1fr; }
       .split-2 { grid-template-columns: 1fr; }
+      .quick-grid { grid-template-columns: 1fr; }
       .slice-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
       .zbuf-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
@@ -489,6 +631,7 @@
         <a href="#layer1" class="is-active">第一层 · 直觉</a>
         <a href="#step-slice">7 格色卡</a>
         <a href="#dict">配图词典</a>
+        <a href="#step-normal-matrix">法线逆转置</a>
         <a href="#step-outline">背面外扩</a>
         <a href="#step-ramp">半兰伯特</a>
         <a href="#step-spec">高光与 fwidth</a>
@@ -729,15 +872,56 @@
       </details>
 
       <details class="deep">
-        <summary>展开速查：Pass / 绕序剔除 / 逆转置 2D 反例 / fixed3 / 深度平台差异</summary>
-        <ul class="concept-list">
-          <li><b>Pass 与绕序剔除</b>：一个 Pass 就是把模型用一套着色器完整画一遍。GPU 靠三个顶点在屏幕上的顺/逆时针排列（绕序）区分正面和背面，不是靠法线正负；<code>Cull Front</code> 丢正面只画背面，<code>Cull Back</code> 只画正面。</li>
-          <li><b>mul 与逆转置矩阵</b>：位置 4 维带平移（平移量在列向量矩阵第 4 列前 3 格）；法线只管方向，用 <code>(float3x3)</code> 截掉第 4 行与第 4 列。<b>为什么要逆转置？</b>① 只看非均匀缩放（X×2、Y×1）：斜边 <code>(1,1)→(2,1)</code>，法线 <code>(-1,1)</code> 直接乘原矩阵得 <code>(-2,1)</code>，点乘 <code>-3≠0</code> 歪了；乘逆矩阵得 <code>(-0.5,1)</code> 点乘 <code>0</code>。② 遇斜切 <code>x'=x+y, y'=y</code>：水平边 <code>(1,0)</code> 不变，仅乘逆矩阵 <code>M⁻¹=[[1,-1],[0,1]]</code> 把法线 <code>(0,1)</code> 变 <code>(-1,1)</code> 点乘 <code>-1≠0</code>；再做转置（行列互换）<code>M⁻ᵀ=[[1,0],[-1,1]]</code> 得 <code>(0,1)</code> 点乘 <code>0</code> 重新垂直！</li>
-          <li><b>fixed3 与 .rgb</b>：<code>fixed3</code> 是 3 分量低精度颜色小数（约 <code>0~1</code>）；<code>.rgb</code> 取红绿蓝三色丢弃透明度 <code>.a</code>。</li>
-          <li><b>Z-Buffer 与平台差异</b>：真实裁剪空间 Z 在 OpenGL 为 <code>[-1,1]</code>，DX11/Metal/Vulkan 为 <code>[0,1]</code>；硬件深度图存非线性 <code>[0,1]</code>（OpenGL 近 0 远 1 配 <code>LEqual</code>，DX11 等常用 Reversed-Z 近 1 远 0 由引擎反向比较）。本页概念图统一用正垂直米制记账（越近越小）。</li>
-          <li><b>LightMode 白名单与 RenderObjects</b>：URP <code>DrawObjectsPass</code> 只认 <code>UniversalForward</code>、<code>UniversalForwardOnly</code>、<code>SRPDefaultUnlit</code>（不写标签默认归入 <code>SRPDefaultUnlit</code>）。<code>RenderObjects</code> 是官方内置渲染特性，用来按自定义工牌集中调度 Pass。</li>
-        </ul>
+        <summary>展开速查：Pass 与绕序 / fixed3 / 深度平台差异 / LightMode 白名单（4 张短卡）</summary>
+        <div class="quick-grid">
+          <div class="quick-card">
+            <h4>1. Pass 与绕序剔除</h4>
+            <p>一个 Pass 就是把模型用一套着色器完整画一遍。GPU 靠三个顶点连起来的顺/逆时针顺序（绕序）分正背面，不是看箭头正负；<code>Cull Front</code> 只画背面，<code>Cull Back</code> 只画正面。</p>
+          </div>
+          <div class="quick-card">
+            <h4>2. fixed3 与 .rgb</h4>
+            <p><code>fixed3</code> 是 3 分量低精度颜色小数（约 <code>0~1</code>）。<code>.rgb</code> 表示从四通道颜色里只取红绿蓝三色，丢掉透明度 <code>.a</code>。</p>
+          </div>
+          <div class="quick-card">
+            <h4>3. Z-Buffer 与平台差异</h4>
+            <p>裁剪空间 Z：OpenGL 是 <code>[-1,1]</code>，DX11/Metal/Vulkan 是 <code>[0,1]</code>。深度图存非线性 <code>[0,1]</code>（后者常用 Reversed-Z 近 1 远 0）。本页概念图统一用正垂直米制记账（越近越小）。</p>
+          </div>
+          <div class="quick-card">
+            <h4>4. LightMode 白名单与 RenderObjects</h4>
+            <p>URP <code>DrawObjectsPass</code> 只认 <code>UniversalForward</code>、<code>UniversalForwardOnly</code>、<code>SRPDefaultUnlit</code>（不写标签默认归入后者）。<code>RenderObjects</code> 用来按自定义工牌集中调度 Pass。</p>
+          </div>
+        </div>
       </details>
+    </div>
+
+    <!-- Step 3 Precursor: mul & Inverse Transpose Matrix (3-step interactive) -->
+    <div class="prose" id="step-normal-matrix">
+      <div class="step-head">
+        <span class="step-badge">第 3 步前哨</span>
+        <span class="stage-badge">顶点着色器 · L50 / L52</span>
+        <h3><code>mul</code> 怎么算？为什么搬法线必须用“逆转置矩阵”？</h3>
+      </div>
+      <p>
+        描边要把模型上的顶点和法线一起搬到观察空间。很多教程只甩一句“法线乘逆转置”，其实背后只有 <strong>3 个非常朴素的小问题</strong>——点下面 1 → 2 → 3 步，一次只看一件事。
+      </p>
+    </div>
+
+    <div class="lab-wrap">
+      <div class="lab">
+        <div class="nm-stepper">
+          <div class="nm-tabs" id="nmTabs" role="tablist" aria-label="法线逆转置三步引导">
+            <button class="btn is-active" data-nmstep="1" role="tab" aria-selected="true">1/3 · mul 去平移</button>
+            <button class="btn" data-nmstep="2" role="tab" aria-selected="false">2/3 · 拉宽要“求逆”</button>
+            <button class="btn" data-nmstep="3" role="tab" aria-selected="false">3/3 · 斜切要“转置”</button>
+          </div>
+          <div class="nm-nav">
+            <button class="btn" id="nmPrev" disabled>← 上一步</button>
+            <button class="btn is-active" id="nmNext">下一步 →</button>
+          </div>
+        </div>
+
+        <div id="nmBody"></div>
+      </div>
     </div>
 
     <!-- Step 3a + 3b: Outline extrusion -->
@@ -789,7 +973,7 @@
               <div class="trace-row">
                 <span class="trace-ln">L52</span>
                 <span class="trace-code">float3 normal = mul((float3x3)UNITY_MATRIX_IT_MV, v.normal);</span>
-                <span class="trace-note">用逆转置矩阵防拉伸/斜切拉歪，原法线 <code>(0.800, 0, +0.600)</code></span>
+                <span class="trace-note">用逆转置矩阵防拉伸/斜切拉歪（<a href="#step-normal-matrix">见上方 3 步图解</a>），原法线 <code>(0.800, 0, +0.600)</code></span>
               </div>
               <div class="trace-row">
                 <span class="trace-ln">L53</span>
@@ -1675,9 +1859,328 @@
         navLinks.forEach(a => a.classList.toggle('is-active', a.getAttribute('href') === '#' + current.id));
       }, { passive: true });
 
+      /* ---------------- Step 3 Precursor: mul & Inverse Transpose ---------------- */
+      let nmStep = 1;
+      let nmIncludeTrans = false; // step 1 demo toggle
+      let nmSx = 2.0;             // step 2 scale x
+      let nmK = 1.0;              // step 3 shear k
+
+      const nmFmt = (n) => {
+        const s = (Math.abs(n) < 0.005 ? 0 : n).toFixed(2);
+        return s.replace(/\.00$/, '').replace(/(\.\d)0$/, '$1');
+      };
+      const nmAngle = (ax, ay, bx, by) => {
+        const la = Math.hypot(ax, ay), lb = Math.hypot(bx, by);
+        if (la < 1e-6 || lb < 1e-6) return 0;
+        return Math.acos(Math.max(-1, Math.min(1, (ax * bx + ay * by) / (la * lb)))) * 180 / Math.PI;
+      };
+      const nmRightMark = (ox, oy, tx, ty, nx, ny, sz, color) => {
+        const tl = Math.hypot(tx, ty), nl = Math.hypot(nx, ny);
+        const utx = tx / tl * sz, uty = ty / tl * sz;
+        const unx = nx / nl * sz, uny = ny / nl * sz;
+        return `<polyline points="${(ox+utx).toFixed(1)},${(oy+uty).toFixed(1)} ${(ox+utx+unx).toFixed(1)},${(oy+uty+uny).toFixed(1)} ${(ox+unx).toFixed(1)},${(oy+uny).toFixed(1)}" fill="none" stroke="${color}" stroke-width="1.6"/>`;
+      };
+
+      function renderNmStep() {
+        document.querySelectorAll('#nmTabs .btn').forEach(b => {
+          const active = Number(b.dataset.nmstep) === nmStep;
+          b.classList.toggle('is-active', active);
+          b.setAttribute('aria-selected', active ? 'true' : 'false');
+        });
+        document.getElementById('nmPrev').disabled = nmStep === 1;
+        document.getElementById('nmNext').disabled = nmStep === 3;
+        document.getElementById('nmNext').textContent = nmStep === 3 ? '已到第 3 步 ✓' : '下一步 →';
+
+        const body = document.getElementById('nmBody');
+
+        if (nmStep === 1) {
+          const nxOut = nmIncludeTrans ? 5 : 0;
+          const nyOut = 1;
+          const err = nmIncludeTrans;
+          const X = (x) => 56 + x * 46;
+          const Y = (y) => 186 - y * 56;
+          body.innerHTML = `
+            <div class="nm-controls">
+              <div class="btn-group">
+                <button class="btn btn-ok ${!nmIncludeTrans ? 'is-active' : ''}" id="btnNmCut3">正确：用 (float3x3) 截掉平移</button>
+                <button class="btn btn-danger ${nmIncludeTrans ? 'is-active' : ''}" id="btnNmKeep4">反例：法线也带平移 (+5)</button>
+              </div>
+            </div>
+            <p class="try-hint"><strong>试试这样做：</strong>点「反例：法线也带平移 (+5)」→ 看原本笔直朝上的法线箭头，被整体右移的 <code>+5</code> 硬生生拽斜了。</p>
+            <div class="split-2">
+              <div class="svg-box">
+                <svg viewBox="0 0 460 220" aria-label="mul 平移对顶点与法线的不同影响">
+                  <defs>
+                    <marker id="nmArOk" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#34d399"/></marker>
+                    <marker id="nmArBad" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#f87171"/></marker>
+                    <marker id="nmArBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#60a5fa"/></marker>
+                  </defs>
+                  <line x1="20" y1="${Y(0)}" x2="440" y2="${Y(0)}" stroke="#1e293b" stroke-width="1"/>
+                  <line x1="${X(0)}" y1="20" x2="${X(0)}" y2="205" stroke="#1e293b" stroke-width="1"/>
+                  <!-- Original box -->
+                  <rect x="${X(0)}" y="${Y(1)}" width="${X(1)-X(0)}" height="${Y(0)-Y(1)}" fill="none" stroke="#586274" stroke-width="1.5" stroke-dasharray="4 3"/>
+                  <text x="${X(0.5)}" y="${Y(-0.28)}" text-anchor="middle" fill="#828d9e" font-size="11" font-family="monospace">原位置 (0~1)</text>
+                  <!-- Original normal -->
+                  <line x1="${X(0.5)}" y1="${Y(1)}" x2="${X(0.5)}" y2="${Y(2.1)}" stroke="#828d9e" stroke-width="1.8" stroke-dasharray="3 3"/>
+                  <text x="${X(0.5)}" y="${Y(2.26)}" text-anchor="middle" fill="#828d9e" font-size="10.5" font-family="monospace">原法线 (0, 1)</text>
+                  <!-- Shift arrow -->
+                  <line x1="${X(1.15)}" y1="${Y(0.5)}" x2="${X(4.85)}" y2="${Y(0.5)}" stroke="#60a5fa" stroke-width="2" stroke-dasharray="5 3" marker-end="url(#nmArBlue)"/>
+                  <text x="${X(3)}" y="${Y(0.72)}" text-anchor="middle" fill="#60a5fa" font-size="12" font-family="monospace">向右平移 +5</text>
+                  <!-- Moved box -->
+                  <rect x="${X(5)}" y="${Y(1)}" width="${X(1)-X(0)}" height="${Y(0)-Y(1)}" fill="rgba(59,130,246,0.14)" stroke="#60a5fa" stroke-width="2"/>
+                  <text x="${X(5.5)}" y="${Y(-0.28)}" text-anchor="middle" fill="#60a5fa" font-size="11" font-family="monospace">新位置 (5~6)</text>
+                  <!-- Resulting normal on moved box -->
+                  ${err
+                    ? `<line x1="${X(5.5)}" y1="${Y(1)}" x2="${X(7.55)}" y2="${Y(1.41)}" stroke="#f87171" stroke-width="2.8" marker-end="url(#nmArBad)"/>
+                       <text x="${X(6.15)}" y="${Y(2.05)}" fill="#f87171" font-size="11.5" font-family="monospace">方向被拽成 (5, 1)!</text>`
+                    : `<line x1="${X(5.5)}" y1="${Y(1)}" x2="${X(5.5)}" y2="${Y(2.15)}" stroke="#34d399" stroke-width="2.8" marker-end="url(#nmArOk)"/>
+                       <text x="${X(5.5)}" y="${Y(2.30)}" text-anchor="middle" fill="#34d399" font-size="11.5" font-family="monospace">仍笔直朝上 (0, 1)</text>`
+                  }
+                </svg>
+              </div>
+              <div>
+                <div class="nm-mat-strip">
+                  <div class="nm-mat-box">
+                    <span class="nm-mat-title">4×4 变换矩阵（向右移 +5）</span>
+                    <div class="nm-mat-grid is-4">
+                      <span class="nm-cell hi-blue">1</span><span class="nm-cell hi-blue">0</span><span class="nm-cell hi-blue">0</span><span class="nm-cell ${err ? 'hi-danger' : 'dim'}">+5</span>
+                      <span class="nm-cell hi-blue">0</span><span class="nm-cell hi-blue">1</span><span class="nm-cell hi-blue">0</span><span class="nm-cell ${err ? 'hi-danger' : 'dim'}">0</span>
+                      <span class="nm-cell hi-blue">0</span><span class="nm-cell hi-blue">0</span><span class="nm-cell hi-blue">1</span><span class="nm-cell ${err ? 'hi-danger' : 'dim'}">0</span>
+                      <span class="nm-cell dim">0</span><span class="nm-cell dim">0</span><span class="nm-cell dim">0</span><span class="nm-cell dim">1</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="nm-eq-list">
+                  <div class="nm-eq-row">
+                    <span>mul(M, v) 就是“行 × 列 相加”</span>
+                    <span>第 1 行 → 新 x，第 2 行 → 新 y</span>
+                  </div>
+                  <div class="nm-eq-row">
+                    <span>顶点位置 (1, 1, 0, 1)</span>
+                    <span>(1×1 + 5×1, 1) = (6, 1)</span>
+                  </div>
+                  <div class="nm-eq-row ${err ? 'is-bad' : 'is-good'}">
+                    <span>法线箭头 (0, 1, 0${err ? ', 1' : ''})</span>
+                    <span>${err ? '错加了平移 → (5, 1)' : '切掉第 4 行/列 → (0, 1)'}</span>
+                  </div>
+                </div>
+                <div class="nm-summary">
+                  <strong>记住这一句：</strong>位置是“坐标点”，必须跟着盒子一起搬家（用 4×4）；法线只是“朝哪边指的箭头”，搬家不改变朝向，所以写 <code>(float3x3)</code> 只留左上角蓝色 3×3 旋转缩放区，切掉第 4 列平移项。
+                </div>
+              </div>
+            </div>
+          `;
+          document.getElementById('btnNmCut3').addEventListener('click', () => { nmIncludeTrans = false; renderNmStep(); });
+          document.getElementById('btnNmKeep4').addEventListener('click', () => { nmIncludeTrans = true; renderNmStep(); });
+        } else if (nmStep === 2) {
+          const sx = nmSx;
+          const X = (x) => 66 + x * 84;
+          const Y = (y) => 185 - y * 86;
+          const midX = sx * 0.5, midY = 0.5;
+          const badNx = -sx, badNy = 1;
+          const goodNx = -1 / sx, goodNy = 1;
+          const bLen = Math.hypot(badNx, badNy), gLen = Math.hypot(goodNx, goodNy);
+          const arrowL = 0.90;
+          const bx = midX + (badNx / bLen) * arrowL, by = midY + (badNy / bLen) * arrowL;
+          const gx = midX + (goodNx / gLen) * arrowL, gy = midY + (goodNy / gLen) * arrowL;
+          const badDot = sx * badNx + badNy;
+          const goodDot = sx * goodNx + goodNy;
+          const badAng = nmAngle(sx, 1, badNx, badNy);
+
+          body.innerHTML = `
+            <div class="nm-controls">
+              <label class="ctrl">
+                横向拉宽倍率 sx
+                <input id="slNmSx" type="range" min="1.0" max="3.0" step="0.1" value="${sx.toFixed(1)}" />
+                <output>${sx.toFixed(1)}</output>
+              </label>
+              <button class="btn" id="btnNmSxReset">回到默认 sx = 2.0</button>
+            </div>
+            <p class="try-hint"><strong>试试这样做：</strong>把滑块从 <code>1.0</code> 拖到 <code>2.0</code> 再到 <code>3.0</code> → 看红虚线箭头越来越往左歪（偏离 90°），只有绿实线箭头始终卡着直角方框。</p>
+            <div class="split-2">
+              <div class="svg-box">
+                <svg viewBox="0 0 460 220" aria-label="横向拉宽三角形法线逆矩阵图解">
+                  <defs>
+                    <marker id="nmArOk2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#34d399"/></marker>
+                    <marker id="nmArBad2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#f87171"/></marker>
+                  </defs>
+                  <line x1="20" y1="${Y(0)}" x2="440" y2="${Y(0)}" stroke="#1e293b" stroke-width="1"/>
+                  <line x1="${X(0)}" y1="16" x2="${X(0)}" y2="205" stroke="#1e293b" stroke-width="1"/>
+                  <!-- Original triangle -->
+                  <polygon points="${X(0)},${Y(0)} ${X(1)},${Y(0)} ${X(1)},${Y(1)}" fill="none" stroke="#586274" stroke-width="1.4" stroke-dasharray="4 3"/>
+                  ${sx >= 1.25 ? `<text x="${X(1) + 6}" y="${Y(0.86)}" text-anchor="start" fill="#828d9e" font-size="10.5" font-family="monospace">原 (1,1)</text>` : ''}
+                  <!-- Stretched triangle -->
+                  <polygon points="${X(0)},${Y(0)} ${X(sx)},${Y(0)} ${X(sx)},${Y(1)}" fill="rgba(59,130,246,0.12)" stroke="#60a5fa" stroke-width="2.2"/>
+                  <text x="${Math.min(406, X(sx))}" y="${Y(1.08)}" text-anchor="middle" fill="#60a5fa" font-size="11" font-family="monospace">新顶点 (${nmFmt(sx)}, 1)</text>
+                  <text x="${X(sx * 0.5)}" y="${Y(-0.18)}" text-anchor="middle" fill="#60a5fa" font-size="11" font-family="monospace">底宽拉成 ${nmFmt(sx)}</text>
+                  <!-- Right angle mark -->
+                  ${nmRightMark(X(midX), Y(midY), X(sx)-X(0), Y(1)-Y(0), X(gx)-X(midX), Y(gy)-Y(midY), 10, '#34d399')}
+                  <!-- Bad arrow -->
+                  <line x1="${X(midX)}" y1="${Y(midY)}" x2="${X(bx)}" y2="${Y(by)}" stroke="#f87171" stroke-width="2.4" stroke-dasharray="5 3" marker-end="url(#nmArBad2)"/>
+                  <text x="${Math.max(12, X(bx)-82)}" y="${Math.max(18, Y(by)-6)}" fill="#f87171" font-size="11.5" font-family="monospace">原 M: ${badAng.toFixed(1)}°</text>
+                  <!-- Good arrow -->
+                  <line x1="${X(midX)}" y1="${Y(midY)}" x2="${X(gx)}" y2="${Y(gy)}" stroke="#34d399" stroke-width="2.6" marker-end="url(#nmArOk2)"/>
+                  <text x="${Math.min(340, X(gx)+10)}" y="${Math.max(18, Y(gy)-2)}" fill="#34d399" font-size="11.5" font-family="monospace">逆 M⁻¹: 90.0°</text>
+                  <circle cx="${X(midX)}" cy="${Y(midY)}" r="4" fill="#eceff4"/>
+                </svg>
+              </div>
+              <div>
+                <div class="nm-mat-strip">
+                  <div class="nm-mat-box">
+                    <span class="nm-mat-title">原矩阵 M（拉宽）</span>
+                    <div class="nm-mat-grid">
+                      <span class="nm-cell hi-danger">${nmFmt(sx)}</span><span class="nm-cell">0</span>
+                      <span class="nm-cell">0</span><span class="nm-cell">1</span>
+                    </div>
+                  </div>
+                  <span class="nm-arrow">→</span>
+                  <div class="nm-mat-box">
+                    <span class="nm-mat-title">求逆 M⁻¹（取倒数）</span>
+                    <div class="nm-mat-grid">
+                      <span class="nm-cell hi-ok">${nmFmt(1 / sx)}</span><span class="nm-cell">0</span>
+                      <span class="nm-cell">0</span><span class="nm-cell">1</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="nm-eq-list">
+                  <div class="nm-eq-row" style="font-family:var(--sans);font-size:12.5px;color:var(--muted);">
+                    <span>原 45° 斜边 (1,1) 的法线是 (-1,1)；现与新斜边 <code>(${nmFmt(sx)}, 1)</code> 做点乘验证垂直：</span>
+                  </div>
+                  <div class="nm-eq-row is-bad">
+                    <span>✗ 原 M × (-1, 1) = (${nmFmt(badNx)}, 1)</span>
+                    <span>· (${nmFmt(sx)},1) = ${nmFmt(badDot)} ${Math.abs(badDot) < 0.01 ? '(刚好未拉)' : '≠ 0 歪了'}</span>
+                  </div>
+                  <div class="nm-eq-row is-good">
+                    <span>✓ 逆 M⁻¹ × (-1, 1) = (${nmFmt(goodNx)}, 1)</span>
+                    <span>· (${nmFmt(sx)},1) = ${nmFmt(goodDot)} (90°)</span>
+                  </div>
+                </div>
+                <div class="nm-summary">
+                  <strong>为什么取倒数？</strong>坡被拉宽 <code>${nmFmt(sx)}</code> 倍后变平缓了，垂直它的箭头应该变得更“陡”（横向缩成 <code>${nmFmt(1 / sx)}</code> 倍）。直接乘原矩阵反倒把横向放大了，所以必须用<strong>逆矩阵</strong>。
+                </div>
+              </div>
+            </div>
+          `;
+          document.getElementById('slNmSx').addEventListener('input', (e) => { nmSx = Number(e.target.value); renderNmStep(); });
+          document.getElementById('btnNmSxReset').addEventListener('click', () => { nmSx = 2.0; renderNmStep(); });
+        } else {
+          const k = nmK;
+          const X = (x) => 70 + x * 90;
+          const Y = (y) => 176 - y * 92;
+          const topX = 0.5 + k, topY = 1.0;
+          const badNx = -k, badNy = 1;
+          const bLen = Math.hypot(badNx, badNy);
+          const arrowL = 0.72;
+          const bx = topX + (badNx / bLen) * arrowL, by = topY + (badNy / bLen) * arrowL;
+          const gx = topX, gy = topY + arrowL;
+
+          const rmX = 1 + 0.5 * k, rmY = 0.5;
+          const rgLen = Math.hypot(1, -k);
+          const rgx = rmX + (1 / rgLen) * 0.68, rgy = rmY + (-k / rgLen) * 0.68;
+
+          const badDot = 1 * badNx;
+          const badAng = nmAngle(1, 0, badNx, badNy);
+
+          body.innerHTML = `
+            <div class="nm-controls">
+              <label class="ctrl">
+                斜切量 k（顶面右推）
+                <input id="slNmK" type="range" min="0.0" max="1.2" step="0.1" value="${k.toFixed(1)}" />
+                <output>${k.toFixed(1)}</output>
+              </label>
+              <button class="btn" id="btnNmKReset">回到默认 k = 1.0</button>
+            </div>
+            <p class="try-hint"><strong>试试这样做：</strong>向右拖动 <code>k</code> 把纸盒推歪 → 顶面明明一直水平，只求逆的红箭头却歪了 <code>${(badAng - 90).toFixed(0)}°</code>；再转置把右上角 <code>${nmFmt(-k)}</code> 翻到左下角，顶边与右斜边立刻都回到 90°！</p>
+            <div class="split-2">
+              <div class="svg-box">
+                <svg viewBox="0 0 460 220" aria-label="斜切平行四边形逆转置矩阵图解">
+                  <defs>
+                    <marker id="nmArOk3" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#34d399"/></marker>
+                    <marker id="nmArBad3" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#f87171"/></marker>
+                  </defs>
+                  <line x1="20" y1="${Y(0)}" x2="440" y2="${Y(0)}" stroke="#1e293b" stroke-width="1"/>
+                  <!-- Original square -->
+                  <polygon points="${X(0)},${Y(0)} ${X(1)},${Y(0)} ${X(1)},${Y(1)} ${X(0)},${Y(1)}" fill="none" stroke="#586274" stroke-width="1.4" stroke-dasharray="4 3"/>
+                  <!-- Sheared parallelogram -->
+                  <polygon points="${X(0)},${Y(0)} ${X(1)},${Y(0)} ${X(1+k)},${Y(1)} ${X(k)},${Y(1)}" fill="rgba(59,130,246,0.12)" stroke="#60a5fa" stroke-width="2.2"/>
+                  <text x="${X(k) - 6}" y="${Y(1) - 8}" text-anchor="end" fill="#60a5fa" font-size="10.5" font-family="monospace">顶边仍水平 (1,0)</text>
+                  <text x="${X(0.5)}" y="${Y(-0.22)}" text-anchor="middle" fill="#828d9e" font-size="11" font-family="monospace">底边固定在 (0,0)~(1,0)</text>
+                  <!-- Right angle marks -->
+                  ${nmRightMark(X(topX), Y(topY), 10, 0, 0, -10, 10, '#34d399')}
+                  ${nmRightMark(X(rmX), Y(rmY), X(k)-X(0), Y(1)-Y(0), X(rgx)-X(rmX), Y(rgy)-Y(rmY), 9, '#34d399')}
+                  <!-- Right side normal -->
+                  <line x1="${X(rmX)}" y1="${Y(rmY)}" x2="${X(rgx)}" y2="${Y(rgy)}" stroke="#34d399" stroke-width="2.2" marker-end="url(#nmArOk3)"/>
+                  <text x="${Math.min(370, X(rgx)+6)}" y="${Y(rgy)+12}" fill="#34d399" font-size="10.5" font-family="monospace">(1, ${nmFmt(-k)})</text>
+                  <!-- Bad top normal -->
+                  <line x1="${X(topX)}" y1="${Y(topY)}" x2="${X(bx)}" y2="${Y(by)}" stroke="#f87171" stroke-width="2.4" stroke-dasharray="5 3" marker-end="url(#nmArBad3)"/>
+                  <text x="${Math.max(12, X(bx)-96)}" y="${Math.max(18, Y(by)+4)}" fill="#f87171" font-size="11.5" font-family="monospace">只逆: ${badAng.toFixed(1)}°</text>
+                  <!-- Good top normal -->
+                  <line x1="${X(topX)}" y1="${Y(topY)}" x2="${X(gx)}" y2="${Y(gy)}" stroke="#34d399" stroke-width="2.6" marker-end="url(#nmArOk3)"/>
+                  <text x="${Math.min(350, X(gx)+10)}" y="${Math.max(18, Y(gy)+4)}" fill="#34d399" font-size="11.5" font-family="monospace">M⁻ᵀ: 90.0°</text>
+                  <circle cx="${X(topX)}" cy="${Y(topY)}" r="4" fill="#eceff4"/>
+                </svg>
+              </div>
+              <div>
+                <div class="nm-mat-strip">
+                  <div class="nm-mat-box">
+                    <span class="nm-mat-title">原斜切 M</span>
+                    <div class="nm-mat-grid">
+                      <span class="nm-cell">1</span><span class="nm-cell hi-blue">${nmFmt(k)}</span>
+                      <span class="nm-cell">0</span><span class="nm-cell">1</span>
+                    </div>
+                  </div>
+                  <span class="nm-arrow">→</span>
+                  <div class="nm-mat-box">
+                    <span class="nm-mat-title">只求逆 M⁻¹</span>
+                    <div class="nm-mat-grid">
+                      <span class="nm-cell">1</span><span class="nm-cell hi-danger">${nmFmt(-k)}</span>
+                      <span class="nm-cell">0</span><span class="nm-cell">1</span>
+                    </div>
+                  </div>
+                  <span class="nm-arrow">→</span>
+                  <div class="nm-mat-box">
+                    <span class="nm-mat-title">再转置 M⁻ᵀ</span>
+                    <div class="nm-mat-grid">
+                      <span class="nm-cell">1</span><span class="nm-cell">0</span>
+                      <span class="nm-cell hi-ok">${nmFmt(-k)}</span><span class="nm-cell">1</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="nm-eq-list">
+                  <div class="nm-eq-row is-bad">
+                    <span>✗ 只逆 M⁻¹ × (0, 1) = (${nmFmt(badNx)}, 1)</span>
+                    <span>· (1,0) = ${nmFmt(badDot)} ${Math.abs(badDot) < 0.01 ? '(未斜切)' : '≠ 0 歪了'}</span>
+                  </div>
+                  <div class="nm-eq-row is-good">
+                    <span>✓ 顶: M⁻ᵀ × (0, 1) = (0, 1)</span>
+                    <span>· (1,0) = 0</span>
+                  </div>
+                  <div class="nm-eq-row is-good">
+                    <span>✓ 右: M⁻ᵀ × (1, 0) = (1, ${nmFmt(-k)})</span>
+                    <span>· (${nmFmt(k)},1) = 0</span>
+                  </div>
+                </div>
+                <div class="nm-summary">
+                  <strong>为什么还要“转置”？</strong>纯粹拉宽时对角矩阵翻转没变化，看不出转置；一旦发生斜切，<code>M⁻¹</code> 右上角的 <code>${nmFmt(-k)}</code> 会污染顶边法线。沿着左上→右下对角线翻转（<strong>转置</strong>）到左下角后，顶边法线稳稳指正上，右斜边法线也正好垂直！这就是 <code>L52</code> 里 <code>UNITY_MATRIX_IT_MV</code>（转到观察空间）的由来；URP 14 若转世界空间，常用 <code>TransformObjectToWorldNormal</code>（内部同样用逆转置矩阵）。
+                </div>
+              </div>
+            </div>
+          `;
+          document.getElementById('slNmK').addEventListener('input', (e) => { nmK = Number(e.target.value); renderNmStep(); });
+          document.getElementById('btnNmKReset').addEventListener('click', () => { nmK = 1.0; renderNmStep(); });
+        }
+      }
+
+      document.querySelectorAll('#nmTabs .btn').forEach(btn => {
+        btn.addEventListener('click', () => { nmStep = Number(btn.dataset.nmstep); renderNmStep(); });
+      });
+      document.getElementById('nmPrev').addEventListener('click', () => { if (nmStep > 1) { nmStep--; renderNmStep(); } });
+      document.getElementById('nmNext').addEventListener('click', () => { if (nmStep < 3) { nmStep++; renderNmStep(); } });
+
       // Initial render
       drawTriptych();
       drawSlice();
+      renderNmStep();
       drawOutlineLab();
       drawRampLab();
       drawSpecLab();
