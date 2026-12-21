@@ -28,6 +28,7 @@ Codex 在本仓库回答学习问题时，会依据 [自动整理规则](../AGEN
 - [Chapter 13.2：使用深度纹理实现运动模糊原理与 URP 14 避坑](Chapter13-MotionBlurWithDepthTexture.md) · [2D 前后对比实验（HTML）](Chapter13-MotionBlurWithDepthTexture.html) · [Frag() 3D 原理实验（Three.js）](Chapter13-MotionBlurWithDepthTexture-3D.html)
 - [Chapter 13.3：使用深度纹理实现全局雾效原理与 URP 14 避坑](Chapter13-FogWithDepthTexture.md) · [原理与交互实验（HTML）](Chapter13-FogWithDepthTexture.html)
 - [Chapter 13.4：基于法线和深度纹理的边缘检测原理与 URP 14 实现](Chapter13-EdgeDetectNormalsAndDepth.md) · [原理、3D 视口与交互实验（HTML）](Chapter13-EdgeDetectNormalsAndDepth.html)
+- [Chapter 14.1：卡通风格的渲染（Toon Shading）原理与 URP 14 实现](Chapter14-ToonShading.md) · [原理与交互实验（HTML）](Chapter14-ToonShading.html)
 
 ## 我的理解
 
