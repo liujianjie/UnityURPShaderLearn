@@ -66,6 +66,10 @@
 ## 5. 本仓库离线 Three.js 与 3D + 2D 联动约定
 
 - **3D 题材硬约束（不得降级为纯 2D 纸片）**：凡涉及 3D 空间位置、法线朝向、光照角度、视锥/射线、深度重建、阴影或矩阵变换的教程，**必须**配一个可鼠标拖转/缩放的离线 Three.js 3D 主视口（`assets/three-shadowlab.js`）来直观呈现“坏现场与一键修复”，再用 2D 剖面图 / 刻度尺 / 网格按需拆解每步算式；纯 2D 像素滤波（如高斯模糊、Bloom、序列帧 UV）保持 2D 三联对比 + 1D 切片即可。
+- **标准 3D 双层骨架与状态同步约定**：
+  - 上层 `.stage-shell`：左离线 Three.js（传 `preserveDrawingBuffer: true` 并在切步/改态时同步 `renderer.render`），右 `WHY → WHAT → HOW`；步骤按钮统一带 `data-w3dstep`，供审计脚本自动切遍全步。
+  - 下层紧接 `<details class="deep-dive" open>`：随当前步骤与上方控件实时刷新，承接完整 SVG 剖面/刻度尺、固定数字逐行算式与源码行号追踪（`.code-trace`），绝不因做 3D 首屏而删原理。
+  - 动态状态一致性：切换坏现场/修复或滑块时，SVG 标注、代码注释、总结文案与精度必须同步改写（禁止写死旧状态）；SVG 标签避开虚线与圆弧并加暗底 pill。
 - **零外链离线可开**：禁止外部 CDN；3D 页面加载本地包 `<script src="assets/three-shadowlab.js"></script>`。
 - **正确导出名**：`three-shadowlab.js` 挂在 **`window.ShadowLabThree`**（`const { THREE, OrbitControls } = window.ShadowLabThree;`），**不是** `window.THREE`。
 - **真实矩阵驱动**：3D 视口、2D 放大镜与页面算式共用同一套 `THREE.Matrix4` 实时计算，绝不手写假数。

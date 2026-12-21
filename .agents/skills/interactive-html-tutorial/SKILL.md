@@ -49,9 +49,9 @@ description: 设计、修订并全自动验收 Shader/图形学交互式 HTML �
    ```powershell
    py -3 .agents/skills/interactive-html-tutorial/scripts/audit_html_tutorial.py Docs/<页面名>.html --shot-dir <scratch目录> --text-out <scratch目录>/text.txt --quiet-text --smoke-interact
    ```
-   确认零报错、无桌面/移动端溢出、无禁色与教学契约错误，且按钮点击/滑块拖动确实触发状态变化。
+   过关线：`ERRORS: 0`、`WARNINGS: 0`、全步骤桌面/移动端零溢出、`INTERACT_CHECK: PASS`（脚本自动探测 `.steps button` / `[data-w3dstep]` / `.stage-tabs button`，切遍全部步骤并核对按钮/滑块触发变化与 3D 原理双轨完整性）。
 3. **独立 Evaluator 5 维验收（消除自评陷阱）**：
-   - 将 **2–3 张**关键截图（若单张 `> 250 KB`，先用 `py -3.11 -B H:/Orcal/tools/media_prep.py shrink` 压小）与 `<scratch>/text.txt`、`<scratch>/storyboard.md` 交给**独立新鲜 `research` 子代理**（**`Model: "inherit"`**），使用 [references/storyboard-and-review.md](references/storyboard-and-review.md) 第 4 节 Prompt，按 `TheoremExplainBench` **5 个维度（1–5 分）** 打分：
+   - 将 `--shot-dir` 自动导出的**全部核心步骤低体积截图**（3D 舞台 + 同步原理抽屉，单张 `≤ 250 KB`；若图数较多先用 `py -3.11 -B H:/Orcal/tools/media_prep.py sheet` 拼图）与 `<scratch>/text.txt`、`<scratch>/storyboard.md` 交给**独立新鲜 `research` 子代理**（**`Model: "inherit"`**），使用 [references/storyboard-and-review.md](references/storyboard-and-review.md) 第 4 节 Prompt，按 `TheoremExplainBench` **5 个维度（1–5 分）** 打分，且必查“切换坏现场/修复状态后文案与算式是否同步切换”及“SVG 标注有无压线/压弧/叠字”：
      1. 数学/源码正确性（是否与分镜一致、有无算错）
      2. 图文对齐度（文里说的线/角/箭头在截图里能否直接指出）
      3. 教学连贯性（有无擅自砍步、跳步或过早剧透）

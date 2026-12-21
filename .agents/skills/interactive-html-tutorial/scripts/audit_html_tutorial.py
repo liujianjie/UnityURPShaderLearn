@@ -139,6 +139,24 @@ def scan_teaching_contract(html_file: pathlib.Path, allow_migration: bool = Fals
     if jump_hits:
         warns.append(f"JUMP_WORDS_FOUND: {', '.join(jump_hits)} — replace with explicit derivation steps/reasons")
 
+    # 8. Hard gate: 3D pages using three-shadowlab.js must retain principle/code-trace content
+    if "three-shadowlab.js" in raw:
+        combined = [raw]
+        for m in re.finditer(r'src=["\']([^"\']+)["\']', raw):
+            ref = m.group(1).split("?", 1)[0].split("#", 1)[0]
+            if ref.startswith(("http://", "https://", "data:")) or not ref.endswith(".js"):
+                continue
+            p = (html_file.parent / ref).resolve()
+            if p.exists() and p.name not in SKIP_ASSET_NAMES:
+                combined.append(p.read_text(encoding="utf-8", errors="ignore"))
+        merged = "\n".join(combined)
+        has_trace_ref = bool(re.search(r"(?:\bL\d+\b|\.shader\b|\.hlsl\b|\.cs\b|code-trace|di-code)", merged))
+        has_principle_box = bool(re.search(r"(?:deep-dive|deriv-item|code-trace|derivSteps|<details\b)", merged, flags=re.IGNORECASE))
+        if not (has_trace_ref and has_principle_box):
+            errs.append(
+                "THREE_D_MISSING_PRINCIPLE_TRACE: loads three-shadowlab.js but lacks principle drawer/derivation container and/or source line-number trace (L<n>/.shader/.hlsl/.cs/code-trace)"
+            )
+
     return errs, warns
 
 
@@ -148,7 +166,7 @@ def main() -> int:
     parser.add_argument("--screenshot", default=None, help="Optional full-page PNG screenshot output path")
     parser.add_argument("--shot-dir", default=None, help="Optional directory to save compact per-step JPEGs")
     parser.add_argument("--text-out", default=None, help="Optional file path to save extracted visible text")
-    parser.add_argument("--step-selector", default=".steps button", help="CSS selector for step tabs")
+    parser.add_argument("--step-selector", default=None, help="CSS selector for step tabs (auto-detects .steps button, [data-w3dstep], .stage-tabs button when omitted)")
     parser.add_argument("--wait-ms", type=int, default=350, help="Initial settle wait in ms")
     parser.add_argument("--legacy-palette", action="store_true", help="Skip theme/palette checks for untouched legacy pages")
     parser.add_argument("--allow-migration", action="store_true", help="Allow URP migration/editor checklist headings when explicitly requested")
@@ -202,17 +220,29 @@ def main() -> int:
             page.wait_for_timeout(120)
             page.screenshot(path=str(shot_dir / "hero-top.jpg"), type="jpeg", quality=82)
 
-        step_btns = page.locator(args.step_selector)
-        step_count = step_btns.count()
-        if step_count > 0:
+        step_btns = None
+        step_count = 0
+        if args.step_selector:
+            step_btns = page.locator(args.step_selector)
+            step_count = step_btns.count()
+        else:
+            for cand in (".steps button", "[data-w3dstep]", ".stage-tabs button"):
+                loc = page.locator(cand)
+                if loc.count() > 0:
+                    step_btns = loc
+                    step_count = loc.count()
+                    break
+
+        if step_btns is not None and step_count > 0:
             for idx in range(step_count):
                 step_btns.nth(idx).click()
+                page.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
                 page.wait_for_timeout(160)
                 if page.evaluate("document.documentElement.scrollWidth > document.documentElement.clientWidth"):
                     desktop_overflow_steps.append(idx + 1)
 
                 text = ""
-                for sel in (".card", "#derivSteps", "main"):
+                for sel in (".card", "#stage-3d", "#derivSteps", "main"):
                     loc = page.locator(sel)
                     if loc.count() > 0:
                         text = loc.first.inner_text().strip()
@@ -226,10 +256,23 @@ def main() -> int:
 
                 if shot_dir:
                     card_loc = page.locator(".card")
+                    stage_loc = page.locator(".stage-shell")
                     if card_loc.count() > 0:
                         page.evaluate("const d=document.getElementById('stepsDock'); if(d){d.dataset._pos=d.style.position; d.style.position='static';}")
                         card_loc.first.screenshot(path=str(shot_dir / f"step-{idx + 1:02d}.jpg"), type="jpeg", quality=80)
                         page.evaluate("const d=document.getElementById('stepsDock'); if(d){d.style.position=d.dataset._pos||''; delete d.dataset._pos;}")
+                    elif stage_loc.count() > 0:
+                        stage_loc.first.scroll_into_view_if_needed(timeout=1500)
+                        page.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+                        page.wait_for_timeout(140)
+                        stage_loc.first.screenshot(path=str(shot_dir / f"step-{idx + 1:02d}-stage.jpg"), type="jpeg", quality=80)
+                        deep_loc = page.locator("details.deep-dive")
+                        if deep_loc.count() > 0:
+                            page.evaluate("document.querySelectorAll('details.deep-dive').forEach(d => { d.open = true; });")
+                            deep_loc.first.scroll_into_view_if_needed(timeout=1500)
+                            page.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+                            page.wait_for_timeout(140)
+                            deep_loc.first.screenshot(path=str(shot_dir / f"step-{idx + 1:02d}-deep.jpg"), type="jpeg", quality=80)
 
             page.set_viewport_size({"width": 390, "height": 844})
             page.wait_for_timeout(140)
@@ -283,7 +326,7 @@ def main() -> int:
             }"""
             clicked = 0
             changed = 0
-            labs = page.locator(".lab")
+            labs = page.locator(".lab, .stage-panel, .deep-dive")
             for li in range(labs.count()):
                 lab = labs.nth(li)
                 btns = lab.locator("button:visible")
@@ -292,6 +335,7 @@ def main() -> int:
                     before = page.evaluate(snap_js)
                     try:
                         b.click(timeout=1200)
+                        page.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
                         page.wait_for_timeout(80)
                         clicked += 1
                         if page.evaluate(snap_js) != before:
@@ -307,6 +351,7 @@ def main() -> int:
                             el.value = String(Math.abs(cur - mx) > Math.abs(cur - mn) ? (cur + mx) / 2 : (cur + mn) / 2);
                             el.dispatchEvent(new Event('input', { bubbles: true }));
                         }""")
+                        page.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
                         page.wait_for_timeout(80)
                         clicked += 1
                         if page.evaluate(snap_js) != before:
@@ -315,7 +360,7 @@ def main() -> int:
                         pass
             interact_summary = f"PASS (actions={clicked}, changed={changed})"
             if clicked > 0 and changed == 0:
-                warnings.append("INTERACT_NO_EFFECT: clicked buttons/sliders in .lab but detected zero text/canvas changes")
+                warnings.append("INTERACT_NO_EFFECT: clicked buttons/sliders in interactive containers but detected zero text/canvas changes")
 
         browser.close()
 
