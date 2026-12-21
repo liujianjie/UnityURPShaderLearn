@@ -174,3 +174,26 @@ URP 14.0.12 的材质转换器按 Shader 声明名匹配，内置规则会把 `L
 4. **写后处理 Shader 时的两条直接推论**：
    - **速度/偏移向量只乘 `.xy`，不加 `.zw`**：`viewportUV` 与 `velocity` 都在整屏 `[0, 1]` 尺子上，而 `input.texcoord` 已被 `Vert()` 缩进了 `[0, .xy]`。偏移量是“差值向量”，只受缩放影响不受平移影响（例：`.xy = 0.78` 时，全屏速度 `0.10` 对应贴图位移 `0.10 × 0.78 = 0.078`）。
    - **采样越界必须手动 `clamp(..., 0, _BlitScaleBias.xy)`**：采样器 `sampler_LinearClamp` 只知道整张贴图的 `[0, 1]` 外框，不知道 `0.78` 才是有效画面边界；不手动钳制就会踩进留白黑边。
+
+<a id="urp-pass-order-and-depth-normals"></a>
+## URP 里多个 Pass 按书写顺序执行吗？`DepthOnly` 和 `DepthNormals` 是干什么的？
+
+- **不是按 `Pass 1 → Pass 5` 或 `Pass 5 → Pass 1` 的书写顺序依次跑。** URP 每一帧按固定的渲染阶段推进，并在每个阶段通过 `LightMode` 标签“点名”执行匹配的 Pass（见 URP 14.0.12 `UniversalRenderer.cs` L236、L244–L245、L283 与 `DrawObjectsPass.cs` L133）：
+  1. **`BeforeRenderingShadows`**：点名 `"LightMode" = "ShadowCaster"`，先渲染主光/附加光阴影贴图。
+  2. **`BeforeRenderingPrePasses`**：按功能需求在 `DepthNormals` 与 `DepthOnly` 之间**互斥二选一**（`UniversalRenderer.cs` L1036–L1045）；如果本帧既没人要法线也没人要深度预写，两个都不跑。
+  3. **`BeforeRenderingOpaques`**：`DrawObjectsPass` 按白名单 `{"SRPDefaultUnlit", "UniversalForward", "UniversalForwardOnly"}` 绘制不透明物体的可见画面。
+- **`DepthOnly`（只写深度）**：在没人需要法线图、但有效果需要深度预写（如深度雾、基于深度的运动模糊等需要 `_CameraDepthTexture`）时执行，把深度写入 `_CameraDepthTexture`（`ColorMask R`）。
+- **`DepthNormals`（同时写深度与法线）**：当本帧有功能申请了屏幕法线（如项目开启的 SSAO 或 Chapter 13.4 边缘检测）时执行，一次同时填好 `_CameraDepthTexture` 和 `_CameraNormalsTexture`（世界空间法线）。若自定义 Shader 漏写了它们，该物体在对应后处理中就会缺少深度或法线（在法线图里表现为全黑 `(0, 0, 0)`）。
+
+以 [Chapter14-ToonShading.shader](../Assets/Shaders/Chapter14/Chapter14-ToonShading.shader) 为例，在当前仓库开启 SSAO 的 `URP-HighFidelity-Renderer.asset` 下，一帧内的实际执行顺序是：**`Pass 3 (ShadowCaster) → Pass 5 (DepthNormals) → Pass 1 (Outline) & Pass 2 (ForwardLit)`**，`Pass 4 (DepthOnly)` 会被跳过。
+
+```csharp
+// URP 14.0.12 UniversalRenderer.cs L1005-L1007、L1036-L1045（节选核心分支）
+if (requiresDepthPrepass)
+{
+    if (renderPassInputs.requiresNormalsTexture)
+        EnqueuePass(m_DepthNormalPrepass); // 点名 LightMode = "DepthNormals"
+    else if (this.renderingModeActual != RenderingMode.Deferred)
+        EnqueuePass(m_DepthPrepass);       // 点名 LightMode = "DepthOnly"
+}
+```
