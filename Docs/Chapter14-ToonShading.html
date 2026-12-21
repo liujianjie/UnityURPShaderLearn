@@ -309,6 +309,92 @@
     .nm-summary { margin-top: 10px; padding: 10px 13px; border-radius: var(--r-sm); background: var(--surface-2); border-left: 3px solid var(--accent); font-size: 13px; line-height: 1.65; color: var(--ink-2); }
     .nm-summary strong { color: var(--ink); }
 
+    /* Per-step synced deep-dive principle drawer */
+    details.deep-dive {
+      margin-top: 16px;
+      padding: 14px 16px;
+      border-radius: var(--r-md);
+      border: 1px solid var(--line-strong);
+      background: var(--surface-2);
+    }
+    details.deep-dive > summary {
+      cursor: pointer;
+      color: var(--ink);
+      font-size: 14.5px;
+      font-weight: 700;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    details.deep-dive > summary::before { content: "▸ "; color: var(--accent-hi); font-family: var(--mono); }
+    details.deep-dive[open] > summary::before { content: "▾ "; }
+    details.deep-dive[open] > summary { padding-bottom: 12px; margin-bottom: 14px; border-bottom: 1px solid var(--line-soft); }
+    .dd-sub { font-size: 12px; font-weight: 500; color: var(--muted); font-family: var(--mono); }
+    .dd-jump {
+      display: inline-block;
+      margin-top: 8px;
+      font-size: 12px;
+      color: var(--accent-hi);
+      cursor: pointer;
+      background: none;
+      border: none;
+      padding: 0;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    /* Code <-> live readout panel */
+    .code-trace {
+      background: var(--code-bg);
+      border: 1px solid var(--line);
+      border-radius: var(--r-md);
+      overflow-x: auto;
+      font-size: 12.5px;
+      font-family: var(--mono);
+    }
+    .trace-row {
+      display: grid;
+      grid-template-columns: 36px minmax(0, 1fr);
+      gap: 6px 8px;
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--line-soft);
+      align-items: baseline;
+    }
+    .trace-row:last-child { border-bottom: none; }
+    .trace-ln { color: var(--faint); text-align: right; user-select: none; }
+    .trace-code { color: var(--ink); white-space: pre-wrap; word-break: break-word; }
+    .trace-note { grid-column: 2; font-family: var(--sans); font-size: 12.5px; color: var(--muted); line-height: 1.55; }
+    .val-pill {
+      display: inline-block; font-family: var(--mono); font-size: 11.5px; padding: 1px 6px;
+      border-radius: 4px; background: var(--surface-2); border: 1px solid var(--line-strong); color: var(--ink);
+    }
+    .val-ok { border-color: var(--ok-line); background: var(--ok-soft); color: var(--ok); }
+    .val-warn { border-color: var(--warn-line); background: var(--warn-soft); color: var(--warn-hi); }
+    .val-danger { border-color: var(--danger-line); background: var(--danger-soft); color: var(--danger-hi); }
+
+    .quad-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; max-width: 210px; margin: 0 auto; }
+    .quad-cell { background: var(--surface-2); border: 1px solid var(--line-strong); border-radius: var(--r-sm); padding: 8px 6px; text-align: center; font-family: var(--mono); font-size: 12.5px; color: var(--ink); }
+    .quad-cell small { display: block; font-size: 10.5px; color: var(--muted); }
+    .quad-cell.is-origin { border-color: var(--ok); background: var(--ok-soft); }
+
+    .zbuf-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+    .zbuf-cell { border-radius: var(--r-md); border: 1px solid var(--line-strong); padding: 9px 8px; text-align: center; font-size: 12px; min-width: 0; }
+    .zbuf-cell .z-name { font-weight: 700; color: var(--ink); margin-bottom: 3px; }
+    .zbuf-cell .z-dist { font-family: var(--mono); font-size: 12px; color: var(--ink); }
+    .zbuf-cell .z-why { font-size: 11px; margin-top: 3px; color: var(--muted); line-height: 1.4; }
+    .z-bg { background: #12151c; }
+    .z-edge { background: #08090d; border-color: var(--c-outline); }
+    .z-body { background: #3b2d22; border-color: var(--c-ramp); }
+    .z-broken { background: #08090d; border-color: var(--danger); }
+
+    .mini-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .mini-table th, .mini-table td { padding: 8px 10px; border-bottom: 1px solid var(--line-soft); text-align: left; }
+    .mini-table th { color: var(--ink); font-weight: 600; background: var(--canvas); }
+    .dd-subdetails { margin-top: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); font-size: 13px; }
+    .dd-subdetails summary { cursor: pointer; color: var(--ink); font-weight: 600; }
+
     .footer-note { width: min(760px, calc(100% - 32px)); margin: 38px auto 56px; padding-top: 18px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
 
     @media (max-width: 960px) {
@@ -316,6 +402,7 @@
       .vp-frame { height: 340px; }
       .split-2 { grid-template-columns: 1fr; }
       .slice-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .zbuf-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
   </style>
 </head>
@@ -391,6 +478,12 @@
         <!-- Right: Dynamic Why -> What -> How Card -->
         <div id="toon3dPanel" class="wwh-panel"></div>
       </div>
+
+      <!-- Synced per-step Deep-Dive Principle Drawer (sits neatly below the 3D fold) -->
+      <details class="deep-dive" id="toon3dDeepDive" open>
+        <summary><span id="ddTitle">本步底层原理与逐行推导（随上方 3D 步骤自动切换）</span><span class="dd-sub" id="ddSub">1/6</span></summary>
+        <div id="toon3dDeepBody"></div>
+      </details>
     </div>
   </section>
 
@@ -551,7 +644,7 @@
 
   <!-- Offline Three.js bundle + 3D dual-pass toon stage -->
   <script src="assets/three-shadowlab.js"></script>
-  <script src="assets/chapter14-toon-3d.js?v=4"></script>
+  <script src="assets/chapter14-toon-3d.js?v=6"></script>
 
   <!-- Auxiliary 2D interactive widgets (1D slice & normal matrix 3-step) -->
   <script>

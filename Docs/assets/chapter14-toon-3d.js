@@ -478,6 +478,8 @@
       const fixed = state.flattenZ && state.normalZ <= -0.1;
       badge.textContent = fixed ? '已修复：凹槽黑斑退回背后' : '坏现场：凹槽黑壳戳破正面！';
       badge.className = fixed ? 'vp-badge is-ok' : 'vp-badge is-bad';
+      const curBadZ = (-4.05 + 0.60 * state.outline).toFixed(3);
+      const curFixZ = (-4.05 + (-0.50 / Math.hypot(0.80, -0.50)) * state.outline).toFixed(3);
       html = `
         <div class="wwh-block is-why">
           <div class="wwh-tag">WHY · 没压法线 Z 时，3D 褶皱面炸出大黑斑！</div>
@@ -497,7 +499,7 @@
           <div class="wwh-tag">HOW · 压缩成 2 行代码（L53 / L55）</div>
           <pre class="mini-code">normal.z = -0.5f;                       // 往远离相机 -Z 压
 pos += float4(normalize(normal),0)*_Outline;</pre>
-          <p style="margin-top:6px;">试算：背面点 <code>-4.05</code> 不改 z 冲到 <code>-3.93</code>（比正面 <code>-4.00</code> 近，穿模！）；压成 <code>-0.5</code> 归一化后退回 <code>-4.156</code>。想知道 L52 逆转置矩阵？<a href="#step-normal-matrix">点下方 3 步图解</a>。</p>
+          <p style="margin-top:6px;">试算（<code>_Outline=${state.outline.toFixed(2)}</code>）：背面点 <code>-4.050</code> 不改 z 冲到 <code>${curBadZ}</code>（比正面 <code>-4.000</code> 近，穿模！）；压成 <code>-0.50</code> 归一化后退回 <code>${curFixZ}</code>。想知道 L52 逆转置矩阵？<a href="#step-normal-matrix">点下方 3 步图解</a>。</p>
         </div>`;
     } else if (state.step === 3) {
       const isBad = state.lightingMode === 1;
@@ -600,7 +602,17 @@ specMask = smoothstep(-w, w, spec + _SpecularScale - 1)
         </div>`;
     }
 
-    stagePanel.innerHTML = html;
+    stagePanel.innerHTML = html + `<button class="dd-jump" id="btnJumpDD">↓ 展开 / 定位本步详细原理与逐行推导</button>`;
+    const jumpBtn = document.getElementById('btnJumpDD');
+    if (jumpBtn) {
+      jumpBtn.addEventListener('click', () => {
+        const dd = document.getElementById('toon3dDeepDive');
+        if (dd) {
+          dd.open = true;
+          dd.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      });
+    }
 
     // Bind step-specific controls
     const bind = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener('click', fn); };
@@ -612,7 +624,7 @@ specMask = smoothstep(-w, w, spec + _SpecularScale - 1)
     bind('b2Bad', () => { state.flattenZ = false; applyStateTo3D(); renderPanel(); });
     bind('b2Fix', () => { state.flattenZ = true; state.normalZ = -0.5; applyStateTo3D(); renderPanel(); });
     bind('b2Xray', () => { state.xray = !state.xray; applyStateTo3D(); renderPanel(); });
-    bindRange('s2Out', (v) => { state.outline = v; applyStateTo3D(); const out = document.querySelector('#s2Out + output'); if (out) out.textContent = v.toFixed(2); });
+    bindRange('s2Out', (v) => { state.outline = v; applyStateTo3D(); const out = document.querySelector('#s2Out + output'); if (out) out.textContent = v.toFixed(2); renderDeepDive(); });
 
     bind('b3Bad', () => { state.lightingMode = 1; applyStateTo3D(); renderPanel(); });
     bind('b3Fix', () => { state.lightingMode = 2; applyStateTo3D(); renderPanel(); });
@@ -627,6 +639,411 @@ specMask = smoothstep(-w, w, spec + _SpecularScale - 1)
     bind('b5Bad1', () => { state.showOutline = false; state.frontZWrite = true; applyStateTo3D(); renderPanel(); });
     bind('b5Bad2', () => { state.showOutline = true; state.frontZWrite = false; applyStateTo3D(); renderPanel(); });
     bind('b5Fix', () => { state.showOutline = true; state.frontZWrite = true; applyStateTo3D(); renderPanel(); });
+
+    renderDeepDive();
+  }
+
+  // ---------------------------------------------------------------------------
+  // 5. Synced Per-Step Deep-Dive Principle Drawer (SVG + fixed math + line trace)
+  // ---------------------------------------------------------------------------
+  const ddState = {
+    ndotl: -0.20,
+    nearQuad: true,
+    zOrder: 'A',
+    zMode: 'both' // both | outlineOff | frontOff
+  };
+
+  function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+  function smoothstepJS(a, b, x) {
+    if (Math.abs(b - a) < 1e-6) return x >= b ? 1 : 0;
+    const t = clamp01((x - a) / (b - a));
+    return t * t * (3 - 2 * t);
+  }
+  function ramp3Val(u) { return u < 0.33 ? 0.32 : u < 0.67 ? 0.62 : 1.0; }
+
+  function renderDeepDive() {
+    const titleEl = document.getElementById('ddTitle');
+    const subEl = document.getElementById('ddSub');
+    const body = document.getElementById('toon3dDeepBody');
+    if (!body) return;
+
+    const titles = {
+      1: '第 1 步底层原理：双 Pass 怎么凭空套出一圈黑边？',
+      2: '第 2 步底层原理：观察空间剖面与 normalVS.z = -0.5 逐行验算',
+      3: '第 3 步底层原理：半兰伯特映射、阴影衰减 atten 与 (diff, diff) 采样',
+      4: '第 4 步底层原理：高光移项、2×2 fwidth 抗锯齿与 step(0.0001) 推导',
+      5: '第 5 步底层原理：URP 14 白名单工牌、Z-Buffer 深度账本与 RenderObjects',
+      6: '第 6 步底层原理：硬棱拐角为什么撕裂，平滑法线怎么缝合？'
+    };
+    if (titleEl) titleEl.textContent = titles[state.step] || '';
+    if (subEl) subEl.textContent = `${state.step}/6 · 随上方 3D 实时同步`;
+
+    if (state.step === 1) {
+      body.innerHTML = `
+        <table class="mini-table">
+          <thead>
+            <tr><th>工序</th><th>对应通道</th><th>做了什么</th><th>没做会怎样</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>1. 黑边外壳</strong></td><td><code>Pass 1 · Cull Front</code></td><td>扔掉正面、只画背面，沿法线往外撑大涂纯黑</td><td>外圈融入背景，失去漫画轮廓</td></tr>
+            <tr><td><strong>2. 硬色块</strong></td><td><code>Pass 2 · _Ramp 查表</code></td><td>把连续明暗按 0~1 横向色卡切成 2/3/4 级台阶</td><td>像油腻写实 3D 球，不像手绘</td></tr>
+            <tr><td><strong>3. 锐利高光</strong></td><td><code>Pass 2 · smoothstep</code></td><td>把发虚光晕剪成边缘极窄抗锯齿的纯白圆片</td><td>高光边缘发虚或出现狗牙锯齿</td></tr>
+          </tbody>
+        </table>
+        <div class="nm-summary"><strong>为什么中间黑底不会把球涂黑？</strong>因为正常开启深度测试后，正面离相机比背面更近；中间重叠区域全被正面彩色盖住，只有外扩出来的那一圈背面通过了测试，成为匀称黑边。</div>
+      `;
+    } else if (state.step === 2) {
+      const nz = state.flattenZ ? state.normalZ : 0.60;
+      const oLen = state.outline;
+      const nx = 0.80;
+      const len = Math.hypot(nx, nz);
+      const ux = nx / len, uz = nz / len;
+      const newX = 1.0 + ux * oLen;
+      const newZ = -4.05 + uz * oLen;
+      const badZ = -4.05 + 0.60 * oLen;
+      const pierced = newZ > -4.00;
+      const col = pierced ? '#f87171' : '#34d399';
+      const frontY = 104, startX = 225, startY = 120;
+      const endX = startX + ux * oLen * 210;
+      const endY = startY - uz * oLen * 210;
+      const badEndX = startX + 0.80 * oLen * 210;
+      const badEndY = startY - 0.60 * oLen * 210;
+
+      const lblRaw = `不改z戳到 ${badZ.toFixed(3)}`;
+      const lblMain = pierced ? `穿模! ${newZ.toFixed(3)}` : `安全 ${newZ.toFixed(3)}`;
+      const lblMainX = Math.min(342, Math.max(20, endX + 10));
+      const lblMainY = pierced ? Math.min(frontY - 18, endY - 12) : Math.max(frontY + 26, endY + 18);
+      const lblMainW = pierced ? 96 : 90;
+
+      body.innerHTML = `
+        <div class="split-2">
+          <div class="svg-box">
+            <svg viewBox="0 0 460 228" aria-label="观察空间背面外扩俯视剖面与固定试算">
+              <defs>
+                <marker id="ddOlOk" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="${col}"/></marker>
+                <marker id="ddOlBad" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#f87171"/></marker>
+              </defs>
+              <circle cx="225" cy="22" r="7" fill="none" stroke="#38bdf8" stroke-width="2"/>
+              <circle cx="225" cy="22" r="2.5" fill="#38bdf8"/>
+              <text x="240" y="26" fill="#38bdf8" font-size="11" font-family="monospace">相机原点（往下是 -Z 远）</text>
+              <line x1="68" y1="${frontY}" x2="400" y2="${frontY}" stroke="#38bdf8" stroke-width="1.4" stroke-dasharray="5 4"/>
+              <text x="12" y="${frontY + 4}" fill="#38bdf8" font-size="10.5" font-family="monospace">z=-4.000</text>
+              <path d="M 105 182 Q 112 96 225 120 Q 338 96 345 182" fill="#090b0e" stroke="#64748b" stroke-width="3.5"/>
+              <text x="225" y="210" text-anchor="middle" fill="#a7b1c2" font-size="10.5" font-family="monospace">背面壳（代表黑色，图中用灰线示出 · Cull Front）</text>
+              <path d="M 118 172 Q 126 90 225 ${frontY} Q 324 90 332 172" fill="none" stroke="#60a5fa" stroke-width="3"/>
+              <text x="340" y="132" fill="#60a5fa" font-size="10.5" font-family="monospace">正面皮肤</text>
+              ${!pierced ? `<line x1="${startX}" y1="${startY}" x2="${badEndX.toFixed(1)}" y2="${badEndY.toFixed(1)}" stroke="#f87171" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#ddOlBad)" opacity="0.9"/><rect x="${(badEndX+6).toFixed(1)}" y="${(badEndY-18).toFixed(1)}" width="114" height="17" rx="4" fill="#11151d" stroke="#f87171" stroke-opacity="0.55" stroke-width="0.9"/><text x="${(badEndX+12).toFixed(1)}" y="${(badEndY-6).toFixed(1)}" fill="#f87171" font-size="10" font-family="monospace">${lblRaw}</text>` : ''}
+              <circle cx="${startX}" cy="${startY}" r="4.5" fill="#eceff4"/>
+              <line x1="${startX}" y1="${startY}" x2="${endX.toFixed(1)}" y2="${endY.toFixed(1)}" stroke="${col}" stroke-width="3" marker-end="url(#ddOlOk)"/>
+              <circle cx="${endX.toFixed(1)}" cy="${endY.toFixed(1)}" r="4.5" fill="${col}"/>
+              <rect x="${lblMainX.toFixed(1)}" y="${(lblMainY - 12).toFixed(1)}" width="${lblMainW}" height="18" rx="4" fill="#11151d" stroke="${col}" stroke-opacity="0.6" stroke-width="0.9"/>
+              <text x="${(lblMainX + 7).toFixed(1)}" y="${lblMainY.toFixed(1)}" fill="${col}" font-size="10.5" font-weight="600" font-family="monospace">${lblMain}</text>
+            </svg>
+          </div>
+          <div class="code-trace">
+            <div class="trace-row">
+              <span class="trace-ln">L50</span>
+              <span class="trace-code">float4 pos = mul(UNITY_MATRIX_MV, v.vertex);</span>
+              <span class="trace-note">固定背面试算点 <code>posVS = (1.000, 0, -4.050)</code>，正面参考点 <code>z = -4.000</code></span>
+            </div>
+            <div class="trace-row">
+              <span class="trace-ln">L52</span>
+              <span class="trace-code">float3 normal = mul((float3x3)UNITY_MATRIX_IT_MV, v.normal);</span>
+              <span class="trace-note">用逆转置矩阵防拉伸/斜切拉歪（<a href="#step-normal-matrix">见下方 3 步图解</a>），原法线 <code>(0.800, 0, +0.600)</code></span>
+            </div>
+            <div class="trace-row">
+              <span class="trace-ln">L53</span>
+              <span class="trace-code">${state.flattenZ ? `normal.z = ${nz.toFixed(2)}f;` : '// 未改写 normal.z，保留 +0.60'}</span>
+              <span class="trace-note">${state.flattenZ ? '改后长度' : '保持长度'} <code>√(0.80² + (${nz >= 0 ? '+' : ''}${nz.toFixed(2)})²) =</code> <span class="val-pill">${len.toFixed(3)}</span>（必须拉回 1.000 保描边均匀）</span>
+            </div>
+            <div class="trace-row">
+              <span class="trace-ln">L55</span>
+              <span class="trace-code">pos += float4(normalize(normal), 0) * ${oLen.toFixed(2)};</span>
+              <span class="trace-note">单位向量 <span class="val-pill">(${ux.toFixed(3)}, 0, ${uz >= 0 ? '+' : ''}${uz.toFixed(3)})</span> → 新位置 <span class="val-pill ${pierced ? 'val-danger' : 'val-ok'}">(${newX.toFixed(3)}, 0, ${newZ.toFixed(3)})</span></span>
+            </div>
+          </div>
+        </div>
+        <div class="nm-summary">${pierced
+          ? `<strong>当前为什么穿模？</strong>保留 <code>normal.z = +0.60</code> 会把背面黑壳往相机方向（<code>+Z</code>）推到 <code>${newZ.toFixed(3)}</code>，比正面 <code>-4.000</code> 更近，深度测试反而放行了黑壳。点上方「修复」压成 <code>z = -0.50</code> 就能退回正面背后。`
+          : `<strong>为什么改 <code>z = -0.50</code> 既不穿模又能露黑边？</strong>负的 <code>z</code> 把箭头微微压向远离相机的 <code>-Z</code>（<code>${newZ.toFixed(3)}</code>，确保比正面 <code>-4.000</code> 更远），同时保留了很大的横向 <code>x</code> 分量（<code>${ux.toFixed(3)}</code>），所以外侧依然稳稳鼓出一圈匀称轮廓。`}</div>
+      `;
+    } else if (state.step === 3) {
+      const useHalf = state.lightingMode !== 1;
+      const nd = ddState.ndotl;
+      const att = state.atten;
+      const is2D = state.rampStyle === 1;
+      const mapped = useHalf ? (nd * 0.5 + 0.5) : Math.max(0, nd);
+      const u = clamp01(mapped * att);
+      const rv = ramp3Val(u);
+      const x1 = (v) => 40 + (v + 1) / 2 * 380;
+      const x2 = (v) => 40 + v * 380;
+      const yV = is2D ? (182 - u * 44) : 160;
+
+      const midMapX = (x1(nd) + x2(mapped)) / 2;
+      const mapLabel = `${useHalf ? '×0.5+0.5' : 'max(0,·)'} → ${mapped.toFixed(2)}`;
+      const mapPillX = midMapX > 280 ? midMapX - 134 : midMapX + 18;
+      body.innerHTML = `
+        <div class="nm-controls">
+          <label class="ctrl">试算点 dot(N, L) <input id="ddSlNd" type="range" min="-1" max="1" step="0.05" value="${nd.toFixed(2)}" /><output>${nd >= 0 ? '+' : ''}${nd.toFixed(2)}</output></label>
+          <span style="font-size:12.5px;color:var(--muted);">当前同步 3D 状态：<b>${useHalf ? '半兰伯特' : '普通 Lambert'}</b> · <b>atten = ${att.toFixed(2)}</b> · <b>${is2D ? '2D 冷暖对角采样' : '1D 水平/同色'}</b></span>
+        </div>
+        <div class="split-2">
+          <div class="svg-box">
+            <svg viewBox="0 0 460 208" aria-label="半兰伯特双刻度尺与色卡查表图">
+              <defs>
+                <linearGradient id="ddRampCW" x1="0" y1="1" x2="0" y2="0">
+                  <stop offset="0%" stop-color="rgba(56,189,248,0.45)"/>
+                  <stop offset="50%" stop-color="rgba(0,0,0,0)"/>
+                  <stop offset="100%" stop-color="rgba(251,191,36,0.48)"/>
+                </linearGradient>
+              </defs>
+              <text x="40" y="22" fill="#a7b1c2" font-size="11" font-family="monospace">上尺：dot(N, L) ∈ [-1, +1]（等距真实比例）</text>
+              <line x1="40" y1="40" x2="420" y2="40" stroke="#586274" stroke-width="2"/>
+              ${[-1, -0.5, 0, 0.5, 1].map(t => `<line x1="${x1(t)}" y1="35" x2="${x1(t)}" y2="45" stroke="#828d9e"/><text x="${x1(t)}" y="58" text-anchor="middle" fill="#a7b1c2" font-size="10.5" font-family="monospace">${t > 0 ? '+' : ''}${t.toFixed(1)}</text>`).join('')}
+              <circle cx="${x1(nd)}" cy="40" r="5.5" fill="#38bdf8"/>
+              <line x1="${x1(nd)}" y1="64" x2="${x2(mapped)}" y2="98" stroke="#fbbf24" stroke-width="2" stroke-dasharray="4 3"/>
+              <rect x="${mapPillX.toFixed(1)}" y="71" width="116" height="19" rx="4" fill="#11151d" stroke="#fbbf24" stroke-opacity="0.6" stroke-width="0.9"/>
+              <text x="${(mapPillX + 58).toFixed(1)}" y="84" text-anchor="middle" fill="#fbbf24" font-size="10.5" font-weight="600" font-family="monospace">${mapLabel}</text>
+              ${att < 0.99 ? `<line x1="${x2(mapped)}" y1="104" x2="${x2(u)}" y2="104" stroke="#f87171" stroke-width="2.5"/><text x="${(x2(mapped)+x2(u))/2}" y="97" text-anchor="middle" fill="#f87171" font-size="10.5" font-family="monospace">×${att.toFixed(2)}</text>` : ''}
+              <text x="40" y="126" fill="#a7b1c2" font-size="11" font-family="monospace">下尺：Ramp 查表坐标 u ∈ [0, 1]</text>
+              <rect x="40" y="138" width="125.4" height="44" fill="rgb(82,82,82)" stroke="#353e4d"/>
+              <rect x="165.4" y="138" width="129.2" height="44" fill="rgb(158,158,158)" stroke="#353e4d"/>
+              <rect x="294.6" y="138" width="125.4" height="44" fill="rgb(245,245,245)" stroke="#353e4d"/>
+              ${is2D ? `<rect x="40" y="138" width="380" height="44" fill="url(#ddRampCW)"/><line x1="40" y1="182" x2="420" y2="138" stroke="#34d399" stroke-width="1.5" stroke-dasharray="4 3"/>` : `<line x1="40" y1="160" x2="420" y2="160" stroke="#34d399" stroke-width="1.5" stroke-dasharray="4 3"/>`}
+              <circle cx="${x2(u)}" cy="${yV}" r="6" fill="#fbbf24" stroke="#0c0e12" stroke-width="2"/>
+              <text x="40" y="199" fill="#a7b1c2" font-size="10" font-family="monospace">0.00 (暗 0.32)</text>
+              <text x="230" y="199" text-anchor="middle" fill="#a7b1c2" font-size="10" font-family="monospace">0.33~0.67 (灰 0.62)</text>
+              <text x="420" y="199" text-anchor="end" fill="#a7b1c2" font-size="10" font-family="monospace">1.00 (亮 1.00)</text>
+            </svg>
+          </div>
+          <div class="code-trace">
+            <div class="trace-row">
+              <span class="trace-ln">L135</span>
+              <span class="trace-code">UNITY_LIGHT_ATTENUATION(atten, i, i.worldPos);</span>
+              <span class="trace-note">阴影×距离衰减比例 <span class="val-pill">${att.toFixed(2)}</span>（0=全挡，1=满照）</span>
+            </div>
+            <div class="trace-row">
+              <span class="trace-ln">L138</span>
+              <span class="trace-code">fixed diff = dot(worldNormal, worldLightDir);</span>
+              <span class="trace-note">微背光点例 <code>-0.20</code>（当前试算<span class="val-pill">${nd >= 0 ? '+' : ''}${nd.toFixed(2)}</span>）</span>
+            </div>
+            <div class="trace-row">
+              <span class="trace-ln">L139</span>
+              <span class="trace-code">${useHalf ? 'diff = (diff * 0.5 + 0.5) * atten;' : 'diff = max(0, diff) * atten;'}</span>
+              <span class="trace-note">${useHalf
+                ? `区间跨度 2 → 先 ×0.5 成 [-0.5, 0.5] → 再 +0.5 成 [0, 1]，再 ×${att.toFixed(2)} →`
+                : `<code>max(0, ${nd.toFixed(2)}) × ${att.toFixed(2)} =</code>（负数全被截成 0，背光死黑）`} <span class="val-pill val-warn">${u.toFixed(2)}</span></span>
+            </div>
+            <div class="trace-row">
+              <span class="trace-ln">L142</span>
+              <span class="trace-code">fixed3 diffuse = _LightColor0.rgb * albedo * tex2D(_Ramp, float2(diff, diff)).rgb;</span>
+              <span class="trace-note">查表灰度 <span class="val-pill val-ok">${rv.toFixed(2)}</span>（约 ${Math.round(rv*255)}/255）。对 1D 竖向纯色图，<code>(diff, 0.5)</code> 与 <code>(diff, diff)</code> 等价；换 2D 冷暖图时对角线顺带染冷暖。</span>
+            </div>
+          </div>
+        </div>
+      `;
+      const sl = document.getElementById('ddSlNd');
+      if (sl) sl.addEventListener('input', (e) => { ddState.ndotl = Number(e.target.value); renderDeepDive(); });
+    } else if (state.step === 4) {
+      const sc = state.specScale;
+      const spec = 0.960;
+      const thresh = 1 - sc;
+      const specOff = spec + sc - 1;
+      const q = ddState.nearQuad ? [0.960, 0.963, 0.962, 0.965] : [0.960, 0.978, 0.972, 0.990];
+      const ddx = Math.abs(q[1] - q[0]), ddy = Math.abs(q[2] - q[0]);
+      const fw = ddx + ddy, hb = fw * 2.0;
+      const t = clamp01((specOff - (-hb)) / (2 * hb));
+      const s = t * t * (3 - 2 * t);
+      const stepVal = (!state.useStepGuard || sc >= 0.0001) ? 1 : 0;
+      const finalS = s * stepVal;
+      const ax = (v) => 36 + (v - 0.85) / 0.15 * 388;
+      const tX = ax(Math.max(0.85, Math.min(1.0, thresh)));
+      const sX = ax(spec);
+      const sx = (v) => 48 + (v + 0.08) / 0.16 * 372;
+      const sy = (val) => 140 - val * 102;
+      let pts = '';
+      for (let i = 0; i <= 80; i++) {
+        const xv = -0.08 + (i / 80) * 0.16;
+        const yv = (state.specMode === 1 ? (xv > 0 ? 1 : 0) : smoothstepJS(-hb, hb, xv)) * stepVal;
+        pts += `${sx(xv).toFixed(1)},${sy(yv).toFixed(1)} `;
+      }
+      const curX = Math.max(-0.08, Math.min(0.08, specOff));
+
+      body.innerHTML = `
+        <div class="nm-controls">
+          <div class="btn-group">
+            <button class="btn ${ddState.nearQuad ? 'is-active' : ''}" id="ddSpNear">近景 2×2（fwidth = 0.005）</button>
+            <button class="btn ${!ddState.nearQuad ? 'is-active' : ''}" id="ddSpFar">远景 2×2（fwidth = 0.030）</button>
+          </div>
+          <span style="font-size:12.5px;color:var(--muted);">当前 3D _SpecularScale = <b>${sc.toFixed(3)}</b> · step 保护 = <b>${state.useStepGuard ? '开' : '关'}</b></span>
+        </div>
+        <div class="split-2">
+          <div style="display:grid;gap:10px;">
+            <div class="svg-box">
+              <div style="font-size:11.5px;color:var(--muted);text-align:center;margin-bottom:4px;">① 阈值数轴：spec &gt; 1 - _SpecularScale 移项得 specOffset</div>
+              <svg viewBox="0 0 460 76" aria-label="高光阈值数轴">
+                <rect x="${tX}" y="32" width="${Math.max(0, ax(1.0)-tX)}" height="11" fill="rgba(52,211,153,0.22)" rx="3"/>
+                <line x1="36" y1="37" x2="424" y2="37" stroke="#586274" stroke-width="2"/>
+                ${[0.85,0.90,0.95,1.00].map(tk => `<line x1="${ax(tk)}" y1="32" x2="${ax(tk)}" y2="42" stroke="#828d9e"/><text x="${ax(tk)}" y="57" text-anchor="middle" fill="#a7b1c2" font-size="10.5" font-family="monospace">${tk.toFixed(2)}</text>`).join('')}
+                <line x1="${tX}" y1="18" x2="${tX}" y2="47" stroke="#fbbf24" stroke-width="2"/>
+                <text x="${Math.min(Math.max(tX,66),342)}" y="13" text-anchor="middle" fill="#fbbf24" font-size="10.5" font-family="monospace">门槛 ${thresh.toFixed(3)}</text>
+                <circle cx="${sX}" cy="37" r="5" fill="#38bdf8" stroke="#0c0e12" stroke-width="1.5"/>
+                <text x="${Math.min(Math.max(sX, sX - tX < 55 ? tX + 64 : sX), 400)}" y="24" text-anchor="middle" fill="#38bdf8" font-size="10.5" font-family="monospace">spec ${spec.toFixed(3)}</text>
+                <text x="${Math.min(Math.max((tX+sX)/2,85),370)}" y="71" text-anchor="middle" fill="${specOff>0?'#34d399':'#f87171'}" font-size="10.5" font-family="monospace">specOffset = ${(specOff>=0?'+':'')+specOff.toFixed(3)}</text>
+              </svg>
+            </div>
+            <div class="svg-box" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:center;">
+              <div>
+                <div style="font-size:11px;color:var(--muted);text-align:center;margin-bottom:4px;">② 2×2 像素方阵（左上固定 0.960）</div>
+                <div class="quad-grid">
+                  <div class="quad-cell is-origin">${q[0].toFixed(3)}<small>基准</small></div>
+                  <div class="quad-cell">${q[1].toFixed(3)}<small>右</small></div>
+                  <div class="quad-cell">${q[2].toFixed(3)}<small>下</small></div>
+                  <div class="quad-cell">${q[3].toFixed(3)}<small>右下</small></div>
+                </div>
+                <div style="font-family:var(--mono);font-size:11px;color:var(--ink-2);text-align:center;margin-top:5px;">|${q[1].toFixed(3)}-${q[0].toFixed(3)}|+|${q[2].toFixed(3)}-${q[0].toFixed(3)}|=${fw.toFixed(3)} → w=${hb.toFixed(3)}</div>
+              </div>
+              <svg viewBox="0 0 460 192" style="max-width:460px;flex:1;min-width:250px;" aria-label="smoothstep S 曲线">
+                <rect x="${sx(-hb)}" y="38" width="${Math.max(2,sx(hb)-sx(-hb))}" height="102" fill="rgba(52,211,153,0.12)"/>
+                <line x1="48" y1="38" x2="420" y2="38" stroke="#252b36" stroke-dasharray="3 3"/>
+                <line x1="48" y1="89" x2="420" y2="89" stroke="#252b36" stroke-dasharray="3 3"/>
+                <line x1="${sx(0)}" y1="34" x2="${sx(0)}" y2="144" stroke="#353e4d" stroke-dasharray="3 3"/>
+                <text x="40" y="42" text-anchor="end" fill="#a7b1c2" font-size="11.5" font-family="monospace">1.0</text>
+                <text x="40" y="93" text-anchor="end" fill="#a7b1c2" font-size="11.5" font-family="monospace">0.5</text>
+                <text x="40" y="144" text-anchor="end" fill="#a7b1c2" font-size="11.5" font-family="monospace">0.0</text>
+                <line x1="48" y1="140" x2="420" y2="140" stroke="#586274" stroke-width="1.5"/>
+                <polyline fill="none" stroke="${state.specMode===1?'#f87171':'#34d399'}" stroke-width="2.5" points="${pts}"/>
+                <circle cx="${sx(curX)}" cy="${sy(finalS)}" r="5.5" fill="#fbbf24" stroke="#0c0e12" stroke-width="2"/>
+                <text x="${sx(curX)+(curX>0.03?-9:9)}" y="${Math.max(sy(finalS)-9,50)}" text-anchor="${curX>0.03?'end':'start'}" fill="#fbbf24" font-size="11.5" font-weight="600" font-family="monospace">(${(specOff>=0?'+':'')+specOff.toFixed(3)}, ${finalS.toFixed(3)})</text>
+                <text x="${Math.min(sx(-hb), sx(0) - 26)}" y="24" text-anchor="end" fill="#34d399" font-size="11.5" font-family="monospace">-${hb.toFixed(3)}</text>
+                <text x="${Math.max(sx(hb), sx(0) + 26)}" y="24" text-anchor="start" fill="#34d399" font-size="11.5" font-family="monospace">+${hb.toFixed(3)}</text>
+                <text x="${sx(0)}" y="159" text-anchor="middle" fill="#a7b1c2" font-size="11.5" font-family="monospace">0</text>
+                <text x="234" y="180" text-anchor="middle" fill="#c2cad6" font-size="12" font-family="monospace">横轴：specOffset</text>
+              </svg>
+            </div>
+          </div>
+          <div>
+            <div class="code-trace">
+              <div class="trace-row">
+                <span class="trace-ln">L145</span>
+                <span class="trace-code">fixed spec = dot(worldNormal, worldHalfDir);</span>
+                <span class="trace-note">基准像素 <code>0.960</code>；门槛 <code>1 - ${sc.toFixed(3)} = ${thresh.toFixed(3)}</code></span>
+              </div>
+              <div class="trace-row">
+                <span class="trace-ln">L146</span>
+                <span class="trace-code">fixed w = fwidth(spec) * 2.0;</span>
+                <span class="trace-note"><code>fwidth = |ddx| + |ddy| = ${fw.toFixed(3)}</code> → 半宽 <code>w = ${hb.toFixed(3)}</code></span>
+              </div>
+              <div class="trace-row">
+                <span class="trace-ln">L148</span>
+                <span class="trace-code">fixed3 specular = _Specular.rgb
+  * lerp(0, 1, smoothstep(-w, w, spec + _SpecularScale - 1))
+  * step(0.0001, _SpecularScale);</span>
+                <span class="trace-note">当前实值（<code>_SpecularScale=${sc.toFixed(3)}</code>）：<code>t = ${t.toFixed(3)} → s = ${finalS.toFixed(3)}</code>。<br/><span style="color:var(--muted);">对照基准（<code>_SpecularScale=0.050</code>）：近景 <code>s = 1.000</code>；远景 <code>t = 7/12 ≈ 0.583 → t²(3-2t) ≈ 0.624</code>。</span></span>
+              </div>
+            </div>
+            <details class="dd-subdetails">
+              <summary>展开算式：为什么横/竖边界占 4 像素、45° 斜边占 4√2 ≈ 5.66 像素？</summary>
+              <p style="margin-top:6px;">① <code>_SpecularScale - 1</code> 为常数，故相邻像素 <code>ΔspecOffset = Δspec</code>。<br/>② <code>[-w, +w]</code> 总宽 <code>2w = 4 × fwidth</code>；横/竖边每像素变 <code>fwidth</code>，故占 <strong>4 像素</strong>。<br/>③ 45° 斜边垂直方向每像素仅变 <code>√((fwidth/2)²+(fwidth/2)²) ≈ 0.707·fwidth</code>，故占 <strong>4√2 ≈ 5.66 像素</strong>。</p>
+            </details>
+          </div>
+        </div>
+      `;
+      document.getElementById('ddSpNear').addEventListener('click', () => { ddState.nearQuad = true; renderDeepDive(); });
+      document.getElementById('ddSpFar').addEventListener('click', () => { ddState.nearQuad = false; renderDeepDive(); });
+    } else if (state.step === 5) {
+      const names = ['背景', '左黑边', '正面中心', '右黑边', '背景'];
+      const hasBack = [false, true, true, true, false];
+      const hasFront = [false, false, true, false, false];
+      const zwBack = ddState.zMode !== 'outlineOff';
+      const zwFront = ddState.zMode !== 'frontOff';
+      let cellsHtml = '';
+      for (let i = 0; i < 5; i++) {
+        let z = 100.0, col = 'bg', why = '保持背景 100.0m';
+        const runBack = () => {
+          if (!hasBack[i]) return;
+          const zFmt = z === 100 ? '100.0' : z.toFixed(3);
+          if (4.156 <= z) { col = 'edge'; why = zwBack ? `4.156≤${zFmt} 写黑记账` : `4.156≤${zFmt} 不记账`; if (zwBack) z = 4.156; }
+          else why = `4.156>${zFmt} 被淘汰`;
+        };
+        const runFront = () => {
+          if (!hasFront[i]) return;
+          const zFmt = z === 100 ? '100.0' : z.toFixed(3);
+          if (4.00 <= z) { col = 'body'; why = zwFront ? `4.000≤${zFmt} 写彩记账` : `4.000≤${zFmt} 不记账`; if (zwFront) z = 4.00; }
+        };
+        if (ddState.zOrder === 'A') { runBack(); runFront(); } else { runFront(); runBack(); }
+        const cls = col === 'bg' ? 'z-bg' : col === 'edge' ? (i === 2 ? 'z-broken' : 'z-edge') : 'z-body';
+        cellsHtml += `<div class="zbuf-cell ${cls}"><div class="z-name">${names[i]}</div><div class="z-dist">${col==='bg'?'背景':col==='edge'?'纯黑':'彩色主体'} · ${z.toFixed(z===100?1:3)}m</div><div class="z-why">${why}</div></div>`;
+      }
+      body.innerHTML = `
+        <div class="code-trace" style="margin-bottom:12px;">
+          <div class="trace-row">
+            <span class="trace-ln">L133</span>
+            <span class="trace-code">new ShaderTagId[] { new ShaderTagId("SRPDefaultUnlit"), new ShaderTagId("UniversalForward"), new ShaderTagId("UniversalForwardOnly") }</span>
+            <span class="trace-note">URP 14 <code>DrawObjectsPass.cs</code> 默认前向白名单（不写标签默认归入 <code>SRPDefaultUnlit</code>）。</span>
+          </div>
+        </div>
+        <div class="nm-controls">
+          <div class="btn-group">
+            <button class="btn ${ddState.zOrder==='A'?'is-active':''}" id="ddZA">顺序 A：先背再正</button>
+            <button class="btn ${ddState.zOrder==='B'?'is-active':''}" id="ddZB">顺序 B：先正再背</button>
+          </div>
+          <div class="btn-group">
+            <button class="btn btn-ok ${ddState.zMode==='both'?'is-active':''}" id="ddZBoth">正/背 ZWrite On</button>
+            <button class="btn btn-danger ${ddState.zMode==='outlineOff'?'is-active':''}" id="ddZOOff">反例 1：描边关写深</button>
+            <button class="btn btn-danger ${ddState.zMode==='frontOff'?'is-active':''}" id="ddZFOff">反例 2：正面关写深</button>
+          </div>
+          <span style="font-size:12px;color:var(--muted);">（示例深度：<code>_Outline = 0.20</code> 时背面壳 <code>4.156m</code>，正面 <code>4.000m</code>）</span>
+        </div>
+        <div class="zbuf-row">${cellsHtml}</div>
+        <div class="svg-box" style="margin-top:12px;">
+          <svg viewBox="0 0 680 132" aria-label="多角色重叠时 RenderObjects 定位">
+            <circle cx="122" cy="66" r="42" fill="#090b0e" stroke="#f87171" stroke-width="5"/>
+            <circle cx="186" cy="66" r="38" fill="#283548" stroke="#38bdf8" stroke-width="2"/>
+            <path d="M 156.5 42.1 A 42 42 0 0 1 156.5 89.9" fill="none" stroke="#f87171" stroke-width="5"/>
+            <text x="114" y="70" text-anchor="middle" fill="#eceff4" font-size="11" font-family="monospace">A 本体</text>
+            <text x="190" y="70" text-anchor="middle" fill="#eceff4" font-size="11" font-family="monospace">B 正面</text>
+            <text x="112" y="16" text-anchor="middle" fill="#f87171" font-size="10.5" font-family="monospace">A 描边 3.90m</text>
+            <text x="200" y="122" text-anchor="middle" fill="#38bdf8" font-size="10.5" font-family="monospace">B 正面 4.00m</text>
+            <text x="256" y="46" fill="#f87171" font-size="13" font-weight="600">多角色重叠反例：3.90m ≤ 4.00m</text>
+            <text x="256" y="72" fill="#c2cad6" font-size="12">单靠把描边放进 RenderObjects 排在后面画并不会自动挡住穿插；</text>
+            <text x="256" y="96" fill="#a7b1c2" font-size="12">它的真实作用是集中调度入口，方便统一叠模板测试(Stencil)/深度偏移。</text>
+          </svg>
+        </div>
+      `;
+      document.getElementById('ddZA').addEventListener('click', () => { ddState.zOrder = 'A'; renderDeepDive(); });
+      document.getElementById('ddZB').addEventListener('click', () => { ddState.zOrder = 'B'; renderDeepDive(); });
+      document.getElementById('ddZBoth').addEventListener('click', () => { ddState.zMode = 'both'; renderDeepDive(); });
+      document.getElementById('ddZOOff').addEventListener('click', () => { ddState.zMode = 'outlineOff'; renderDeepDive(); });
+      document.getElementById('ddZFOff').addEventListener('click', () => { ddState.zMode = 'frontOff'; renderDeepDive(); });
+    } else {
+      body.innerHTML = `
+        <div class="svg-box">
+          <svg viewBox="0 0 680 175" aria-label="硬棱拐角双法线裂口 vs 平滑平均法线">
+            <defs>
+              <marker id="ddCornerR" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#f87171"/></marker>
+              <marker id="ddCornerG" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#34d399"/></marker>
+            </defs>
+            <!-- Left: Split seam -->
+            <rect x="70" y="75" width="95" height="75" fill="#283548" stroke="#60a5fa" stroke-width="2"/>
+            <line x1="70" y1="53" x2="165" y2="53" stroke="#f87171" stroke-width="4"/>
+            <line x1="187" y1="75" x2="187" y2="150" stroke="#f87171" stroke-width="4"/>
+            <line x1="165" y1="75" x2="165" y2="53" stroke="#f87171" stroke-width="1.5" stroke-dasharray="3 2" marker-end="url(#ddCornerR)"/>
+            <line x1="165" y1="75" x2="187" y2="75" stroke="#f87171" stroke-width="1.5" stroke-dasharray="3 2" marker-end="url(#ddCornerR)"/>
+            <text x="190" y="54" fill="#f87171" font-size="11.5" font-weight="600">缺口！两条面法线往不同方向扯开</text>
+            <text x="118" y="168" text-anchor="middle" fill="#a7b1c2" font-size="11" font-family="monospace">硬棱原法线：(0,1) 与 (1,0)</text>
+
+            <!-- Right: Averaged smooth normal -->
+            <rect x="420" y="75" width="95" height="75" fill="#283548" stroke="#60a5fa" stroke-width="2"/>
+            <polyline points="420,53 537,53 537,150" fill="none" stroke="#34d399" stroke-width="4"/>
+            <line x1="515" y1="75" x2="537" y2="53" stroke="#34d399" stroke-width="1.8" stroke-dasharray="3 2" marker-end="url(#ddCornerG)"/>
+            <text x="546" y="56" fill="#34d399" font-size="11.5" font-weight="600">无缝合拢！</text>
+            <text x="468" y="168" text-anchor="middle" fill="#a7b1c2" font-size="11" font-family="monospace">平滑法线：normalize((1,1))=(0.707,0.707)</text>
+          </svg>
+        </div>
+        <div class="nm-summary"><strong>为什么立方体 8 个角会断开？</strong>建模软件为保硬边棱角光影，把同一个顶角拆成 3 个独立顶点，分别存着朝上、朝右、朝前的面法线；外扩时它们各走各的，中间自然撕出缺口。预烘焙平均法线存进顶点色/备用 UV 专门给描边读，就能彻底封口。</div>
+      `;
+    }
   }
 
   // Bind global viewport toolbar controls
