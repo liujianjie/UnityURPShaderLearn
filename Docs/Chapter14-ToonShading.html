@@ -601,7 +601,7 @@
             <circle cx="161" cy="53" r="3.5" fill="#fbbf24"/>
             <text x="164" y="99" text-anchor="middle" fill="#828d9e" font-size="9" font-family="monospace">-w → +w</text>
           </svg>
-          <p><code>fwidth</code> 量相邻 1 像素跳了多大；<code>smoothstep</code> 把硬台阶磨成两头平缓的 S 滑梯。</p>
+          <p>GPU 把相邻 2×2 共 4 个像素绑成一组算，<code>fwidth</code> 量“挪 1 像素跳了多少”；<code>smoothstep</code> 把硬台阶磨成两头平缓的 S 滑梯。</p>
           <div class="dict-ex">s = t²(3 - 2t)，中点恒 0.5</div>
         </div>
       </div>
@@ -644,7 +644,7 @@
 
   <!-- Offline Three.js bundle + 3D dual-pass toon stage -->
   <script src="assets/three-shadowlab.js"></script>
-  <script src="assets/chapter14-toon-3d.js?v=6"></script>
+  <script src="assets/chapter14-toon-3d.js?v=8"></script>
 
   <!-- Auxiliary 2D interactive widgets (1D slice & normal matrix 3-step) -->
   <script>

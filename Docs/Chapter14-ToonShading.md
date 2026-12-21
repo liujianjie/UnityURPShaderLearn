@@ -141,8 +141,8 @@ o.pos = mul(UNITY_MATRIX_P, pos);
 
 对照 [Chapter14-ToonShading.shader](../Assets/Shaders/Chapter14/Chapter14-ToonShading.shader#L162-L165)：
 
-1. **圆盘移项**：高光中心 `spec = dot(N, H) = 1.0`。截取 `spec > 1 - _SpecularScale` 移项记作 `specOffset = spec + _SpecularScale - 1 > 0`。设 `spec = 0.960, _SpecularScale = 0.05`，门槛 `0.950`，`specOffset = +0.010`。
-2. **`halfBand = fwidth(spec) * 2.0` 的像素宽推导**：`smoothstep(-halfBand, +halfBand, specOffset)` 总宽为 `2 × halfBand = 4 × fwidth(spec)`。因 `_SpecularScale - 1` 为常数故 `ΔspecOffset = Δspec`；横/竖边界占 **`4` 像素**，`45°` 斜边界垂直方向变化率为 $\frac{\sqrt{2}}{2}\text{fwidth} \approx 0.707\text{fwidth}$，故占 `4√2 ≈ 5.66` 像素——不管拉近拉远始终锁在少数几个柔和抗锯齿像素。
+1. **圆盘移项**：高光中心 `spec = dot(N, H) = 1.0`。截取 `spec > 1 - _SpecularScale` 移项记作 `specOffset = spec + _SpecularScale - 1 > 0`（白话含义：**负值 = 低于门槛在圈外，`0` = 刚好踩在边界线上，正值 = 高出门槛在圈内**）。设 `spec = 0.960, _SpecularScale = 0.05`，门槛 `0.950`，`specOffset = +0.010`。
+2. **`halfBand = fwidth(spec) * 2.0` 的像素宽推导**（`2×2` 像素方阵与 `fwidth` 通用机制见 [计算机图形学基础：`fwidth` 与 `2×2` 像素方阵](Graphics-Fundamentals.md#fwidth-pixel-quad)）：`smoothstep(-halfBand, +halfBand, specOffset)` 总宽为 `2 × halfBand = 4 × fwidth(spec)`。因 `_SpecularScale - 1` 为常数故 `ΔspecOffset = Δspec`；横/竖边界占 **`4` 像素**，`45°` 斜边界垂直方向变化率为 $\frac{\sqrt{2}}{2}\text{fwidth} \approx 0.707\text{fwidth}$，故占 `4√2 ≈ 5.66` 像素——不管拉近拉远始终锁在少数几个柔和抗锯齿像素。
    - **近景**（2×2 格 `0.960 / 0.963 / 0.962 / 0.965`，`fwidth = 0.005 → halfBand = 0.010`）：`t = clamp((0.010 - (-0.010)) / 0.020, 0, 1) = 1.00 → s = 1.00`。
    - **远景**（2×2 格 `0.960 / 0.978 / 0.972 / 0.990`，`fwidth = 0.030 → halfBand = 0.060`）：`t = 0.070 / 0.120 = 7/12 ≈ 0.583 → s = (7/12)² × (3 - 14/12) = 539/864 ≈ 0.624`。
 3. **关灯保护为何写 `0.0001` 而非 `0`**：当 `_SpecularScale = 0` 时，反光最中心 `spec = 1.0 → specOffset = 0`，落在 `[-halfBand, +halfBand]` 正中导致 `smoothstep` 输出 `0.5`（残点！）；而 `step(0, 0) = 1` 关不掉，必须写 `step(0.0001, _SpecularScale)` 才能让 `0 < 0.0001` 稳稳输出 `0`（原代码中的 `lerp(0, 1, s)` 等价于 `s`）。

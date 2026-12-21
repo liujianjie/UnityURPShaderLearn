@@ -408,6 +408,10 @@
       state.specScale = 0.055;
       state.useStepGuard = true;
       state.lightAz = 34; state.lightEl = 26;
+      ddState.s4Sub = 1;
+      ddState.s4Spec = 0.960;
+      ddState.s4CurveSmooth = true;
+      ddState.nearQuad = true;
       setCameraPreset([0.1, 0.3, 5.6]);
     } else if (n === 5) {
       // WHY-FIRST: Start with broken dual UniversalForward (outline vanished!)
@@ -631,10 +635,10 @@ specMask = smoothstep(-w, w, spec + _SpecularScale - 1)
     bind('b3Shad', () => { state.atten = state.atten < 0.9 ? 1.0 : 0.30; applyStateTo3D(); renderPanel(); });
     bind('b3CW', () => { state.rampStyle = state.rampStyle === 1 ? 0 : 1; applyStateTo3D(); renderPanel(); });
 
-    bind('b4BadA', () => { state.specMode = 1; state.specScale = 0.055; state.useStepGuard = true; applyStateTo3D(); renderPanel(); });
-    bind('b4FixA', () => { state.specMode = 2; state.specScale = 0.055; state.useStepGuard = true; applyStateTo3D(); renderPanel(); });
-    bind('b4BadB', () => { state.specMode = 2; state.specScale = 0.0; state.useStepGuard = false; state.lightAz = 48; state.lightEl = 18; setCameraPreset([0.0, 0.3, 5.2]); applyStateTo3D(); renderPanel(); });
-    bind('b4FixB', () => { state.specMode = 2; state.specScale = 0.0; state.useStepGuard = true; applyStateTo3D(); renderPanel(); });
+    bind('b4BadA', () => { state.specMode = 1; state.specScale = 0.055; state.useStepGuard = true; ddState.s4CurveSmooth = false; applyStateTo3D(); renderPanel(); });
+    bind('b4FixA', () => { state.specMode = 2; state.specScale = 0.055; state.useStepGuard = true; ddState.s4CurveSmooth = true; applyStateTo3D(); renderPanel(); });
+    bind('b4BadB', () => { state.specMode = 2; state.specScale = 0.0; state.useStepGuard = false; ddState.s4CurveSmooth = true; ddState.s4Spec = 1.000; ddState.s4Sub = 3; state.lightAz = 48; state.lightEl = 18; setCameraPreset([0.0, 0.3, 5.2]); applyStateTo3D(); renderPanel(); });
+    bind('b4FixB', () => { state.specMode = 2; state.specScale = 0.0; state.useStepGuard = true; ddState.s4CurveSmooth = true; ddState.s4Spec = 1.000; ddState.s4Sub = 3; applyStateTo3D(); renderPanel(); });
 
     bind('b5Bad1', () => { state.showOutline = false; state.frontZWrite = true; applyStateTo3D(); renderPanel(); });
     bind('b5Bad2', () => { state.showOutline = true; state.frontZWrite = false; applyStateTo3D(); renderPanel(); });
@@ -649,6 +653,9 @@ specMask = smoothstep(-w, w, spec + _SpecularScale - 1)
   const ddState = {
     ndotl: -0.20,
     nearQuad: true,
+    s4Sub: 1,
+    s4Spec: 0.960,
+    s4CurveSmooth: true,
     zOrder: 'A',
     zMode: 'both' // both | outlineOff | frontOff
   };
@@ -845,112 +852,325 @@ specMask = smoothstep(-w, w, spec + _SpecularScale - 1)
       const sl = document.getElementById('ddSlNd');
       if (sl) sl.addEventListener('input', (e) => { ddState.ndotl = Number(e.target.value); renderDeepDive(); });
     } else if (state.step === 4) {
-      const sc = state.specScale;
-      const spec = 0.960;
-      const thresh = 1 - sc;
-      const specOff = spec + sc - 1;
-      const q = ddState.nearQuad ? [0.960, 0.963, 0.962, 0.965] : [0.960, 0.978, 0.972, 0.990];
-      const ddx = Math.abs(q[1] - q[0]), ddy = Math.abs(q[2] - q[0]);
-      const fw = ddx + ddy, hb = fw * 2.0;
-      const t = clamp01((specOff - (-hb)) / (2 * hb));
-      const s = t * t * (3 - 2 * t);
-      const stepVal = (!state.useStepGuard || sc >= 0.0001) ? 1 : 0;
-      const finalS = s * stepVal;
-      const ax = (v) => 36 + (v - 0.85) / 0.15 * 388;
-      const tX = ax(Math.max(0.85, Math.min(1.0, thresh)));
-      const sX = ax(spec);
-      const sx = (v) => 48 + (v + 0.08) / 0.16 * 372;
-      const sy = (val) => 140 - val * 102;
-      let pts = '';
-      for (let i = 0; i <= 80; i++) {
-        const xv = -0.08 + (i / 80) * 0.16;
-        const yv = (state.specMode === 1 ? (xv > 0 ? 1 : 0) : smoothstepJS(-hb, hb, xv)) * stepVal;
-        pts += `${sx(xv).toFixed(1)},${sy(yv).toFixed(1)} `;
-      }
-      const curX = Math.max(-0.08, Math.min(0.08, specOff));
-
-      body.innerHTML = `
-        <div class="nm-controls">
-          <div class="btn-group">
-            <button class="btn ${ddState.nearQuad ? 'is-active' : ''}" id="ddSpNear">近景 2×2（fwidth = 0.005）</button>
-            <button class="btn ${!ddState.nearQuad ? 'is-active' : ''}" id="ddSpFar">远景 2×2（fwidth = 0.030）</button>
+      const sub = ddState.s4Sub;
+      const isNear = ddState.nearQuad;
+      const stepperHtml = `
+        <div class="nm-stepper">
+          <div class="nm-tabs" id="s4SubTabs" role="tablist" aria-label="第 4 步底层原理三小步">
+            <button class="btn ${sub === 1 ? 'is-active' : ''}" data-s4sub="1" role="tab" aria-selected="${sub === 1}">1/3 · 为何需要 fwidth？</button>
+            <button class="btn ${sub === 2 ? 'is-active' : ''}" data-s4sub="2" role="tab" aria-selected="${sub === 2}">2/3 · 2×2 像素方阵是什么？</button>
+            <button class="btn ${sub === 3 ? 'is-active' : ''}" data-s4sub="3" role="tab" aria-selected="${sub === 3}">3/3 · 横轴 specOffset 与 S 滑梯</button>
           </div>
-          <span style="font-size:12.5px;color:var(--muted);">当前 3D _SpecularScale = <b>${sc.toFixed(3)}</b> · step 保护 = <b>${state.useStepGuard ? '开' : '关'}</b></span>
-        </div>
-        <div class="split-2">
-          <div style="display:grid;gap:10px;">
-            <div class="svg-box">
-              <div style="font-size:11.5px;color:var(--muted);text-align:center;margin-bottom:4px;">① 阈值数轴：spec &gt; 1 - _SpecularScale 移项得 specOffset</div>
-              <svg viewBox="0 0 460 76" aria-label="高光阈值数轴">
-                <rect x="${tX}" y="32" width="${Math.max(0, ax(1.0)-tX)}" height="11" fill="rgba(52,211,153,0.22)" rx="3"/>
-                <line x1="36" y1="37" x2="424" y2="37" stroke="#586274" stroke-width="2"/>
-                ${[0.85,0.90,0.95,1.00].map(tk => `<line x1="${ax(tk)}" y1="32" x2="${ax(tk)}" y2="42" stroke="#828d9e"/><text x="${ax(tk)}" y="57" text-anchor="middle" fill="#a7b1c2" font-size="10.5" font-family="monospace">${tk.toFixed(2)}</text>`).join('')}
-                <line x1="${tX}" y1="18" x2="${tX}" y2="47" stroke="#fbbf24" stroke-width="2"/>
-                <text x="${Math.min(Math.max(tX,66),342)}" y="13" text-anchor="middle" fill="#fbbf24" font-size="10.5" font-family="monospace">门槛 ${thresh.toFixed(3)}</text>
-                <circle cx="${sX}" cy="37" r="5" fill="#38bdf8" stroke="#0c0e12" stroke-width="1.5"/>
-                <text x="${Math.min(Math.max(sX, sX - tX < 55 ? tX + 64 : sX), 400)}" y="24" text-anchor="middle" fill="#38bdf8" font-size="10.5" font-family="monospace">spec ${spec.toFixed(3)}</text>
-                <text x="${Math.min(Math.max((tX+sX)/2,85),370)}" y="71" text-anchor="middle" fill="${specOff>0?'#34d399':'#f87171'}" font-size="10.5" font-family="monospace">specOffset = ${(specOff>=0?'+':'')+specOff.toFixed(3)}</text>
-              </svg>
-            </div>
-            <div class="svg-box" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:center;">
-              <div>
-                <div style="font-size:11px;color:var(--muted);text-align:center;margin-bottom:4px;">② 2×2 像素方阵（左上固定 0.960）</div>
-                <div class="quad-grid">
-                  <div class="quad-cell is-origin">${q[0].toFixed(3)}<small>基准</small></div>
-                  <div class="quad-cell">${q[1].toFixed(3)}<small>右</small></div>
-                  <div class="quad-cell">${q[2].toFixed(3)}<small>下</small></div>
-                  <div class="quad-cell">${q[3].toFixed(3)}<small>右下</small></div>
-                </div>
-                <div style="font-family:var(--mono);font-size:11px;color:var(--ink-2);text-align:center;margin-top:5px;">|${q[1].toFixed(3)}-${q[0].toFixed(3)}|+|${q[2].toFixed(3)}-${q[0].toFixed(3)}|=${fw.toFixed(3)} → w=${hb.toFixed(3)}</div>
-              </div>
-              <svg viewBox="0 0 460 192" style="max-width:460px;flex:1;min-width:250px;" aria-label="smoothstep S 曲线">
-                <rect x="${sx(-hb)}" y="38" width="${Math.max(2,sx(hb)-sx(-hb))}" height="102" fill="rgba(52,211,153,0.12)"/>
-                <line x1="48" y1="38" x2="420" y2="38" stroke="#252b36" stroke-dasharray="3 3"/>
-                <line x1="48" y1="89" x2="420" y2="89" stroke="#252b36" stroke-dasharray="3 3"/>
-                <line x1="${sx(0)}" y1="34" x2="${sx(0)}" y2="144" stroke="#353e4d" stroke-dasharray="3 3"/>
-                <text x="40" y="42" text-anchor="end" fill="#a7b1c2" font-size="11.5" font-family="monospace">1.0</text>
-                <text x="40" y="93" text-anchor="end" fill="#a7b1c2" font-size="11.5" font-family="monospace">0.5</text>
-                <text x="40" y="144" text-anchor="end" fill="#a7b1c2" font-size="11.5" font-family="monospace">0.0</text>
-                <line x1="48" y1="140" x2="420" y2="140" stroke="#586274" stroke-width="1.5"/>
-                <polyline fill="none" stroke="${state.specMode===1?'#f87171':'#34d399'}" stroke-width="2.5" points="${pts}"/>
-                <circle cx="${sx(curX)}" cy="${sy(finalS)}" r="5.5" fill="#fbbf24" stroke="#0c0e12" stroke-width="2"/>
-                <text x="${sx(curX)+(curX>0.03?-9:9)}" y="${Math.max(sy(finalS)-9,50)}" text-anchor="${curX>0.03?'end':'start'}" fill="#fbbf24" font-size="11.5" font-weight="600" font-family="monospace">(${(specOff>=0?'+':'')+specOff.toFixed(3)}, ${finalS.toFixed(3)})</text>
-                <text x="${Math.min(sx(-hb), sx(0) - 26)}" y="24" text-anchor="end" fill="#34d399" font-size="11.5" font-family="monospace">-${hb.toFixed(3)}</text>
-                <text x="${Math.max(sx(hb), sx(0) + 26)}" y="24" text-anchor="start" fill="#34d399" font-size="11.5" font-family="monospace">+${hb.toFixed(3)}</text>
-                <text x="${sx(0)}" y="159" text-anchor="middle" fill="#a7b1c2" font-size="11.5" font-family="monospace">0</text>
-                <text x="234" y="180" text-anchor="middle" fill="#c2cad6" font-size="12" font-family="monospace">横轴：specOffset</text>
-              </svg>
-            </div>
-          </div>
-          <div>
-            <div class="code-trace">
-              <div class="trace-row">
-                <span class="trace-ln">L145</span>
-                <span class="trace-code">fixed spec = dot(worldNormal, worldHalfDir);</span>
-                <span class="trace-note">基准像素 <code>0.960</code>；门槛 <code>1 - ${sc.toFixed(3)} = ${thresh.toFixed(3)}</code></span>
-              </div>
-              <div class="trace-row">
-                <span class="trace-ln">L146</span>
-                <span class="trace-code">fixed w = fwidth(spec) * 2.0;</span>
-                <span class="trace-note"><code>fwidth = |ddx| + |ddy| = ${fw.toFixed(3)}</code> → 半宽 <code>w = ${hb.toFixed(3)}</code></span>
-              </div>
-              <div class="trace-row">
-                <span class="trace-ln">L148</span>
-                <span class="trace-code">fixed3 specular = _Specular.rgb
-  * lerp(0, 1, smoothstep(-w, w, spec + _SpecularScale - 1))
-  * step(0.0001, _SpecularScale);</span>
-                <span class="trace-note">当前实值（<code>_SpecularScale=${sc.toFixed(3)}</code>）：<code>t = ${t.toFixed(3)} → s = ${finalS.toFixed(3)}</code>。<br/><span style="color:var(--muted);">对照基准（<code>_SpecularScale=0.050</code>）：近景 <code>s = 1.000</code>；远景 <code>t = 7/12 ≈ 0.583 → t²(3-2t) ≈ 0.624</code>。</span></span>
-              </div>
-            </div>
-            <details class="dd-subdetails">
-              <summary>展开算式：为什么横/竖边界占 4 像素、45° 斜边占 4√2 ≈ 5.66 像素？</summary>
-              <p style="margin-top:6px;">① <code>_SpecularScale - 1</code> 为常数，故相邻像素 <code>ΔspecOffset = Δspec</code>。<br/>② <code>[-w, +w]</code> 总宽 <code>2w = 4 × fwidth</code>；横/竖边每像素变 <code>fwidth</code>，故占 <strong>4 像素</strong>。<br/>③ 45° 斜边垂直方向每像素仅变 <code>√((fwidth/2)²+(fwidth/2)²) ≈ 0.707·fwidth</code>，故占 <strong>4√2 ≈ 5.66 像素</strong>。</p>
-            </details>
+          <div class="nm-nav">
+            <button class="btn" id="s4Prev" ${sub === 1 ? 'disabled' : ''}>← 上一小步</button>
+            <button class="btn ${sub < 3 ? 'is-active' : ''}" id="s4Next" ${sub === 3 ? 'disabled' : ''}>${sub === 3 ? '已看完 3/3 ✓' : '下一小步 →'}</button>
           </div>
         </div>
       `;
-      document.getElementById('ddSpNear').addEventListener('click', () => { ddState.nearQuad = true; renderDeepDive(); });
-      document.getElementById('ddSpFar').addEventListener('click', () => { ddState.nearQuad = false; renderDeepDive(); });
+
+      const bindS4Stepper = () => {
+        body.querySelectorAll('#s4SubTabs .btn').forEach(b => {
+          b.addEventListener('click', () => { ddState.s4Sub = Number(b.dataset.s4sub); renderDeepDive(); });
+        });
+        const sp = document.getElementById('s4Prev');
+        const sn = document.getElementById('s4Next');
+        if (sp) sp.addEventListener('click', () => { if (ddState.s4Sub > 1) { ddState.s4Sub--; renderDeepDive(); } });
+        if (sn) sn.addEventListener('click', () => { if (ddState.s4Sub < 3) { ddState.s4Sub++; renderDeepDive(); } });
+      };
+
+      if (sub === 1) {
+        const thresh = 0.900;
+        const step = isNear ? 0.002 : 0.025;
+        const vals = Array.from({ length: 9 }, (_, i) => thresh + (i - 4) * step);
+        const wFixed = 0.010;
+        const wAuto = step * 2.0;
+
+        const grayFill = (v) => {
+          const c = Math.round(24 + v * 218);
+          return `rgb(${c},${c},${c})`;
+        };
+        const textFill = (v) => (v > 0.56 ? '#0c0e12' : '#eceff4');
+        const rowSvg = (yTop, label, subLabel, labelColor, fn) => {
+          const cells = vals.map((val, i) => {
+            const out = fn(val);
+            const x = 224 + i * 52;
+            const hl = i === 4 ? 'stroke="#fbbf24" stroke-width="2"' : 'stroke="#353e4d" stroke-width="1"';
+            return `
+              <rect x="${x}" y="${yTop}" width="48" height="36" rx="4" fill="${grayFill(out)}" ${hl}/>
+              <text x="${x + 24}" y="${yTop + 22}" text-anchor="middle" fill="${textFill(out)}" font-size="11.5" font-weight="700" font-family="monospace">${out.toFixed(2)}</text>
+            `;
+          }).join('');
+          return `
+            <text x="16" y="${yTop + 16}" fill="${labelColor}" font-size="12" font-weight="700">${label}</text>
+            <text x="16" y="${yTop + 32}" fill="#a7b1c2" font-size="10.5" font-family="monospace">${subLabel}</text>
+            ${cells}
+          `;
+        };
+        const hdrCells = vals.map((val, i) => {
+          const x = 224 + i * 52;
+          return `<text x="${x + 24}" y="48" text-anchor="middle" fill="${i === 4 ? '#fbbf24' : '#a7b1c2'}" font-size="10.5" font-family="monospace">${val.toFixed(3)}</text>`;
+        }).join('');
+
+        const fixedNote = isNear
+          ? '每格只跳 0.002，写死的 0.010 宽带横跨整整 9+ 像素，边缘糊成灰雾！'
+          : '每格狂跳 0.025，写死的 0.010 宽带不到半个像素，退化回狗牙锯齿！';
+
+        body.innerHTML = stepperHtml + `
+          <div class="nm-summary" style="margin-top:0;margin-bottom:12px;">
+            <strong>一句话结论：</strong><code>fwidth</code> 是一把<strong>自动量尺</strong>，用来让高光边缘不管镜头拉近还是拉远，永远锁在约 <strong>4 个屏幕像素</strong>的柔和宽度。
+          </div>
+          <div class="nm-controls">
+            <div class="btn-group">
+              <button class="btn ${isNear ? 'is-active' : ''}" id="s4s1Near">贴近特写（球很大：每格跳 0.002）</button>
+              <button class="btn ${!isNear ? 'is-active' : ''}" id="s4s1Far">拉远全景（球很小：每格跳 0.025）</button>
+            </div>
+          </div>
+          <p class="try-hint"><strong>试试这样做：</strong>来回点「贴近特写」与「拉远全景」→ 盯住中间黄框 <code>0.900</code> 门槛两侧，看第 2 条（写死宽度）怎么变糊/变锯齿，而第 3 条（<code>fwidth</code> 自动宽度）的 9 个像素数字一动不动。</p>
+          <div class="svg-box">
+            <svg viewBox="0 0 720 262" aria-label="9 个屏幕像素格对比硬切、写死宽度与 fwidth 自动宽度">
+              <text x="16" y="24" fill="#c2cad6" font-size="12" font-weight="600">横跨高光边界（门槛 = 0.900）的 9 个放大屏幕像素格 · spec 值（每格跨 ${step.toFixed(3)}）</text>
+              <text x="16" y="48" fill="#828d9e" font-size="10.5" font-family="monospace">方案 / 像素格 spec</text>
+              ${hdrCells}
+              <line x1="456" y1="56" x2="456" y2="236" stroke="#fbbf24" stroke-width="1.5" stroke-dasharray="4 3" opacity="0.7"/>
+              ${rowSvg(64, '1. 纯硬切 (if > 0.900)', '过渡带 0 格 → 锯齿', '#f87171', (v) => (v > thresh ? 1 : 0))}
+              ${rowSvg(124, '2. 写死半宽 w = 0.010', isNear ? '近景跨 ~10 格 → 发糊' : '远景 < 1 格 → 锯齿', '#fbbf24', (v) => smoothstepJS(-wFixed, wFixed, v - thresh))}
+              ${rowSvg(184, '3. fwidth 自动 (步幅×2)', `w = ${wAuto.toFixed(3)} → 稳稳 4 格柔边`, '#34d399', (v) => smoothstepJS(-wAuto, wAuto, v - thresh))}
+              <text x="456" y="248" text-anchor="middle" fill="#fbbf24" font-size="10.5" font-family="monospace">▲ 高光边界线 (0.900)：左侧圈外(0) · 右侧圈内(1)</text>
+            </svg>
+          </div>
+          <div class="nm-summary">
+            <strong>为什么不能直接写死一个固定宽度？</strong>${fixedNote}只有先量出“<strong>相邻 1 像素跳了多少</strong>”，再乘以 2 当半宽 <code>w</code>，才能让第 3 条永远稳在 <code>0.00, 0.00, 0.00, 0.16, 0.50, 0.84, 1.00, 1.00, 1.00</code>。
+          </div>
+        `;
+        bindS4Stepper();
+        document.getElementById('s4s1Near').addEventListener('click', () => { ddState.nearQuad = true; renderDeepDive(); });
+        document.getElementById('s4s1Far').addEventListener('click', () => { ddState.nearQuad = false; renderDeepDive(); });
+      } else if (sub === 2) {
+        const q = isNear ? [0.960, 0.963, 0.962, 0.965] : [0.960, 0.978, 0.972, 0.990];
+        const ddx = q[1] - q[0];
+        const ddy = q[2] - q[0];
+        const fw = Math.abs(ddx) + Math.abs(ddy);
+        const hb = fw * 2.0;
+
+        // Build 6x6 screen pixel mini-grid highlighting the 2x2 quad at col 2..3, row 2..3
+        const gridStartX = 18, gridStartY = 44, cellSz = 26;
+        const arcCx = 180, arcCy = 188, arcR = isNear ? 128 : 92;
+        let miniCells = '';
+        for (let r = 0; r < 6; r++) {
+          for (let c = 0; c < 6; c++) {
+            const x = gridStartX + c * cellSz;
+            const y = gridStartY + r * cellSz;
+            const inQuad = (r === 2 || r === 3) && (c === 2 || c === 3);
+            const dist = Math.hypot(x + cellSz / 2 - arcCx, y + cellSz / 2 - arcCy);
+            const inside = dist < arcR;
+            const bg = inside ? 'rgba(236, 239, 244, 0.24)' : '#131720';
+            const border = inQuad ? '#fbbf24' : '#2c3444';
+            miniCells += `<rect x="${x}" y="${y}" width="${cellSz}" height="${cellSz}" fill="${bg}" stroke="${border}" stroke-width="${inQuad ? '1.6' : '0.8'}"/>`;
+          }
+        }
+        const qx = gridStartX + 2 * cellSz, qy = gridStartY + 2 * cellSz;
+
+        body.innerHTML = stepperHtml + `
+          <div class="nm-summary" style="margin-top:0;margin-bottom:12px;">
+            <strong>一句话结论：</strong>单个像素不知道镜头远近；GPU 硬件永远把屏幕上相邻的 <strong>2×2 共 4 个像素（田字格）</strong> 绑成一个小组同步执行，让每个像素都能偷看右边和下边邻居的值，一相减就量出 1 像素步幅。
+          </div>
+          <div class="nm-controls">
+            <div class="btn-group">
+              <button class="btn ${isNear ? 'is-active' : ''}" id="s4s2Near">近景 2×2（fwidth = 0.005）</button>
+              <button class="btn ${!isNear ? 'is-active' : ''}" id="s4s2Far">远景 2×2（fwidth = 0.030）</button>
+            </div>
+          </div>
+          <p class="try-hint"><strong>试试这样做：</strong>点「远景 2×2」→ 看左侧 6×6 网格里高光圆变陡变小，右侧放大的 4 格田字格里，向右差 <code>ddx</code> 和向下差 <code>ddy</code> 同步暴涨 6 倍。</p>
+          <div class="split-2">
+            <div class="svg-box">
+              <svg viewBox="0 0 460 238" aria-label="6x6 屏幕像素网放大 2x2 田字格并标注 ddx 与 ddy">
+                <defs>
+                  <marker id="s4ArX" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#38bdf8"/></marker>
+                  <marker id="s4ArY" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#34d399"/></marker>
+                  <clipPath id="s4GridClip"><rect x="${gridStartX}" y="${gridStartY}" width="${cellSz * 6}" height="${cellSz * 6}"/></clipPath>
+                </defs>
+                <text x="${gridStartX}" y="28" fill="#c2cad6" font-size="11.5" font-weight="600">屏幕 6×6 像素放大（${isNear ? '近景弧缓' : '远景弧急'}）</text>
+                ${miniCells}
+                <circle cx="${arcCx}" cy="${arcCy}" r="${arcR}" fill="none" stroke="#38bdf8" stroke-width="1.8" stroke-dasharray="4 3" clip-path="url(#s4GridClip)"/>
+                <rect x="${qx}" y="${qy}" width="${cellSz * 2}" height="${cellSz * 2}" fill="none" stroke="#fbbf24" stroke-width="2.4"/>
+                <text x="${qx + cellSz}" y="${gridStartY + cellSz * 6 + 18}" text-anchor="middle" fill="#fbbf24" font-size="10.5" font-family="monospace">GPU 绑定的 2×2 田字格</text>
+
+                <!-- Dashed zoom lines -->
+                <line x1="${qx + cellSz * 2}" y1="${qy}" x2="246" y2="48" stroke="#fbbf24" stroke-width="1.2" stroke-dasharray="4 3"/>
+                <line x1="${qx + cellSz * 2}" y1="${qy + cellSz * 2}" x2="246" y2="196" stroke="#fbbf24" stroke-width="1.2" stroke-dasharray="4 3"/>
+
+                <!-- Magnified 2x2 quad -->
+                <text x="336" y="18" text-anchor="middle" fill="#fbbf24" font-size="11.5" font-weight="600">放大这 4 个相邻像素</text>
+                <rect x="246" y="52" width="90" height="72" fill="#172421" stroke="#34d399" stroke-width="2"/>
+                <rect x="336" y="52" width="90" height="72" fill="#191d25" stroke="#586274" stroke-width="1.4"/>
+                <rect x="246" y="124" width="90" height="72" fill="#191d25" stroke="#586274" stroke-width="1.4"/>
+                <rect x="336" y="124" width="90" height="72" fill="#141820" stroke="#353e4d" stroke-width="1.2"/>
+
+                <text x="291" y="83" text-anchor="middle" fill="#34d399" font-size="14" font-weight="700" font-family="monospace">${q[0].toFixed(3)}</text>
+                <text x="291" y="100" text-anchor="middle" fill="#a7b1c2" font-size="10">当前像素（基准）</text>
+
+                <text x="381" y="83" text-anchor="middle" fill="#eceff4" font-size="14" font-weight="700" font-family="monospace">${q[1].toFixed(3)}</text>
+                <text x="381" y="100" text-anchor="middle" fill="#a7b1c2" font-size="10">右邻居</text>
+
+                <text x="291" y="158" text-anchor="middle" fill="#eceff4" font-size="14" font-weight="700" font-family="monospace">${q[2].toFixed(3)}</text>
+                <text x="291" y="175" text-anchor="middle" fill="#a7b1c2" font-size="10">下邻居</text>
+
+                <text x="381" y="158" text-anchor="middle" fill="#828d9e" font-size="14" font-weight="700" font-family="monospace">${q[3].toFixed(3)}</text>
+                <text x="381" y="175" text-anchor="middle" fill="#828d9e" font-size="10">右下邻居</text>
+
+                <!-- ddx & ddy arrows -->
+                <line x1="312" y1="62" x2="358" y2="62" stroke="#38bdf8" stroke-width="2" marker-end="url(#s4ArX)"/>
+                <rect x="294" y="28" width="88" height="17" rx="4" fill="#11151d" stroke="#38bdf8" stroke-opacity="0.7" stroke-width="0.9"/>
+                <text x="338" y="40" text-anchor="middle" fill="#38bdf8" font-size="10" font-weight="700" font-family="monospace">ddx=+${ddx.toFixed(3)}</text>
+
+                <line x1="256" y1="102" x2="256" y2="146" stroke="#34d399" stroke-width="2" marker-end="url(#s4ArY)"/>
+                <rect x="194" y="114" width="86" height="17" rx="4" fill="#11151d" stroke="#34d399" stroke-opacity="0.7" stroke-width="0.9"/>
+                <text x="237" y="126" text-anchor="middle" fill="#34d399" font-size="10" font-weight="700" font-family="monospace">ddy=+${ddy.toFixed(3)}</text>
+
+                <text x="336" y="218" text-anchor="middle" fill="#c2cad6" font-size="10.5" font-family="monospace">fwidth = |ddx| + |ddy| = ${fw.toFixed(3)}</text>
+              </svg>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:10px;">
+              <div class="wwh-block is-what">
+                <div class="wwh-tag">格子里的 4 个小数是什么？</div>
+                <p>它们是这 4 个相邻像素各自算出的 <strong><code>spec = dot(N, H)</code></strong>（朝向反光中心的接近程度，越靠近 <code>1.000</code> 越正对高光中心）。</p>
+              </div>
+              <div class="wwh-block is-how">
+                <div class="wwh-tag">硬件只需做两次减法（实时数值）</div>
+                <pre class="mini-code">ddx = 右 - 左 = ${q[1].toFixed(3)} - ${q[0].toFixed(3)} = ${ddx.toFixed(3)}
+ddy = 下 - 上 = ${q[2].toFixed(3)} - ${q[0].toFixed(3)} = ${ddy.toFixed(3)}
+fwidth(spec) = |ddx| + |ddy| = ${fw.toFixed(3)}
+半宽 w = fwidth * 2.0 = ${hb.toFixed(3)}</pre>
+                <p style="margin-top:6px;">绝对值 <code>|·|</code> 是为了去掉正负号，只管“跳了多大”，不管数值是变大还是变小。</p>
+              </div>
+            </div>
+          </div>
+        `;
+        bindS4Stepper();
+        document.getElementById('s4s2Near').addEventListener('click', () => { ddState.nearQuad = true; renderDeepDive(); });
+        document.getElementById('s4s2Far').addEventListener('click', () => { ddState.nearQuad = false; renderDeepDive(); });
+      } else {
+        const sc = state.specScale;
+        const spec = ddState.s4Spec;
+        const thresh = 1 - sc;
+        const specOff = spec + sc - 1;
+        const q = isNear ? [0.960, 0.963, 0.962, 0.965] : [0.960, 0.978, 0.972, 0.990];
+        const ddx = Math.abs(q[1] - q[0]), ddy = Math.abs(q[2] - q[0]);
+        const fw = ddx + ddy, hb = fw * 2.0;
+        const t = clamp01((specOff - (-hb)) / (2 * hb));
+        const sSmooth = t * t * (3 - 2 * t);
+        const s = ddState.s4CurveSmooth ? sSmooth : (specOff > 0 ? 1 : 0);
+        const stepVal = (!state.useStepGuard || sc >= 0.0001) ? 1 : 0;
+        const finalS = s * stepVal;
+        const showDotBug = sc < 0.001 && !state.useStepGuard && Math.abs(specOff) < 0.001;
+
+        const ax = (v) => 36 + (v - 0.88) / 0.12 * 388;
+        const tX = ax(Math.max(0.88, Math.min(1.0, thresh)));
+        const sX = ax(Math.max(0.88, Math.min(1.0, spec)));
+        const sx = (v) => 56 + (v + 0.08) / 0.16 * 364;
+        const sy = (val) => 152 - val * 102;
+        let pts = '';
+        for (let i = 0; i <= 80; i++) {
+          const xv = -0.08 + (i / 80) * 0.16;
+          const yv = (ddState.s4CurveSmooth ? smoothstepJS(-hb, hb, xv) : (xv > 0 ? 1 : 0)) * stepVal;
+          pts += `${sx(xv).toFixed(1)},${sy(yv).toFixed(1)} `;
+        }
+        const curX = Math.max(-0.08, Math.min(0.08, specOff));
+        const statusWord = specOff > 0.0005 ? '高于门槛 → 圈内' : specOff < -0.0005 ? '低于门槛 → 圈外' : '刚好踩在边界线上！';
+
+        body.innerHTML = stepperHtml + `
+          <div class="nm-summary" style="margin-top:0;margin-bottom:12px;">
+            <strong>先认清两根轴：</strong><strong>横轴 <code>specOffset = spec - 门槛</code></strong> 表示“当前像素比高光门槛高出多少”（负数 = 圈外、<code>0</code> = 踩在边界线上、正数 = 圈内）；<strong>纵轴（<code>0.0 ~ 1.0</code>）</strong> 表示“最终画多亮的高光”。
+          </div>
+          <div class="nm-controls">
+            <label class="ctrl">当前像素 spec <input id="s4s3Spec" type="range" min="0.900" max="1.000" step="0.005" value="${spec.toFixed(3)}" /><output>${spec.toFixed(3)}</output></label>
+            <div class="btn-group">
+              <button class="btn ${isNear ? 'is-active' : ''}" id="s4s3Near">近景 w=0.010</button>
+              <button class="btn ${!isNear ? 'is-active' : ''}" id="s4s3Far">远景 w=0.060</button>
+            </div>
+            <div class="btn-group">
+              <button class="btn btn-ok ${ddState.s4CurveSmooth ? 'is-active' : ''}" id="s4s3Smooth">smoothstep S 滑梯</button>
+              <button class="btn btn-danger ${!ddState.s4CurveSmooth ? 'is-active' : ''}" id="s4s3Hard">反例：纯硬切</button>
+            </div>
+          </div>
+          <p class="try-hint"><strong>试试这样做：</strong>拖动「当前像素 spec」滑块穿过门槛 <code>${thresh.toFixed(3)}</code> → 先看上尺蓝点跨过黄线（差值 <code>specOffset</code> 从负变正），再看下图的黄点沿着 S 滑梯从 <code>0</code> 滑升到 <code>1</code>。${sc < 0.001 && !state.useStepGuard ? '当前正处于<strong>坏现场 B</strong>：<code>spec=1.000</code> 撞上 <code>specOffset=0</code> 仍输出 <code>0.500</code>！' : ''}</p>
+          <div class="split-2">
+            <div style="display:grid;gap:10px;">
+              <div class="svg-box">
+                <div style="font-size:11.5px;color:var(--muted);text-align:center;margin-bottom:4px;">① 阈值数轴：specOffset = spec - 门槛 = spec + _SpecularScale - 1</div>
+                <svg viewBox="0 0 460 82" aria-label="高光阈值数轴">
+                  <rect x="${tX}" y="34" width="${Math.max(0, ax(1.0) - tX)}" height="11" fill="rgba(52,211,153,0.22)" rx="3"/>
+                  <line x1="36" y1="39" x2="424" y2="39" stroke="#586274" stroke-width="2"/>
+                  ${[0.88, 0.92, 0.96, 1.00].map(tk => `<line x1="${ax(tk)}" y1="34" x2="${ax(tk)}" y2="44" stroke="#828d9e"/><text x="${ax(tk)}" y="59" text-anchor="middle" fill="#a7b1c2" font-size="10.5" font-family="monospace">${tk.toFixed(2)}</text>`).join('')}
+                  <line x1="${tX}" y1="18" x2="${tX}" y2="49" stroke="#fbbf24" stroke-width="2"/>
+                  <text x="${Math.min(Math.max(tX, 72), 388)}" y="13" text-anchor="middle" fill="#fbbf24" font-size="10.5" font-family="monospace">门槛 ${thresh.toFixed(3)}</text>
+                  <line x1="${tX}" y1="39" x2="${sX}" y2="39" stroke="${specOff >= 0 ? '#34d399' : '#f87171'}" stroke-width="3.5"/>
+                  <circle cx="${sX}" cy="39" r="5.5" fill="#38bdf8" stroke="#0c0e12" stroke-width="1.5"/>
+                  <text x="${Math.min(Math.max(sX, 66), 392)}" y="27" text-anchor="middle" fill="#38bdf8" font-size="10.5" font-family="monospace">当前 ${spec.toFixed(3)}</text>
+                  <text x="230" y="76" text-anchor="middle" fill="${specOff > 0 ? '#34d399' : specOff < 0 ? '#f87171' : '#fbbf24'}" font-size="11" font-family="monospace">specOffset = ${(specOff >= 0 ? '+' : '') + specOff.toFixed(3)}（${statusWord}）</text>
+                </svg>
+              </div>
+              <div class="svg-box">
+                <svg viewBox="0 0 460 226" aria-label="smoothstep S 滑梯曲线（标注横纵轴含义）">
+                  <text x="14" y="18" fill="#c2cad6" font-size="11.5" font-weight="600">② 纵轴：高光输出亮度 (0=无高光, 1=纯白)</text>
+                  <rect x="${sx(-hb)}" y="50" width="${Math.max(2, sx(hb) - sx(-hb))}" height="102" fill="rgba(52,211,153,0.12)"/>
+                  <text x="${sx(0)}" y="44" text-anchor="middle" fill="#34d399" font-size="10" font-family="monospace">柔边滑梯 [-${hb.toFixed(3)}, +${hb.toFixed(3)}]</text>
+                  <line x1="56" y1="50" x2="420" y2="50" stroke="#252b36" stroke-dasharray="3 3"/>
+                  <line x1="56" y1="101" x2="420" y2="101" stroke="#252b36" stroke-dasharray="3 3"/>
+                  <line x1="${sx(0)}" y1="48" x2="${sx(0)}" y2="156" stroke="#353e4d" stroke-dasharray="3 3"/>
+                  <text x="48" y="54" text-anchor="end" fill="#a7b1c2" font-size="11" font-family="monospace">1.0</text>
+                  <text x="48" y="105" text-anchor="end" fill="#a7b1c2" font-size="11" font-family="monospace">0.5</text>
+                  <text x="48" y="156" text-anchor="end" fill="#a7b1c2" font-size="11" font-family="monospace">0.0</text>
+                  <line x1="56" y1="152" x2="420" y2="152" stroke="#586274" stroke-width="1.5"/>
+                  <polyline fill="none" stroke="${ddState.s4CurveSmooth ? '#34d399' : '#f87171'}" stroke-width="2.5" points="${pts}"/>
+                  <circle cx="${sx(curX)}" cy="${sy(finalS)}" r="6" fill="${showDotBug ? '#f87171' : '#fbbf24'}" stroke="#0c0e12" stroke-width="2"/>
+                  <text x="${showDotBug ? sx(curX) + 12 : sx(curX) + (curX > 0.025 ? -10 : 10)}" y="${showDotBug ? sy(finalS) + 20 : Math.max(sy(finalS) - 10, 62)}" text-anchor="${showDotBug ? 'start' : curX > 0.025 ? 'end' : 'start'}" fill="${showDotBug ? '#f87171' : '#fbbf24'}" stroke="#11151d" stroke-width="3.5" paint-order="stroke" font-size="11" font-weight="700" font-family="monospace">${showDotBug ? '(0, 0.500) 关不掉的残点!' : `(${(specOff >= 0 ? '+' : '') + specOff.toFixed(3)}, ${finalS.toFixed(3)})`}</text>
+                  <text x="112" y="172" text-anchor="middle" fill="#f87171" font-size="10.5">← 负值：高光圈外</text>
+                  <text x="${sx(0)}" y="172" text-anchor="middle" fill="#a7b1c2" font-size="10.5" font-family="monospace">0 (边界线)</text>
+                  <text x="364" y="172" text-anchor="middle" fill="#34d399" font-size="10.5">正值：高光圈内 →</text>
+                  <text x="238" y="200" text-anchor="middle" fill="#eceff4" font-size="11.5" font-weight="600" font-family="monospace">横轴：specOffset = spec + _SpecularScale - 1</text>
+                  <text x="238" y="217" text-anchor="middle" fill="#828d9e" font-size="10" font-family="monospace">当前 3D _SpecularScale = ${sc.toFixed(3)} · step(0.0001) = ${state.useStepGuard ? '开' : '关'}</text>
+                </svg>
+              </div>
+            </div>
+            <div>
+              <div class="code-trace">
+                <div class="trace-row">
+                  <span class="trace-ln">L162</span>
+                  <span class="trace-code">float spec = dot(normalWS, halfDirWS);</span>
+                  <span class="trace-note">当前像素 <span class="val-pill">${spec.toFixed(3)}</span>；门槛 <code>1 - ${sc.toFixed(3)} = ${thresh.toFixed(3)}</code></span>
+                </div>
+                <div class="trace-row">
+                  <span class="trace-ln">L163</span>
+                  <span class="trace-code">float w = max(fwidth(spec) * 2.0, 1e-5);</span>
+                  <span class="trace-note">来自 2×2 方阵：<code>fwidth = ${fw.toFixed(3)}</code> → 半宽 <code>w = ${hb.toFixed(3)}</code>（<code>1e-5</code> 防平坦区为 0）</span>
+                </div>
+                <div class="trace-row">
+                  <span class="trace-ln">L164</span>
+                  <span class="trace-code">half specMask = (half)(smoothstep(-w, w, spec + _SpecularScale - 1.0) * step(0.0001, _SpecularScale));</span>
+                  <span class="trace-note">当前实值：<code>specOffset = ${(specOff >= 0 ? '+' : '') + specOff.toFixed(3)}</code> → <code>t = ${t.toFixed(3)}</code> → <code>s = ${s.toFixed(3)}</code> × <code>step结果(${stepVal}) =</code> <span class="val-pill ${showDotBug ? 'val-danger' : 'val-ok'}">${finalS.toFixed(3)}</span></span>
+                </div>
+                <div class="trace-row">
+                  <span class="trace-ln">L165</span>
+                  <span class="trace-code">half3 specular = _Specular.rgb * specMask;</span>
+                  <span class="trace-note">来源：<code>Chapter14-ToonShading.shader</code> L162–L165（用 <code>float</code> 防移动端闪烁）</span>
+                </div>
+              </div>
+              <details class="dd-subdetails">
+                <summary>展开算式：为什么横/竖边界占 4 像素、45° 斜边占 4√2 ≈ 5.66 像素？</summary>
+                <p style="margin-top:6px;">① <code>_SpecularScale - 1</code> 为常数，故相邻像素 <code>ΔspecOffset = Δspec</code>。<br/>② <code>[-w, +w]</code> 总宽 <code>2w = 4 × fwidth</code>；横/竖边每像素变 <code>fwidth</code>，故占 <strong>4 像素</strong>。<br/>③ 45° 斜边垂直方向每像素仅变 <code>√((fwidth/2)²+(fwidth/2)²) ≈ 0.707·fwidth</code>，故占 <strong>4√2 ≈ 5.66 像素</strong>。</p>
+              </details>
+            </div>
+          </div>
+        `;
+        bindS4Stepper();
+        const sl = document.getElementById('s4s3Spec');
+        if (sl) sl.addEventListener('input', (e) => { ddState.s4Spec = Number(e.target.value); renderDeepDive(); });
+        document.getElementById('s4s3Near').addEventListener('click', () => { ddState.nearQuad = true; renderDeepDive(); });
+        document.getElementById('s4s3Far').addEventListener('click', () => { ddState.nearQuad = false; renderDeepDive(); });
+        document.getElementById('s4s3Smooth').addEventListener('click', () => { ddState.s4CurveSmooth = true; renderDeepDive(); });
+        document.getElementById('s4s3Hard').addEventListener('click', () => { ddState.s4CurveSmooth = false; renderDeepDive(); });
+      }
     } else if (state.step === 5) {
       const names = ['背景', '左黑边', '正面中心', '右黑边', '背景'];
       const hasBack = [false, true, true, true, false];
