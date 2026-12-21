@@ -125,7 +125,15 @@ def scan_teaching_contract(html_file: pathlib.Path, allow_migration: bool = Fals
                 f"WALL_OF_TEXT_IN_LIST #{idx}: <li> has {len(li_txt)} chars (split into short cards or a diagram)"
             )
 
-    # 6. Warn on hand-waving jump words in visible text
+    # 6. Warn when a 3D spatial topic omits the offline Three.js 3D viewport
+    spatial_terms = ("观察空间", "背面外扩", "世界空间", "视锥", "法线", "depthnormals", "billboard")
+    spatial_hits = [t for t in spatial_terms if t in body_only.lower()]
+    if len(spatial_hits) >= 3 and "three-shadowlab.js" not in raw:
+        warns.append(
+            f"MISSING_3D_VIEWPORT: page references 3D concepts ({', '.join(spatial_hits[:5])}) without loading assets/three-shadowlab.js"
+        )
+
+    # 7. Warn on hand-waving jump words in visible text
     plain_body = re.sub(r"<[^>]+>", " ", body_only)
     jump_hits = sorted(set(JUMP_WORDS_RE.findall(plain_body)))
     if jump_hits:

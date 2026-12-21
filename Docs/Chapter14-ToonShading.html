@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>卡通风格渲染（Toon Shading）：原理与 URP 14 双 Pass 机制 · Ch 14.1</title>
+  <title>卡通风格渲染（Toon Shading）：3D 通关实验室 · Ch 14.1</title>
   <link rel="stylesheet" href="assets/tutorial-theme.css" />
   <style>
     :root {
@@ -15,16 +15,16 @@
     }
 
     body {
-      font-size: 15.5px;
-      line-height: 1.78;
+      font-size: 15px;
+      line-height: 1.72;
       color: var(--ink-2);
     }
 
-    .nav-wrap { width: min(1120px, calc(100% - 36px)); margin: 0 auto; }
-    .prose { width: min(740px, calc(100% - 36px)); margin: 0 auto; }
-    .lab-wrap { width: min(1120px, calc(100% - 36px)); margin: 22px auto 34px; }
+    .nav-wrap { width: min(1240px, calc(100% - 32px)); margin: 0 auto; }
+    .prose { width: min(760px, calc(100% - 32px)); margin: 0 auto; }
+    .lab-wrap { width: min(1240px, calc(100% - 32px)); margin: 18px auto 34px; }
 
-    /* Sticky top bar */
+    /* Sticky Topbar */
     .topbar {
       position: sticky;
       top: 0;
@@ -33,7 +33,7 @@
       border-bottom: 1px solid var(--line);
     }
     .topbar .nav-wrap {
-      min-height: 52px;
+      min-height: 50px;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -46,7 +46,7 @@
     .layer-nav a {
       font-size: 12.5px;
       color: var(--muted);
-      padding: 4px 9px;
+      padding: 4px 10px;
       border-radius: var(--r-sm);
       border: 1px solid transparent;
       text-decoration: none;
@@ -63,144 +63,29 @@
     .back-links a { color: var(--muted); white-space: nowrap; }
     .back-links a:hover { color: var(--ink); }
 
-    /* Hero */
-    .hero {
-      padding: 28px 0 20px;
-      border-bottom: 1px solid var(--line-soft);
-    }
+    /* Compact Hero */
+    .hero { padding: 24px 0 14px; }
     .eyebrow {
-      font-size: 12px;
+      font-size: 11.5px;
       font-family: var(--mono);
       letter-spacing: 0.06em;
       color: var(--accent-hi);
-      margin-bottom: 10px;
+      margin-bottom: 6px;
     }
     .hero h1 {
-      font-size: clamp(26px, 3.6vw, 36px);
-      line-height: 1.24;
+      font-size: clamp(23px, 3vw, 31px);
+      line-height: 1.25;
       color: var(--ink);
       font-weight: 800;
-      margin-bottom: 14px;
-    }
-    .hero .lead {
-      font-size: 16px;
-      color: var(--ink-2);
-      line-height: 1.75;
-    }
-    .premise-strip {
-      margin-top: 18px;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px 18px;
-      padding: 10px 14px;
-      background: var(--surface);
-      border: 1px solid var(--line);
-      border-radius: var(--r-md);
-      font-size: 13px;
-      color: var(--muted);
-    }
-    .premise-strip b { color: var(--ink); font-family: var(--mono); font-weight: 600; }
-
-    /* Section headings */
-    .layer-head {
-      margin-top: 46px;
-      padding-top: 26px;
-      border-top: 1px solid var(--line);
-    }
-    .layer-tag {
-      display: inline-block;
-      font-size: 12px;
-      font-family: var(--mono);
-      color: var(--accent-hi);
-      background: var(--accent-soft);
-      border: 1px solid var(--accent-line);
-      padding: 2px 9px;
-      border-radius: 999px;
       margin-bottom: 8px;
     }
-    .layer-head h2 {
-      font-size: clamp(21px, 2.6vw, 26px);
-      color: var(--ink);
-      margin-bottom: 8px;
-    }
-    .step-head {
-      margin-top: 34px;
-      margin-bottom: 10px;
-      display: flex;
-      align-items: baseline;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
-    .step-badge {
-      font-family: var(--mono);
-      font-size: 12px;
-      font-weight: 700;
-      color: var(--accent-hi);
-      background: var(--surface-2);
-      border: 1px solid var(--line-strong);
-      border-radius: var(--r-sm);
-      padding: 2px 8px;
-    }
-    .stage-badge {
-      font-family: var(--mono);
-      font-size: 11.5px;
-      color: var(--muted);
-      border: 1px dashed var(--line-strong);
-      border-radius: var(--r-sm);
-      padding: 1px 7px;
-    }
-    .step-head h3 { font-size: 19px; color: var(--ink); }
-    .prose p + p { margin-top: 10px; }
-    .core-line {
-      margin: 12px 0;
-      padding: 10px 14px;
-      background: var(--accent-soft);
-      border-left: 3px solid var(--accent);
-      border-radius: 0 var(--r-sm) var(--r-sm) 0;
-      color: var(--ink);
-      font-size: 14.5px;
-    }
-    .try-hint {
-      font-size: 13px;
-      color: var(--muted);
-      margin-bottom: 10px;
-    }
-    .try-hint strong { color: var(--ink); }
+    .hero .lead { font-size: 15px; color: var(--ink-2); }
 
-    /* Lab panels */
-    .lab {
-      background: var(--surface);
-      border: 1px solid var(--line);
-      border-radius: var(--r-lg);
-      padding: 18px;
-    }
-    .controls-row {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 10px 18px;
-      padding-bottom: 14px;
-      margin-bottom: 14px;
-      border-bottom: 1px solid var(--line-soft);
-      font-size: 13px;
-    }
-    .ctrl {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      color: var(--muted);
-    }
-    .ctrl input[type="range"] { width: 128px; accent-color: var(--accent); }
-    .ctrl output {
-      min-width: 46px;
-      text-align: right;
-      color: var(--ink);
-      font-size: 12.5px;
-    }
-    .btn-group { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+    /* Shared Buttons & Controls */
+    .btn-group { display: inline-flex; gap: 5px; flex-wrap: wrap; }
     .btn {
       font-size: 12.5px;
-      padding: 4px 10px;
+      padding: 5px 10px;
       border-radius: var(--r-sm);
       border: 1px solid var(--line-strong);
       background: var(--surface-2);
@@ -208,417 +93,229 @@
       transition: background 0.12s, border-color 0.12s, color 0.12s;
     }
     .btn:hover { background: var(--surface-hover); color: var(--ink); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
     .btn.is-active {
       background: var(--accent);
       border-color: var(--accent);
       color: #ffffff;
       font-weight: 600;
     }
-    .btn-danger.is-active {
-      background: var(--danger);
-      border-color: var(--danger);
-      color: #ffffff;
-    }
-    .btn-ok.is-active {
-      background: var(--ok);
-      border-color: var(--ok);
-      color: #0b1215;
-    }
+    .btn-danger.is-active { background: var(--danger); border-color: var(--danger); color: #ffffff; }
+    .btn-ok.is-active { background: var(--ok); border-color: var(--ok); color: #091315; }
+    .ctrl { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-size: 12.5px; }
+    .ctrl input[type="range"] { width: 108px; accent-color: var(--accent); }
+    .ctrl output { min-width: 36px; text-align: right; color: var(--ink); font-family: var(--mono); font-size: 12px; }
 
-    /* Triptych canvas */
-    .triptych {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 14px;
-      background: var(--canvas);
-      border: 1px solid var(--line-soft);
-      border-radius: var(--r-md);
-      padding: 14px;
-    }
-    .tri-col { display: flex; flex-direction: column; gap: 8px; min-width: 0; align-items: center; }
-    .tri-col canvas {
-      width: 100%;
-      max-width: 310px;
-      aspect-ratio: 1 / 1;
-      border-radius: var(--r-sm);
+    /* 3D Main Stage */
+    .stage-shell {
+      background: var(--surface);
       border: 1px solid var(--line);
-      display: block;
+      border-radius: var(--r-lg);
+      padding: 16px;
     }
-    .tri-label { font-size: 13px; color: var(--ink); font-weight: 600; text-align: center; }
-    .tri-sub { font-size: 12px; color: var(--muted); text-align: center; margin-top: -4px; }
+    .nm-stepper {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px 12px;
+      padding-bottom: 12px;
+      margin-bottom: 14px;
+      border-bottom: 1px solid var(--line-soft);
+    }
+    .nm-tabs { display: flex; flex-wrap: wrap; gap: 5px; }
+    .nm-nav { display: flex; gap: 6px; }
 
-    /* Two-column lab */
-    .split-2 {
+    .stage-grid {
       display: grid;
-      grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+      grid-template-columns: minmax(0, 1.38fr) minmax(0, 1fr);
       gap: 16px;
       align-items: start;
     }
-    .svg-box {
+    .vp-col { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+    .vp-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px 12px;
+      font-size: 12.5px;
+    }
+    .vp-frame {
+      position: relative;
+      width: 100%;
+      height: 450px;
       background: var(--canvas);
-      border: 1px solid var(--line-soft);
+      border: 1px solid var(--line-strong);
       border-radius: var(--r-md);
-      padding: 12px;
-      overflow-x: auto;
+      overflow: hidden;
     }
-    .svg-box svg { display: block; width: 100%; height: auto; max-width: 100%; }
-
-    /* Code <-> live readout panel */
-    .code-trace {
-      background: var(--code-bg);
-      border: 1px solid var(--line);
-      border-radius: var(--r-md);
-      overflow-x: auto;
-      font-size: 12.5px;
-      font-family: var(--mono);
-    }
-    .trace-row {
-      display: grid;
-      grid-template-columns: 36px minmax(0, 1fr);
-      gap: 8px;
-      padding: 7px 12px;
-      border-bottom: 1px solid var(--line-soft);
-      align-items: baseline;
-    }
-    .trace-row:last-child { border-bottom: none; }
-    .trace-ln { color: var(--faint); text-align: right; user-select: none; }
-    .trace-code { color: var(--ink); white-space: pre-wrap; word-break: break-word; }
-    .trace-note {
-      grid-column: 2;
-      font-family: var(--sans);
-      font-size: 12.5px;
-      color: var(--muted);
-      margin-top: 2px;
-    }
-    .val-pill {
-      display: inline-block;
-      font-family: var(--mono);
+    #toon3dViewport { width: 100%; height: 100%; cursor: grab; }
+    #toon3dViewport:active { cursor: grabbing; }
+    .vp-badge {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      padding: 4px 10px;
+      border-radius: 999px;
       font-size: 12px;
-      padding: 1px 6px;
-      border-radius: 4px;
-      background: var(--surface-2);
+      font-weight: 600;
+      background: rgba(19, 22, 28, 0.88);
       border: 1px solid var(--line-strong);
       color: var(--ink);
-      margin-left: 4px;
+      pointer-events: none;
     }
-    .val-ok { border-color: var(--ok-line); background: var(--ok-soft); color: var(--ok); }
-    .val-warn { border-color: var(--warn-line); background: var(--warn-soft); color: var(--warn-hi); }
-    .val-danger { border-color: var(--danger-line); background: var(--danger-soft); color: var(--danger-hi); }
+    .vp-badge.is-bad { border-color: var(--danger-line); background: rgba(68, 22, 24, 0.90); color: var(--danger-hi); }
+    .vp-badge.is-ok { border-color: var(--ok-line); background: rgba(15, 48, 38, 0.90); color: var(--ok); }
+    .vp-badge.is-warn { border-color: var(--warn-line); background: rgba(62, 42, 12, 0.90); color: var(--warn-hi); }
+    .vp-hint {
+      position: absolute;
+      bottom: 8px;
+      right: 10px;
+      font-size: 11.5px;
+      color: var(--muted);
+      background: rgba(12, 14, 18, 0.72);
+      padding: 2px 8px;
+      border-radius: 4px;
+      pointer-events: none;
+    }
 
-    /* 1D Slice */
-    .slice-grid {
-      display: grid;
-      grid-template-columns: repeat(7, minmax(0, 1fr));
-      gap: 8px;
-      text-align: center;
+    /* Why -> What -> How Right Story Card */
+    .wwh-panel { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+    .wwh-block {
+      border-radius: var(--r-md);
+      padding: 12px 14px;
+      border: 1px solid var(--line);
+      background: var(--surface-2);
+      font-size: 13.5px;
+      line-height: 1.65;
     }
-    .slice-cell { display: flex; flex-direction: column; gap: 6px; align-items: center; min-width: 0; }
-    .swatch {
-      width: 100%;
-      height: 44px;
+    .wwh-block p { margin: 0; color: var(--ink-2); }
+    .wwh-block strong { color: var(--ink); }
+    .wwh-tag {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      margin-bottom: 5px;
+    }
+    .wwh-block.is-why { border-left: 3px solid var(--danger); background: var(--danger-soft); }
+    .wwh-block.is-why .wwh-tag { color: var(--danger-hi); }
+    .wwh-block.is-what { border-left: 3px solid var(--ok); }
+    .wwh-block.is-what .wwh-tag { color: var(--ok); }
+    .wwh-block.is-how { border-left: 3px solid var(--accent); background: var(--code-bg); }
+    .wwh-block.is-how .wwh-tag { color: var(--accent-hi); }
+    .mini-code {
+      margin: 0;
+      padding: 8px 10px;
       border-radius: var(--r-sm);
-      border: 1px solid var(--line-strong);
-      display: flex;
-      align-items: center;
-      justify-content: center;
+      background: #07090d;
+      border: 1px solid var(--line-soft);
+      color: var(--ink);
       font-family: var(--mono);
       font-size: 12px;
-      font-weight: 700;
-    }
-    .ramp-bar {
-      height: 28px;
-      width: 100%;
-      border-radius: var(--r-sm);
-      border: 1px solid var(--line-strong);
-      position: relative;
-      margin: 10px 0 12px;
-    }
-    .ramp-pin {
-      position: absolute;
-      top: -6px;
-      width: 2px;
-      height: 40px;
-      background: var(--accent-hi);
-      transform: translateX(-50%);
-    }
-    .ramp-pin-label {
-      position: absolute;
-      top: -24px;
-      transform: translateX(-50%);
-      font-family: var(--mono);
-      font-size: 11px;
-      color: var(--accent-hi);
-      white-space: nowrap;
+      line-height: 1.55;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
     }
 
-    /* Details / dictionary */
-    details.dict, details.deep {
+    /* Below-stage helper sections */
+    .sec-head {
+      margin-top: 42px;
+      padding-top: 24px;
+      border-top: 1px solid var(--line);
+      margin-bottom: 12px;
+    }
+    .sec-tag {
+      display: inline-block;
+      font-size: 11.5px;
+      font-family: var(--mono);
+      color: var(--muted);
+      background: var(--surface-2);
+      border: 1px solid var(--line-strong);
+      padding: 1px 8px;
+      border-radius: 999px;
+      margin-bottom: 6px;
+    }
+    .sec-head h2 { font-size: clamp(19px, 2.4vw, 23px); color: var(--ink); margin-bottom: 6px; }
+
+    .lab {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--r-lg);
+      padding: 16px;
+    }
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px 16px;
+      padding-bottom: 12px;
+      margin-bottom: 12px;
+      border-bottom: 1px solid var(--line-soft);
+      font-size: 13px;
+    }
+    .try-hint { font-size: 13px; color: var(--muted); margin-bottom: 10px; }
+    .try-hint strong { color: var(--ink); }
+
+    /* 1D Slice */
+    .slice-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; text-align: center; }
+    .swatch {
+      width: 100%; height: 42px; border-radius: var(--r-sm); border: 1px solid var(--line-strong);
+      display: flex; align-items: center; justify-content: center; font-family: var(--mono); font-size: 12px; font-weight: 700;
+    }
+    .ramp-bar { height: 26px; width: 100%; border-radius: var(--r-sm); border: 1px solid var(--line-strong); position: relative; margin: 14px 0 12px; }
+    .ramp-pin { position: absolute; top: -6px; width: 2px; height: 38px; background: var(--accent-hi); transform: translateX(-50%); }
+    .ramp-pin-label { position: absolute; top: -22px; transform: translateX(-50%); font-family: var(--mono); font-size: 11px; color: var(--accent-hi); white-space: nowrap; }
+
+    /* Collapsible dictionary */
+    details.dict {
       background: var(--surface);
       border: 1px solid var(--line);
       border-radius: var(--r-md);
       padding: 12px 16px;
       margin: 16px 0;
     }
-    details.dict summary, details.deep summary {
-      cursor: pointer;
-      color: var(--ink);
-      font-weight: 600;
-      font-size: 14.5px;
-      list-style: none;
-    }
-    details.dict summary::before, details.deep summary::before {
-      content: "▸ ";
-      color: var(--accent-hi);
-      font-family: var(--mono);
-    }
-    details[open] > summary::before { content: "▾ "; }
-    .dict-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-      gap: 12px;
-      margin-top: 14px;
-    }
-    .dict-card {
-      background: var(--surface-2);
-      border: 1px solid var(--line-soft);
-      border-radius: var(--r-md);
-      padding: 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      font-size: 13px;
-    }
-    .dict-card h4 { margin: 0; font-size: 13.5px; color: var(--ink); }
+    details.dict summary { cursor: pointer; color: var(--ink); font-weight: 600; font-size: 14.5px; list-style: none; }
+    details.dict summary::before { content: "▸ "; color: var(--accent-hi); font-family: var(--mono); }
+    details.dict[open] > summary::before { content: "▾ "; }
+    .dict-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin-top: 14px; }
+    .dict-card { background: var(--surface-2); border: 1px solid var(--line-soft); border-radius: var(--r-md); padding: 12px; display: flex; flex-direction: column; gap: 7px; font-size: 12.5px; }
+    .dict-card h4 { margin: 0; font-size: 13px; color: var(--ink); }
     .dict-card svg { background: var(--canvas); border-radius: var(--r-sm); border: 1px solid var(--line-soft); width: 100%; height: auto; }
-    .dict-ex { font-family: var(--mono); font-size: 12px; color: var(--ink-2); }
-    .concept-list { margin: 12px 0 0; padding-left: 18px; font-size: 13.5px; display: grid; gap: 8px; }
-    .concept-list b { color: var(--ink); }
+    .dict-ex { font-family: var(--mono); font-size: 11.5px; color: var(--ink-2); }
 
-    /* 2x2 quad */
-    .quad-grid {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 6px;
-      max-width: 240px;
-      margin: 0 auto;
-    }
-    .quad-cell {
-      background: var(--surface-2);
-      border: 1px solid var(--line-strong);
-      border-radius: var(--r-sm);
-      padding: 10px 6px;
-      text-align: center;
-      font-family: var(--mono);
-      font-size: 13px;
-      color: var(--ink);
-    }
-    .quad-cell small { display: block; font-size: 11px; color: var(--muted); }
-    .quad-cell.is-origin { border-color: var(--c-spec); background: var(--ok-soft); }
-
-    /* Z-Buffer cells */
-    .zbuf-row {
-      display: grid;
-      grid-template-columns: repeat(5, minmax(0, 1fr));
-      gap: 8px;
-      margin-top: 10px;
-    }
-    .zbuf-cell {
-      border-radius: var(--r-md);
-      border: 1px solid var(--line-strong);
-      padding: 10px 8px;
-      text-align: center;
-      font-size: 12px;
-      min-width: 0;
-    }
-    .zbuf-cell .z-name { font-weight: 700; color: var(--ink); margin-bottom: 4px; }
-    .zbuf-cell .z-dist { font-family: var(--mono); font-size: 12.5px; color: var(--ink); }
-    .zbuf-cell .z-why { font-size: 11.5px; margin-top: 4px; color: var(--muted); line-height: 1.4; }
-    .z-bg { background: #12151c; }
-    .z-edge { background: #08090d; border-color: var(--c-outline); }
-    .z-body { background: #3b2d22; border-color: var(--c-ramp); }
-    .z-broken { background: #08090d; border-color: var(--danger); }
-
-    .mini-spec-box {
-      display: flex;
-      align-items: center;
-      gap: 14px;
-      margin-top: 10px;
-      padding: 10px 12px;
-      background: var(--canvas);
-      border: 1px solid var(--line-soft);
-      border-radius: var(--r-md);
-    }
-    .mini-spec-box canvas {
-      width: 96px;
-      height: 96px;
-      border-radius: var(--r-sm);
-      border: 1px solid var(--line-strong);
-      image-rendering: pixelated;
-      flex-shrink: 0;
-    }
-
-    .footer-note {
-      width: min(740px, calc(100% - 36px));
-      margin: 42px auto 64px;
-      padding-top: 20px;
-      border-top: 1px solid var(--line);
-      font-size: 13.5px;
-      color: var(--muted);
-    }
-
-    .color-outline { color: var(--c-outline); font-weight: 600; }
-    .color-normal { color: var(--c-normal); font-weight: 600; }
-    .color-ramp { color: var(--c-ramp); font-weight: 600; }
-    .color-spec { color: var(--c-spec); font-weight: 600; }
-    .color-depth { color: var(--c-depth); font-weight: 600; }
-
-    /* Relaxed 2x2 quick-ref cards & normal-matrix stepper */
-    .quick-grid {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 12px;
-      margin-top: 12px;
-    }
-    .quick-card {
-      background: var(--surface-2);
-      border: 1px solid var(--line-soft);
-      border-radius: var(--r-md);
-      padding: 12px 14px;
-      font-size: 13px;
-      line-height: 1.65;
-    }
-    .quick-card h4 {
-      margin: 0 0 6px;
-      font-size: 13.5px;
-      color: var(--ink);
-    }
-    .quick-card p { margin: 0; color: var(--ink-2); }
-
-    .nm-stepper {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px 14px;
-      padding-bottom: 14px;
-      margin-bottom: 14px;
-      border-bottom: 1px solid var(--line-soft);
-    }
-    .nm-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
-    .nm-nav { display: flex; gap: 6px; }
-    .nm-controls {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 10px 18px;
-      margin-bottom: 12px;
-      font-size: 13px;
-    }
-    .nm-mat-strip {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 8px 12px;
-      margin: 12px 0;
-      font-family: var(--mono);
-      font-variant-numeric: tabular-nums;
-    }
-    .nm-mat-box {
-      display: inline-flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 4px;
-    }
-    .nm-mat-title {
-      font-family: var(--sans);
-      font-size: 12px;
-      color: var(--muted);
-    }
-    .nm-mat-grid {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(46px, auto));
-      gap: 4px 6px;
-      padding: 8px 10px;
-      background: var(--canvas);
-      border: 1px solid var(--line-strong);
-      border-radius: var(--r-sm);
-      color: var(--ink);
-      font-size: 13.5px;
-      text-align: center;
-    }
-    .nm-mat-grid.is-4 {
-      grid-template-columns: repeat(4, minmax(34px, auto));
-      font-size: 12.5px;
-    }
-    .nm-cell {
-      padding: 2px 6px;
-      border-radius: 4px;
-      border: 1px solid transparent;
-    }
-    .nm-cell.hi-warn {
-      background: var(--warn-soft);
-      border-color: var(--warn-line);
-      color: var(--warn-hi);
-      font-weight: 700;
-    }
-    .nm-cell.hi-ok {
-      background: var(--ok-soft);
-      border-color: var(--ok-line);
-      color: var(--ok);
-      font-weight: 700;
-    }
-    .nm-cell.hi-danger {
-      background: var(--danger-soft);
-      border-color: var(--danger-line);
-      color: var(--danger-hi);
-      font-weight: 700;
-    }
-    .nm-cell.hi-blue {
-      background: var(--accent-soft);
-      border-color: var(--accent-line);
-      color: var(--accent-hi);
-      font-weight: 700;
-    }
+    /* Normal Matrix 3-step SVG */
+    .split-2 { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+    .svg-box { background: var(--canvas); border: 1px solid var(--line-soft); border-radius: var(--r-md); padding: 12px; overflow-x: auto; }
+    .svg-box svg { display: block; width: 100%; height: auto; max-width: 100%; }
+    .nm-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-bottom: 10px; font-size: 13px; }
+    .nm-mat-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 10px 0; font-family: var(--mono); }
+    .nm-mat-box { display: inline-flex; flex-direction: column; align-items: center; gap: 4px; }
+    .nm-mat-title { font-family: var(--sans); font-size: 12px; color: var(--muted); }
+    .nm-mat-grid { display: grid; grid-template-columns: repeat(2, minmax(44px, auto)); gap: 3px 5px; padding: 7px 9px; background: var(--canvas); border: 1px solid var(--line-strong); border-radius: var(--r-sm); color: var(--ink); font-size: 13px; text-align: center; }
+    .nm-mat-grid.is-4 { grid-template-columns: repeat(4, minmax(32px, auto)); font-size: 12px; }
+    .nm-cell { padding: 2px 5px; border-radius: 4px; border: 1px solid transparent; }
+    .nm-cell.hi-ok { background: var(--ok-soft); border-color: var(--ok-line); color: var(--ok); font-weight: 700; }
+    .nm-cell.hi-danger { background: var(--danger-soft); border-color: var(--danger-line); color: var(--danger-hi); font-weight: 700; }
+    .nm-cell.hi-blue { background: var(--accent-soft); border-color: var(--accent-line); color: var(--accent-hi); font-weight: 700; }
     .nm-cell.dim { color: var(--faint); }
-    .nm-arrow { color: var(--muted); font-size: 16px; padding-top: 18px; }
-    .nm-eq-list {
-      display: grid;
-      gap: 8px;
-      font-family: var(--mono);
-      font-size: 13px;
-      margin-top: 10px;
-    }
-    .nm-eq-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-      padding: 8px 12px;
-      border-radius: var(--r-sm);
-      background: var(--surface-2);
-      border: 1px solid var(--line-soft);
-      flex-wrap: wrap;
-    }
+    .nm-arrow { color: var(--muted); font-size: 16px; padding-top: 16px; }
+    .nm-eq-list { display: grid; gap: 7px; font-family: var(--mono); font-size: 12.5px; margin-top: 8px; }
+    .nm-eq-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 7px 11px; border-radius: var(--r-sm); background: var(--surface-2); border: 1px solid var(--line-soft); flex-wrap: wrap; }
     .nm-eq-row.is-bad { border-color: var(--danger-line); background: var(--danger-soft); color: var(--danger-hi); }
     .nm-eq-row.is-good { border-color: var(--ok-line); background: var(--ok-soft); color: var(--ok); }
-    .nm-summary {
-      margin-top: 12px;
-      padding: 10px 14px;
-      border-radius: var(--r-sm);
-      background: var(--surface-2);
-      border-left: 3px solid var(--accent);
-      font-size: 13.5px;
-      line-height: 1.68;
-      color: var(--ink-2);
-    }
+    .nm-summary { margin-top: 10px; padding: 10px 13px; border-radius: var(--r-sm); background: var(--surface-2); border-left: 3px solid var(--accent); font-size: 13px; line-height: 1.65; color: var(--ink-2); }
     .nm-summary strong { color: var(--ink); }
 
-    @media (max-width: 820px) {
-      .triptych { grid-template-columns: 1fr; }
+    .footer-note { width: min(760px, calc(100% - 32px)); margin: 38px auto 56px; padding-top: 18px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+
+    @media (max-width: 960px) {
+      .stage-grid { grid-template-columns: 1fr; }
+      .vp-frame { height: 340px; }
       .split-2 { grid-template-columns: 1fr; }
-      .quick-grid { grid-template-columns: 1fr; }
       .slice-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-      .zbuf-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
   </style>
 </head>
@@ -626,16 +323,12 @@
   <!-- Sticky Topbar -->
   <header class="topbar">
     <div class="nav-wrap">
-      <div class="brand">Chapter 14.1 · 卡通风格渲染</div>
+      <div class="brand">Chapter 14.1 · 卡通风格渲染 (3D)</div>
       <nav class="layer-nav" aria-label="章节导航">
-        <a href="#layer1" class="is-active">第一层 · 直觉</a>
+        <a href="#stage-3d" class="is-active">3D 通关实验</a>
         <a href="#step-slice">7 格色卡</a>
-        <a href="#dict">配图词典</a>
+        <a href="#dict">前置词典</a>
         <a href="#step-normal-matrix">法线逆转置</a>
-        <a href="#step-outline">背面外扩</a>
-        <a href="#step-ramp">半兰伯特</a>
-        <a href="#step-spec">高光与 fwidth</a>
-        <a href="#step-urp">URP 双 Pass</a>
       </nav>
       <div class="back-links">
         <a href="Chapter14-ToonShading.md">配套笔记 (.md)</a>
@@ -644,268 +337,195 @@
     </div>
   </header>
 
-  <!-- Hero -->
+  <!-- Compact Hero -->
   <section class="hero prose">
-    <div class="eyebrow">UNITY URP 14 · NPR / CEL SHADING · CHAPTER 14.1</div>
-    <h1>卡通风格渲染：怎么用两遍绘制和三步切分，把 3D 球画成漫画？</h1>
+    <div class="eyebrow">WHY（坏现场） → WHAT（3D 一键修复） → HOW（代码压缩）</div>
+    <h1>卡通风格渲染：在 3D 里亲手踩坑，再看代码怎么修</h1>
     <p class="lead">
-      卡通渲染并不是让显卡真的拿钢笔去描边，而是<strong>把同一个模型画两遍</strong>：第一遍只画背面并往外撑大一圈涂成纯黑，第二遍只画正面并把顺滑的明暗和高光压成几级干脆色块。因为正面离眼睛比背面更近，中间的黑底全被正面盖住，只在外圈留下一圈匀称黑边。
+      每一步都先让你<strong>在真实 3D 模型上亲眼看见坏画面</strong>（凹槽黑斑穿模、背光死黑、高光锯齿、丢描边/全黑），再点一下修复开关看它变好，最后只压缩出那 1–2 行代码。
     </p>
-    <div class="premise-strip">
-      <span>核心对照：<b>Chapter14-ToonShading.shader</b>（原书源码）</span>
-      <span>固定试算背面点：<b>(1.0, 0.0, -4.05)</b></span>
-      <span>正面参考点：<b>z = -4.00</b></span>
-      <span>高光基准像素：<b>spec = 0.960</b></span>
+  </section>
+
+  <!-- ================================================================ -->
+  <!-- 核心主角：真实离线 Three.js 双 Pass 3D 卡通通关实验室                  -->
+  <!-- ================================================================ -->
+  <section id="stage-3d" class="lab-wrap" style="margin-top: 8px;">
+    <div class="stage-shell">
+      <div class="nm-stepper">
+        <div class="nm-tabs" id="w3dTabs" role="tablist" aria-label="3D 卡通渲染六步通关">
+          <button class="btn is-active" data-w3dstep="1" role="tab" aria-selected="true">1/6 · 全景对比</button>
+          <button class="btn" data-w3dstep="2" role="tab" aria-selected="false">2/6 · 凹槽黑斑穿模</button>
+          <button class="btn" data-w3dstep="3" role="tab" aria-selected="false">3/6 · 背光死黑与色阶</button>
+          <button class="btn" data-w3dstep="4" role="tab" aria-selected="false">4/6 · 高光锯齿与残点</button>
+          <button class="btn" data-w3dstep="5" role="tab" aria-selected="false">5/6 · URP 双 Pass 翻车</button>
+          <button class="btn" data-w3dstep="6" role="tab" aria-selected="false">6/6 · 硬棱裂口局限</button>
+        </div>
+        <div class="nm-nav">
+          <button class="btn" id="w3dPrev" disabled>← 上一步</button>
+          <button class="btn is-active" id="w3dNext">下一步 →</button>
+        </div>
+      </div>
+
+      <div class="stage-grid">
+        <!-- Left: Live Three.js WebGL Viewport -->
+        <div class="vp-col">
+          <div class="vp-toolbar">
+            <div class="btn-group" role="group" aria-label="切换 3D 模型">
+              <button class="btn is-active" data-model="knot">环面结</button>
+              <button class="btn" data-model="dent">凹槽脸（看穿模）</button>
+              <button class="btn" data-model="sphere">圆球</button>
+              <button class="btn" data-model="box">方块（看裂口）</button>
+            </div>
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+              <label class="ctrl">光源方位 <input id="sl3dLightAz" type="range" min="-160" max="160" value="38" /><output id="out3dLightAz">38°</output></label>
+              <button class="btn" id="btn3dXray">半透看双壳</button>
+            </div>
+          </div>
+          <div class="vp-frame">
+            <div id="toon3dViewport"></div>
+            <div id="w3dStatusBadge" class="vp-badge is-ok">当前：卡通成品</div>
+            <div class="vp-hint">左键拖动旋转 · 滚轮缩放 · 观察黄箭头光源</div>
+          </div>
+        </div>
+
+        <!-- Right: Dynamic Why -> What -> How Card -->
+        <div id="toon3dPanel" class="wwh-panel"></div>
+      </div>
     </div>
   </section>
 
   <!-- ================================================================ -->
-  <!-- 第一层：纯直觉与例子（零公式、零代码）                               -->
+  <!-- 按需辅助区 1：最小 1D 切片（7 格色卡怎么把斜坡压成台阶）               -->
   <!-- ================================================================ -->
-  <section id="layer1">
-    <div class="prose layer-head" style="margin-top: 28px; border-top: none; padding-top: 0;">
-      <span class="layer-tag">第一层 · 直觉与画面对照（零公式 · 零代码）</span>
-      <h2>先看对比：写实球和卡通球，只差三道手绘工序</h2>
+  <section id="step-slice">
+    <div class="prose sec-head">
+      <span class="sec-tag">辅助拆解 1 · 1D 切片直觉</span>
+      <h2>7 格亮度条怎样被压成 3 级台阶？</h2>
       <p>
-        先别管矩阵和函数，看下面三张并排的同一个球体。左边的写实球从迎光面一路滑到背光面，像涂了均匀过渡的素描调子；右边的卡通球干脆利落，像漫画师用马克笔只涂了暗、灰、亮 3 块色，再拿勾线笔沿外圈补了一圈黑框。
-      </p>
-      <p>
-        中间那张图把这三道工序拆开——每次只看 1 层，你就能立刻明白右边的画面是怎么拼出来的。
+        如果你好奇第 3 步里的 3D 球怎么突然切成几块硬颜色：把球体从背光到迎光排成 7 个格子，对照下面这张横向调色板（Ramp 色卡）对号入座就行。
       </p>
     </div>
-
     <div class="lab-wrap">
       <div class="lab">
         <div class="controls-row">
-          <div class="ctrl">
-            <span>中间产物：</span>
-            <div class="btn-group" id="midModeBtns" role="group" aria-label="中间产物切换">
-              <button class="btn" data-mid="outline">黑边外壳</button>
-              <button class="btn is-active" data-mid="ramp">阶梯色块</button>
-              <button class="btn" data-mid="spec">高光白片</button>
-            </div>
-          </div>
-          <label class="ctrl">
-            光源角度
-            <input id="heroLight" type="range" min="-80" max="80" value="36" />
-            <output id="heroLightOut">36°</output>
-          </label>
-          <label class="ctrl">
-            描边宽度
-            <input id="heroOutline" type="range" min="0" max="12" value="5" />
-            <output id="heroOutlineOut">5px</output>
-          </label>
-          <div class="ctrl">
-            <span>色阶：</span>
-            <div class="btn-group" id="heroBandBtns" role="group" aria-label="色阶档数">
-              <button class="btn" data-bands="2">2 档</button>
-              <button class="btn is-active" data-bands="3">3 档</button>
-              <button class="btn" data-bands="4">4 档</button>
-            </div>
+          <div class="btn-group" id="sliceModeBtns" role="group" aria-label="色卡形状">
+            <button class="btn" data-slice="2">2 档硬切</button>
+            <button class="btn is-active" data-slice="3">3 档硬切</button>
+            <button class="btn" data-slice="4">4 档硬切</button>
+            <button class="btn" data-slice="smooth">反例：平滑斜坡</button>
           </div>
         </div>
-        <p class="try-hint"><strong>试试这样做：</strong>切换上方「中间产物」三个按钮，再拖动「光源角度」和「描边宽度」→ 看中图单独负责的那一层如何同步改变右图成品。</p>
-
-        <div id="toonCompareGrid" class="triptych">
-          <div class="tri-col">
-            <canvas id="canvasBefore" width="300" height="300"></canvas>
-            <div class="tri-label">加之前：连续光影</div>
-            <div class="tri-sub">明暗丝滑渐变，高光边缘发虚</div>
-          </div>
-          <div class="tri-col">
-            <canvas id="canvasMid" width="300" height="300"></canvas>
-            <div class="tri-label" id="midLabel">中间产物：阶梯色块</div>
-            <div class="tri-sub" id="midSub">只保留明暗分档结果</div>
-          </div>
-          <div class="tri-col">
-            <canvas id="canvasAfter" width="300" height="300"></canvas>
-            <div class="tri-label">加上后：卡通成品</div>
-            <div class="tri-sub">黑边外壳 + 阶梯色块 + 锐利高光</div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Step 2: 1D Slice -->
-    <div class="prose" id="step-slice">
-      <div class="step-head">
-        <span class="step-badge">第 2 步</span>
-        <h3>最小 1D 切片：7 格亮度条怎样被压成几级台阶？</h3>
-      </div>
-      <p>
-        从球体最背光的一侧走到最迎光的一侧，取 7 个小方格，用 <code>0</code>（最暗）到 <code>1</code>（最亮）记录它们原本的平滑亮度：<code>0.00, 0.20, 0.40, 0.55, 0.70, 0.85, 1.00</code>（下一层会揭晓这 7 个数正是从光照对齐程度换算出来的）。
-      </p>
-      <p>
-        把每个数当成横向位置，去一张分好档位的调色板（<strong>Ramp 色卡</strong>）上对号入座：落在左段就统一取暗色，落在中段统一取中灰，落在右段统一取亮白。硬边色块完全由色卡形状决定——换成平滑斜坡，输出立刻变回渐变。
-      </p>
-    </div>
-
-    <div class="lab-wrap">
-      <div class="lab">
-        <div class="controls-row">
-          <div class="ctrl">
-            <span>色卡形状：</span>
-            <div class="btn-group" id="sliceModeBtns" role="group" aria-label="色卡形状">
-              <button class="btn" data-slice="2">2 档硬切</button>
-              <button class="btn is-active" data-slice="3">3 档硬切</button>
-              <button class="btn" data-slice="4">4 档硬切</button>
-              <button class="btn" data-slice="smooth">反例：平滑斜坡</button>
-            </div>
-          </div>
-        </div>
-        <p class="try-hint"><strong>试试这样做：</strong>点「反例：平滑斜坡」再点回「3 档硬切」→ 看下方 7 个输出色块怎么从连续灰阶一下子变成 3 级整齐台阶。</p>
-        <div style="font-size:12.5px; color:var(--muted); margin-bottom:6px;">输入：原本顺滑递增的 7 个亮度刻度</div>
+        <p class="try-hint"><strong>试试这样做：</strong>切到「反例：平滑斜坡」再切回「3 档硬切」→ 看下方 7 个输出块怎么从连续灰阶一下子变成 3 级台阶。</p>
+        <div style="font-size:12px; color:var(--muted); margin-bottom:5px;">输入：原本顺滑递增的 7 个亮度刻度（由 <code>dot(N,L)×0.5+0.5</code> 算出）</div>
         <div id="sliceInputRow" class="slice-grid"></div>
-        <div style="margin-top:26px; font-size:12.5px; color:var(--muted);">横向 Ramp 色卡（竖线为 7 个数的落点）</div>
+        <div style="margin-top:24px; font-size:12px; color:var(--muted);">横向 Ramp 色卡（竖线为 7 个数的落点）</div>
         <div id="sliceRampBar" class="ramp-bar"></div>
-        <div style="font-size:12.5px; color:var(--muted); margin-bottom:6px;">输出：查表后得到的分档颜色比例（0~1）</div>
+        <div style="font-size:12px; color:var(--muted); margin-bottom:5px;">输出：查表后得到的分档颜色比例（0~1）</div>
         <div id="sliceOutputRow" class="slice-grid"></div>
       </div>
     </div>
   </section>
 
   <!-- ================================================================ -->
-  <!-- 第二层：数学、机制与 URP 双 Pass 调度                              -->
+  <!-- 按需辅助区 2：前置词典与零基础扩展阅读（默认折叠，不挡 3D 首屏）        -->
   <!-- ================================================================ -->
-  <section id="layer2">
-    <div class="prose layer-head">
-      <span class="layer-tag">第二层 · 数学与机制逐行推导</span>
-      <h2>每一步怎么算出来的？先认全符号，再逐行验算</h2>
-      <p>
-        下面把第一层的 3 道手绘工序拆成 6 个小步骤，每步都沿用同一组固定数字从头复算，并把对应的真实 Shader 代码和实时读数摆在一起。如果某些三维词汇生疏，先看下方默认展开的配图词典。
-      </p>
-
-      <details class="dict" open id="dict">
-        <summary>前置词典与零基础扩展阅读（5 个常用 3D 符号 · 看懂可折起）</summary>
-        <div class="dict-grid">
-          <div class="dict-card">
-            <h4>1. 法线 N 与点乘 dot(N, L)（含 cosθ）</h4>
-            <svg viewBox="0 0 220 110" aria-label="法线与光线点乘示意图">
-              <path d="M 30 92 Q 110 56 190 92" fill="none" stroke="#64748b" stroke-width="2"/>
-              <line x1="110" y1="74" x2="110" y2="16" stroke="#38bdf8" stroke-width="2.5"/>
-              <polygon points="110,12 105,22 115,22" fill="#38bdf8"/>
-              <text x="118" y="24" fill="#38bdf8" font-size="12" font-family="monospace">N (长1)</text>
-              <line x1="110" y1="74" x2="180" y2="90" stroke="#fbbf24" stroke-width="2.5"/>
-              <polygon points="184,91 174,84 176,94" fill="#fbbf24"/>
-              <text x="150" y="76" fill="#fbbf24" font-size="12" font-family="monospace">L (长1)</text>
-              <line x1="180" y1="90" x2="110" y2="90" stroke="#f87171" stroke-width="1.5" stroke-dasharray="4 3"/>
-              <text x="64" y="99" fill="#f87171" font-size="12" font-family="monospace">投影 = -0.20</text>
-              <path d="M 110 56 A 18 18 0 0 1 128 78" fill="none" stroke="#c2cad6" stroke-width="1.2"/>
-              <text x="128" y="60" fill="#c2cad6" font-size="11" font-family="monospace">101.5°</text>
-            </svg>
-            <p>直角三角形里 <code>cosθ = 邻边 ÷ 斜边</code>；两箭头长都是 1，所以 <code>dot(N,L)=cosθ</code> 就是 L 落在 N 上的投影。偏过 90° 多 11.5° 时投影翻到反侧成负。</p>
-            <div class="dict-ex">N=(0,1,0), L=(0.980,-0.200,0) → -0.200</div>
-          </div>
-
-          <div class="dict-card">
-            <h4>2. 视线 V 与半程向量 H</h4>
-            <svg viewBox="0 0 220 110" aria-label="半程向量角平分线示意图">
-              <line x1="30" y1="92" x2="190" y2="92" stroke="#64748b" stroke-width="2"/>
-              <line x1="110" y1="92" x2="62" y2="44" stroke="#fbbf24" stroke-width="2.2"/>
-              <text x="48" y="40" fill="#fbbf24" font-size="12" font-family="monospace">L</text>
-              <line x1="110" y1="92" x2="158" y2="44" stroke="#c2cad6" stroke-width="2.2"/>
-              <text x="160" y="40" fill="#c2cad6" font-size="12" font-family="monospace">V</text>
-              <line x1="62" y1="44" x2="110" y2="14" stroke="#586274" stroke-dasharray="3 3"/>
-              <line x1="158" y1="44" x2="110" y2="14" stroke="#586274" stroke-dasharray="3 3"/>
-              <line x1="110" y1="92" x2="110" y2="20" stroke="#34d399" stroke-width="2.5"/>
-              <polygon points="110,14 105,24 115,24" fill="#34d399"/>
-              <text x="118" y="26" fill="#34d399" font-size="12" font-family="monospace">H = 平分</text>
-            </svg>
-            <p>照镜子时，只有表面朝向刚好平分灯方向 L 与眼睛方向 V，光才正反射进眼睛里。<code>H = normalize(L + V)</code>。</p>
-            <div class="dict-ex">(-0.707,0.707,0)+(0.707,0.707,0) → (0,1,0)</div>
-          </div>
-
-          <div class="dict-card">
-            <h4>3. 观察空间与“垂直 -Z 深度”</h4>
-            <svg viewBox="0 0 220 110" aria-label="观察空间垂直深度与斜线距离对比">
-              <circle cx="32" cy="80" r="6" fill="#38bdf8"/>
-              <text x="14" y="100" fill="#38bdf8" font-size="11" font-family="monospace">相机(0,0)</text>
-              <line x1="32" y1="80" x2="204" y2="80" stroke="#586274" stroke-dasharray="3 3"/>
-              <text x="180" y="96" fill="#828d9e" font-size="11" font-family="monospace">-Z 远</text>
-              <line x1="146" y1="14" x2="146" y2="92" stroke="#a78bfa" stroke-width="1.5" stroke-dasharray="3 2"/>
-              <circle cx="146" cy="54" r="4" fill="#34d399"/>
-              <text x="150" y="56" fill="#34d399" font-size="11" font-family="monospace">A: z=-4.00</text>
-              <circle cx="136" cy="24" r="4" fill="#f87171"/>
-              <text x="72" y="22" fill="#f87171" font-size="11" font-family="monospace">B: z=-3.95(更近!)</text>
-              <line x1="32" y1="80" x2="136" y2="24" stroke="#f87171" stroke-width="1" stroke-dasharray="2 2"/>
-            </svg>
-            <p>相机原点固定面朝 <code>-Z</code>，深度比的是到相机竖直玻璃墙的<strong>最短垂直距 |-z|</strong>，不是斜拉卷尺的距离。</p>
-            <div class="dict-ex">B 斜距 4.43 > A 4.12，但垂直 3.95 < 4.00</div>
-          </div>
-
-          <div class="dict-card">
-            <h4>4. 向量长度 |v| 与归一化 normalize</h4>
-            <svg viewBox="0 0 220 110" aria-label="归一化缩放到单位圆示意图">
-              <circle cx="90" cy="70" r="42" fill="none" stroke="#586274" stroke-dasharray="3 3"/>
-              <line x1="90" y1="70" x2="178" y2="42" stroke="#828d9e" stroke-width="1.5"/>
-              <line x1="90" y1="70" x2="130" y2="57" stroke="#38bdf8" stroke-width="2.5"/>
-              <circle cx="130" cy="57" r="4" fill="#38bdf8"/>
-              <text x="135" y="55" fill="#38bdf8" font-size="12" font-family="monospace">长 = 1.0</text>
-              <text x="148" y="34" fill="#828d9e" font-size="11" font-family="monospace">原箭头</text>
-              <text x="20" y="98" fill="#828d9e" font-size="11" font-family="monospace">|v|=√(x²+y²+z²)</text>
-            </svg>
-            <p>只留箭头方向、把长度统一拉回 1 米标准尺，避免不同朝向的箭头长短不一导致描边忽粗忽细。</p>
-            <div class="dict-ex">(0.8,0,-0.5) ÷ 0.943 = (0.848,0,-0.530)</div>
-          </div>
-
-          <div class="dict-card">
-            <h4>5. 2×2 fwidth 与 smoothstep</h4>
-            <svg viewBox="0 0 220 110" aria-label="fwidth 2x2 方阵与 smoothstep S 曲线">
-              <rect x="10" y="20" width="44" height="32" fill="#191d25" stroke="#353e4d"/>
-              <rect x="54" y="20" width="44" height="32" fill="#191d25" stroke="#353e4d"/>
-              <rect x="10" y="52" width="44" height="32" fill="#191d25" stroke="#353e4d"/>
-              <rect x="54" y="52" width="44" height="32" fill="#191d25" stroke="#353e4d"/>
-              <text x="16" y="40" fill="#34d399" font-size="11" font-family="monospace">0.960</text>
-              <text x="60" y="40" fill="#eceff4" font-size="11" font-family="monospace">0.963</text>
-              <text x="16" y="72" fill="#eceff4" font-size="11" font-family="monospace">0.962</text>
-              <text x="60" y="72" fill="#eceff4" font-size="11" font-family="monospace">0.965</text>
-              <text x="10" y="99" fill="#828d9e" font-size="10.5" font-family="monospace">|ddx|+|ddy|=0.005</text>
-              <path d="M 118 82 L 138 82 C 156 82, 166 24, 184 24 L 208 24" fill="none" stroke="#34d399" stroke-width="2.5"/>
-              <circle cx="161" cy="53" r="3.5" fill="#fbbf24"/>
-              <text x="167" y="58" fill="#fbbf24" font-size="10.5" font-family="monospace">(0,0.5)</text>
-              <text x="164" y="99" text-anchor="middle" fill="#828d9e" font-size="9" font-family="monospace">-halfBand → +halfBand</text>
-            </svg>
-            <p><code>fwidth</code> 量相邻 1 像素跳了多少；<code>smoothstep</code> 把硬台阶磨成两头平缓的 S 滑梯，公式为 <code>s = t²(3 - 2t)</code>。</p>
-            <div class="dict-ex">竖线包单数 |-0.003|=0.003 去负号</div>
-          </div>
+  <section id="dict" class="prose">
+    <details class="dict">
+      <summary>前置词典与零基础扩展阅读（5 个常用 3D 符号 · 生疏时点开）</summary>
+      <div class="dict-grid">
+        <div class="dict-card">
+          <h4>1. 法线 N 与点乘 dot(N, L)</h4>
+          <svg viewBox="0 0 220 110" aria-label="法线与光线点乘示意图">
+            <path d="M 30 92 Q 110 56 190 92" fill="none" stroke="#64748b" stroke-width="2"/>
+            <line x1="110" y1="74" x2="110" y2="16" stroke="#38bdf8" stroke-width="2.5"/>
+            <polygon points="110,12 105,22 115,22" fill="#38bdf8"/>
+            <text x="118" y="24" fill="#38bdf8" font-size="12" font-family="monospace">N (长1)</text>
+            <line x1="110" y1="74" x2="180" y2="90" stroke="#fbbf24" stroke-width="2.5"/>
+            <polygon points="184,91 174,84 176,94" fill="#fbbf24"/>
+            <text x="150" y="76" fill="#fbbf24" font-size="12" font-family="monospace">L (长1)</text>
+            <line x1="180" y1="90" x2="110" y2="90" stroke="#f87171" stroke-width="1.5" stroke-dasharray="4 3"/>
+            <text x="64" y="99" fill="#f87171" font-size="11.5" font-family="monospace">投影 = -0.20</text>
+          </svg>
+          <p><code>dot(N, L) = cosθ</code> 即 L 落在 N 上的投影：正对为 +1，垂直为 0，背光超过 90° 为负。</p>
+          <div class="dict-ex">101.5° → -0.200</div>
         </div>
-      </details>
-
-      <details class="deep">
-        <summary>展开速查：Pass 与绕序 / fixed3 / 深度平台差异 / LightMode 白名单（4 张短卡）</summary>
-        <div class="quick-grid">
-          <div class="quick-card">
-            <h4>1. Pass 与绕序剔除</h4>
-            <p>一个 Pass 就是把模型用一套着色器完整画一遍。GPU 靠三个顶点连起来的顺/逆时针顺序（绕序）分正背面，不是看箭头正负；<code>Cull Front</code> 只画背面，<code>Cull Back</code> 只画正面。</p>
-          </div>
-          <div class="quick-card">
-            <h4>2. fixed3 与 .rgb</h4>
-            <p><code>fixed3</code> 是 3 分量低精度颜色小数（约 <code>0~1</code>）。<code>.rgb</code> 表示从四通道颜色里只取红绿蓝三色，丢掉透明度 <code>.a</code>。</p>
-          </div>
-          <div class="quick-card">
-            <h4>3. Z-Buffer 与平台差异</h4>
-            <p>裁剪空间 Z：OpenGL 是 <code>[-1,1]</code>，DX11/Metal/Vulkan 是 <code>[0,1]</code>。深度图存非线性 <code>[0,1]</code>（后者常用 Reversed-Z 近 1 远 0）。本页概念图统一用正垂直米制记账（越近越小）。</p>
-          </div>
-          <div class="quick-card">
-            <h4>4. LightMode 白名单与 RenderObjects</h4>
-            <p>URP <code>DrawObjectsPass</code> 只认 <code>UniversalForward</code>、<code>UniversalForwardOnly</code>、<code>SRPDefaultUnlit</code>（不写标签默认归入后者）。<code>RenderObjects</code> 用来按自定义工牌集中调度 Pass。</p>
-          </div>
+        <div class="dict-card">
+          <h4>2. 视线 V 与半程向量 H</h4>
+          <svg viewBox="0 0 220 110" aria-label="半程向量角平分线示意图">
+            <line x1="30" y1="92" x2="190" y2="92" stroke="#64748b" stroke-width="2"/>
+            <line x1="110" y1="92" x2="62" y2="44" stroke="#fbbf24" stroke-width="2.2"/>
+            <text x="48" y="40" fill="#fbbf24" font-size="12" font-family="monospace">L</text>
+            <line x1="110" y1="92" x2="158" y2="44" stroke="#c2cad6" stroke-width="2.2"/>
+            <text x="160" y="40" fill="#c2cad6" font-size="12" font-family="monospace">V</text>
+            <line x1="110" y1="92" x2="110" y2="20" stroke="#34d399" stroke-width="2.5"/>
+            <polygon points="110,14 105,24 115,24" fill="#34d399"/>
+            <text x="118" y="26" fill="#34d399" font-size="12" font-family="monospace">H = 平分</text>
+          </svg>
+          <p>表面朝向平分灯方向 L 与眼睛方向 V 时最亮，<code>H = normalize(L + V)</code>。</p>
+          <div class="dict-ex">dot(N, H) 近 1 = 镜面高光中心</div>
         </div>
-      </details>
-    </div>
-
-    <!-- Step 3 Precursor: mul & Inverse Transpose Matrix (3-step interactive) -->
-    <div class="prose" id="step-normal-matrix">
-      <div class="step-head">
-        <span class="step-badge">第 3 步前哨</span>
-        <span class="stage-badge">顶点着色器 · L50 / L52</span>
-        <h3><code>mul</code> 怎么算？为什么搬法线必须用“逆转置矩阵”？</h3>
+        <div class="dict-card">
+          <h4>3. 观察空间与垂直 -Z 深度</h4>
+          <svg viewBox="0 0 220 110" aria-label="观察空间垂直深度与斜线距离对比">
+            <circle cx="32" cy="80" r="6" fill="#38bdf8"/>
+            <text x="14" y="100" fill="#38bdf8" font-size="11" font-family="monospace">相机(0,0)</text>
+            <line x1="32" y1="80" x2="204" y2="80" stroke="#586274" stroke-dasharray="3 3"/>
+            <text x="180" y="96" fill="#828d9e" font-size="11" font-family="monospace">-Z 远</text>
+            <line x1="146" y1="14" x2="146" y2="92" stroke="#a78bfa" stroke-width="1.5" stroke-dasharray="3 2"/>
+            <circle cx="146" cy="54" r="4" fill="#34d399"/>
+            <text x="150" y="56" fill="#34d399" font-size="10.5" font-family="monospace">A: z=-4.00</text>
+            <circle cx="136" cy="24" r="4" fill="#f87171"/>
+            <text x="72" y="22" fill="#f87171" font-size="10.5" font-family="monospace">B: z=-3.95(近)</text>
+          </svg>
+          <p>深度比的是点到镜头竖直平面的<strong>最短垂直距 |-z|</strong>，不是斜拉卷尺的距离。</p>
+          <div class="dict-ex">B 斜距 4.43 > A 4.12，但 B 更近</div>
+        </div>
+        <div class="dict-card">
+          <h4>4. 归一化 normalize</h4>
+          <svg viewBox="0 0 220 110" aria-label="归一化缩放到单位圆示意图">
+            <circle cx="90" cy="70" r="42" fill="none" stroke="#586274" stroke-dasharray="3 3"/>
+            <line x1="90" y1="70" x2="178" y2="42" stroke="#828d9e" stroke-width="1.5"/>
+            <line x1="90" y1="70" x2="130" y2="57" stroke="#38bdf8" stroke-width="2.5"/>
+            <circle cx="130" cy="57" r="4" fill="#38bdf8"/>
+            <text x="135" y="55" fill="#38bdf8" font-size="12" font-family="monospace">长 = 1.0</text>
+          </svg>
+          <p>只留方向、统一拉回长度 1，避免不同朝向箭头长短不一导致描边忽粗忽细。</p>
+          <div class="dict-ex">(0.8,0,-0.5) ÷ 0.943 = (0.848,0,-0.530)</div>
+        </div>
+        <div class="dict-card">
+          <h4>5. 2×2 fwidth 与 smoothstep</h4>
+          <svg viewBox="0 0 220 110" aria-label="fwidth 2x2 方阵与 smoothstep S 曲线">
+            <rect x="10" y="20" width="44" height="32" fill="#191d25" stroke="#353e4d"/>
+            <rect x="54" y="20" width="44" height="32" fill="#191d25" stroke="#353e4d"/>
+            <rect x="10" y="52" width="44" height="32" fill="#191d25" stroke="#353e4d"/>
+            <rect x="54" y="52" width="44" height="32" fill="#191d25" stroke="#353e4d"/>
+            <text x="16" y="40" fill="#34d399" font-size="11" font-family="monospace">0.960</text>
+            <text x="60" y="40" fill="#eceff4" font-size="11" font-family="monospace">0.963</text>
+            <text x="16" y="72" fill="#eceff4" font-size="11" font-family="monospace">0.962</text>
+            <text x="60" y="72" fill="#eceff4" font-size="11" font-family="monospace">0.965</text>
+            <text x="10" y="99" fill="#828d9e" font-size="10.5" font-family="monospace">|ddx|+|ddy|=0.005</text>
+            <path d="M 118 82 L 138 82 C 156 82, 166 24, 184 24 L 208 24" fill="none" stroke="#34d399" stroke-width="2.5"/>
+            <circle cx="161" cy="53" r="3.5" fill="#fbbf24"/>
+            <text x="164" y="99" text-anchor="middle" fill="#828d9e" font-size="9" font-family="monospace">-w → +w</text>
+          </svg>
+          <p><code>fwidth</code> 量相邻 1 像素跳了多大；<code>smoothstep</code> 把硬台阶磨成两头平缓的 S 滑梯。</p>
+          <div class="dict-ex">s = t²(3 - 2t)，中点恒 0.5</div>
+        </div>
       </div>
+    </details>
+  </section>
+
+  <!-- ================================================================ -->
+  <!-- 按需辅助区 3：法线逆转置矩阵 3 步交互图解（保留高分验收版本）            -->
+  <!-- ================================================================ -->
+  <section id="step-normal-matrix">
+    <div class="prose sec-head">
+      <span class="sec-tag">辅助拆解 2 · 顶点着色器 L50 / L52</span>
+      <h2><code>mul</code> 怎么算？为什么搬法线要用“逆转置矩阵”？</h2>
       <p>
-        描边要把模型上的顶点和法线一起搬到观察空间。很多教程只甩一句“法线乘逆转置”，其实背后只有 <strong>3 个非常朴素的小问题</strong>——点下面 1 → 2 → 3 步，一次只看一件事。
+        搬运法线要分 3 步防拉歪：截掉平移（只留 3×3）→ 拉宽取倒数（求逆）→ 斜切翻对角线（转置）。点 1 → 2 → 3 逐个看：
       </p>
     </div>
-
     <div class="lab-wrap">
       <div class="lab">
         <div class="nm-stepper">
@@ -919,351 +539,55 @@
             <button class="btn is-active" id="nmNext">下一步 →</button>
           </div>
         </div>
-
         <div id="nmBody"></div>
-      </div>
-    </div>
-
-    <!-- Step 3a + 3b: Outline extrusion (2-step wizard) -->
-    <div class="prose" id="step-outline">
-      <div class="step-head">
-        <span class="step-badge">第 3 步</span>
-        <span class="stage-badge">顶点着色器 · L50-L55</span>
-        <h3>背面外扩描边：为什么要把 <span class="color-outline">normalVS.z</span> 强压成 -0.5？</h3>
-      </div>
-      <p>
-        只画背面并把顶点往外推，就能套出一圈黑壳。下面拆成 <strong>2 个小步</strong>，俯视图顶部是相机，下方蓝色弧是正面皮肤、黑色弧是背后的黑壳——一眼看懂哪里会穿模、怎么救回来。
-      </p>
-    </div>
-
-    <div class="lab-wrap">
-      <div class="lab">
-        <div class="nm-stepper">
-          <div class="nm-tabs" id="olTabs" role="tablist" aria-label="背面外扩两步引导">
-            <button class="btn is-active" data-olstep="1" role="tab" aria-selected="true">1/2 · 为什么凹槽会穿模？</button>
-            <button class="btn" data-olstep="2" role="tab" aria-selected="false">2/2 · 压成 -0.5 并归一化</button>
-          </div>
-          <div class="nm-nav">
-            <button class="btn" id="olPrev" disabled>← 上一步</button>
-            <button class="btn is-active" id="olNext">下一步 →</button>
-          </div>
-        </div>
-        <div id="olBody"></div>
-      </div>
-    </div>
-
-    <!-- Step 4: Half-Lambert & Ramp (3-step wizard) -->
-    <div class="prose" id="step-ramp">
-      <div class="step-head">
-        <span class="step-badge">第 4 步</span>
-        <span class="stage-badge">片元着色器 · L135-L142</span>
-        <h3>半兰伯特映射 + <span class="color-ramp">_Ramp</span> 色卡查表</h3>
-      </div>
-      <p>
-        把原来的光照和查表拆成 <strong>3 个小步</strong>，每次只看一个变化：怎么救活死黑背光面 → 阴影怎么把区域拉进暗档 → 为什么原书采样写 <code>float2(diff, diff)</code>。
-      </p>
-    </div>
-
-    <div class="lab-wrap">
-      <div class="lab">
-        <div class="nm-stepper">
-          <div class="nm-tabs" id="rmTabs" role="tablist" aria-label="半兰伯特三步引导">
-            <button class="btn is-active" data-rmstep="1" role="tab" aria-selected="true">1/3 · 救活背光面</button>
-            <button class="btn" data-rmstep="2" role="tab" aria-selected="false">2/3 · 阴影拉进暗档</button>
-            <button class="btn" data-rmstep="3" role="tab" aria-selected="false">3/3 · 为何写 (diff, diff)</button>
-          </div>
-          <div class="nm-nav">
-            <button class="btn" id="rmPrev" disabled>← 上一步</button>
-            <button class="btn is-active" id="rmNext">下一步 →</button>
-          </div>
-        </div>
-        <div id="rmBody"></div>
-      </div>
-    </div>
-
-    <!-- Step 5: Specular, fwidth, step (3-step wizard) -->
-    <div class="prose" id="step-spec">
-      <div class="step-head">
-        <span class="step-badge">第 5 步</span>
-        <span class="stage-badge">片元着色器 · L145-L148</span>
-        <h3>硬边高光、<span class="color-spec">fwidth</span> 抗锯齿与关灯保护 step</h3>
-      </div>
-      <p>
-        把高光公式拆成 <strong>3 个小步</strong>，先看画面里真长什么样，再算那一行代码：怎么剪出白圆片 → 为什么不能直接一刀切 → 高光拖到 0 时怎么消掉中心残点。
-      </p>
-      <details class="deep">
-        <summary>进阶展开：为什么横/竖边界是 4 像素、45° 斜边界是 4√2 ≈ 5.66 像素？</summary>
-        <p style="margin-top:8px; font-size:13.5px;">
-          ① <code>_SpecularScale - 1</code> 是常数，所以相邻像素 <code>ΔspecOffset = Δspec</code>。<br/>
-          ② <code>smoothstep(-halfBand, +halfBand, specOffset)</code> 区间总宽 <code>2 × halfBand = 4 × fwidth(spec)</code>；在横/竖边上另一轴导数为 0，每像素变 <code>fwidth</code>，故过渡带占 <b>4 像素</b>。<br/>
-          ③ 若边界呈 45° 斜线（<code>|ddx| = |ddy| = fwidth/2</code>），垂直穿过斜线每像素实际变化 <code>√((fwidth/2)² + (fwidth/2)²) = (√2/2)·fwidth ≈ 0.707·fwidth</code>，于是过渡带宽度为 <code>4·fwidth ÷ (0.707·fwidth) = 4√2 ≈ 5.66 像素</code>。
-        </p>
-      </details>
-    </div>
-
-    <div class="lab-wrap">
-      <div class="lab">
-        <div class="nm-stepper">
-          <div class="nm-tabs" id="spTabs" role="tablist" aria-label="硬边高光三步引导">
-            <button class="btn is-active" data-spstep="1" role="tab" aria-selected="true">1/3 · 剪出白圆片</button>
-            <button class="btn" data-spstep="2" role="tab" aria-selected="false">2/3 · fwidth 抗锯齿</button>
-            <button class="btn" data-spstep="3" role="tab" aria-selected="false">3/3 · 关灯防残点</button>
-          </div>
-          <div class="nm-nav">
-            <button class="btn" id="spPrev" disabled>← 上一步</button>
-            <button class="btn is-active" id="spNext">下一步 →</button>
-          </div>
-        </div>
-        <div id="spBody"></div>
-      </div>
-    </div>
-
-    <!-- Step 6: URP 14 Two-Pass & Z-Buffer (2-step wizard) -->
-    <div class="prose" id="step-urp">
-      <div class="step-head">
-        <span class="step-badge">第 6 步</span>
-        <span class="stage-badge">URP 14 管线 · DrawObjectsPass.cs L133</span>
-        <h3>URP 14 双 Pass 调度与 <span class="color-depth">Z-Buffer</span> 深度账本</h3>
-      </div>
-      <p>
-        URP 画不透明物体只认白名单里的三种 <code>LightMode</code> 工牌：<code>SRPDefaultUnlit</code>、<code>UniversalForward</code>、<code>UniversalForwardOnly</code>（不写标签默认归入 <code>SRPDefaultUnlit</code>）。如果主体和描边都贴 <code>UniversalForward</code>，URP 对每个物体只认第 1 张，描边会被忽略！
-      </p>
-      <div class="code-trace" style="margin:12px 0;">
-        <div class="trace-row">
-          <span class="trace-ln">L133</span>
-          <span class="trace-code">new ShaderTagId[] { new ShaderTagId("SRPDefaultUnlit"), new ShaderTagId("UniversalForward"), new ShaderTagId("UniversalForwardOnly") }</span>
-          <span class="trace-note">URP 14 <code>DrawObjectsPass.cs</code> 默认前向渲染白名单</span>
-        </div>
-      </div>
-    </div>
-
-    <div class="lab-wrap">
-      <div class="lab">
-        <div class="nm-stepper">
-          <div class="nm-tabs" id="zpTabs" role="tablist" aria-label="URP 双 Pass 两步引导">
-            <button class="btn is-active" data-zpstep="1" role="tab" aria-selected="true">1/2 · 单角色深度账本</button>
-            <button class="btn" data-zpstep="2" role="tab" aria-selected="false">2/2 · 多角色与 RenderObjects</button>
-          </div>
-          <div class="nm-nav">
-            <button class="btn" id="zpPrev" disabled>← 上一步</button>
-            <button class="btn is-active" id="zpNext">下一步 →</button>
-          </div>
-        </div>
-        <div id="zpBody"></div>
       </div>
     </div>
   </section>
 
   <footer class="footer-note">
-    本文只聚焦原理、固定数值验算与交互实验；完整 URP 14 可编译参考代码、材质与 Renderer 检查清单、以及进阶演进路线（平滑法线、SDF 面部阴影、天使环头发高光）见配套笔记
+    完整 URP 14.0.12 可编译参考代码、<code>Ramp_Texture</code> 采样避坑与材质检查清单见配套笔记
     <a href="Chapter14-ToonShading.md">Chapter14-ToonShading.md</a>。
   </footer>
 
+  <!-- Offline Three.js bundle + 3D dual-pass toon stage -->
+  <script src="assets/three-shadowlab.js"></script>
+  <script src="assets/chapter14-toon-3d.js?v=4"></script>
+
+  <!-- Auxiliary 2D interactive widgets (1D slice & normal matrix 3-step) -->
   <script>
     (function () {
       const clamp01 = (v) => Math.max(0, Math.min(1, v));
-      const smoothstep = (a, b, x) => {
-        if (Math.abs(b - a) < 1e-6) return x >= b ? 1 : 0;
-        const t = clamp01((x - a) / (b - a));
-        return t * t * (3 - 2 * t);
-      };
-
       function rampValue(u, mode) {
         if (mode === 'smooth') return clamp01(u);
         const n = Number(mode);
         if (n === 2) return u < 0.48 ? 0.36 : 1.0;
-        if (n === 3) {
-          if (u < 0.33) return 0.32;
-          if (u < 0.67) return 0.62;
-          return 1.0;
-        }
-        if (u < 0.25) return 0.28;
-        if (u < 0.50) return 0.52;
-        if (u < 0.75) return 0.76;
-        return 1.0;
+        if (n === 3) return u < 0.33 ? 0.32 : u < 0.67 ? 0.62 : 1.0;
+        return u < 0.25 ? 0.28 : u < 0.50 ? 0.52 : u < 0.75 ? 0.76 : 1.0;
       }
 
-      /* ---------------- Layer 1: Triptych Compare ---------------- */
-      const cBefore = document.getElementById('canvasBefore');
-      const cMid = document.getElementById('canvasMid');
-      const cAfter = document.getElementById('canvasAfter');
-      const ctxB = cBefore.getContext('2d');
-      const ctxM = cMid.getContext('2d');
-      const ctxA = cAfter.getContext('2d');
-
-      const heroLight = document.getElementById('heroLight');
-      const heroOutline = document.getElementById('heroOutline');
-      const heroLightOut = document.getElementById('heroLightOut');
-      const heroOutlineOut = document.getElementById('heroOutlineOut');
-      const midLabel = document.getElementById('midLabel');
-      const midSub = document.getElementById('midSub');
-
-      let midMode = 'ramp';
-      let heroBands = 3;
-
-      function drawTriptych() {
-        const W = 300, H = 300;
-        const cx = 150, cy = 148, R = 98;
-        const outPx = Number(heroOutline.value);
-        const ang = Number(heroLight.value) * Math.PI / 180;
-        heroLightOut.textContent = heroLight.value + '°';
-        heroOutlineOut.textContent = outPx + 'px';
-
-        const lx0 = Math.sin(ang) * 0.86, ly0 = 0.50, lz0 = Math.cos(ang) * 0.86;
-        const ll = Math.hypot(lx0, ly0, lz0);
-        const Lx = lx0 / ll, Ly = ly0 / ll, Lz = lz0 / ll;
-        const hx0 = Lx, hy0 = Ly, hz0 = Lz + 1.0;
-        const hl = Math.hypot(hx0, hy0, hz0);
-        const Hx = hx0 / hl, Hy = hy0 / hl, Hz = hz0 / hl;
-
-        const bg = [18, 22, 30];
-        const base = [0.94, 0.80, 0.60];
-        const imgB = ctxB.createImageData(W, H);
-        const imgM = ctxM.createImageData(W, H);
-        const imgA = ctxA.createImageData(W, H);
-        const dB = imgB.data, dM = imgM.data, dA = imgA.data;
-
-        for (let y = 0; y < H; y++) {
-          for (let x = 0; x < W; x++) {
-            const idx = (y * W + x) * 4;
-            const dx = x - cx;
-            const dy = -(y - cy);
-            const dist = Math.hypot(dx, dy);
-
-            // Subtle floor shadow
-            const shD = Math.hypot((x - (cx - Lx * 34)) / 84, (y - (cy + R + 16)) / 18);
-            const sh = shD < 1 ? (1 - shD) * 0.32 : 0;
-            const bgr = bg[0] * (1 - sh), bgg = bg[1] * (1 - sh), bgb = bg[2] * (1 - sh);
-
-            if (dist <= R) {
-              const nx = dx / R, ny = dy / R;
-              const nz = Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny));
-              const ndotl = nx * Lx + ny * Ly + nz * Lz;
-              const ndoth = nx * Hx + ny * Hy + nz * Hz;
-
-              // Before: continuous Lambert + Blinn-Phong
-              const lam = Math.max(0, ndotl);
-              const pSpec = Math.pow(Math.max(0, ndoth), 32) * 0.85;
-              const amb = 0.14;
-              dB[idx] = clamp01(base[0] * (amb + lam * 0.86) + pSpec) * 255;
-              dB[idx + 1] = clamp01(base[1] * (amb + lam * 0.86) + pSpec) * 255;
-              dB[idx + 2] = clamp01(base[2] * (amb + lam * 0.86) + pSpec) * 255;
-              dB[idx + 3] = 255;
-
-              // Toon components
-              const halfL = ndotl * 0.5 + 0.5;
-              const rv = rampValue(halfL, heroBands);
-              const specScale = 0.045;
-              const sMask = smoothstep(-0.012, 0.012, ndoth + specScale - 1.0);
-
-              // Middle panel
-              if (midMode === 'outline') {
-                dM[idx] = 24; dM[idx + 1] = 28; dM[idx + 2] = 36;
-              } else if (midMode === 'ramp') {
-                const g = Math.round(rv * 235);
-                dM[idx] = g; dM[idx + 1] = g; dM[idx + 2] = g;
-              } else {
-                const s = Math.round(sMask * 245);
-                dM[idx] = Math.round(s * 0.3); dM[idx + 1] = s; dM[idx + 2] = Math.round(s * 0.72);
-              }
-              dM[idx + 3] = 255;
-
-              // After: Toon final
-              const tAmb = 0.09;
-              dA[idx] = clamp01(base[0] * (tAmb + rv * 0.91) + sMask * 0.95) * 255;
-              dA[idx + 1] = clamp01(base[1] * (tAmb + rv * 0.91) + sMask * 0.95) * 255;
-              dA[idx + 2] = clamp01(base[2] * (tAmb + rv * 0.91) + sMask * 0.95) * 255;
-              dA[idx + 3] = 255;
-            } else if (dist <= R + outPx && outPx > 0) {
-              dB[idx] = bgr; dB[idx + 1] = bgg; dB[idx + 2] = bgb; dB[idx + 3] = 255;
-              if (midMode === 'outline') {
-                dM[idx] = 248; dM[idx + 1] = 113; dM[idx + 2] = 113;
-              } else {
-                dM[idx] = bg[0]; dM[idx + 1] = bg[1]; dM[idx + 2] = bg[2];
-              }
-              dM[idx + 3] = 255;
-              dA[idx] = 4; dA[idx + 1] = 5; dA[idx + 2] = 8; dA[idx + 3] = 255;
-            } else {
-              dB[idx] = bgr; dB[idx + 1] = bgg; dB[idx + 2] = bgb; dB[idx + 3] = 255;
-              dM[idx] = bg[0]; dM[idx + 1] = bg[1]; dM[idx + 2] = bg[2]; dM[idx + 3] = 255;
-              dA[idx] = bgr; dA[idx + 1] = bgg; dA[idx + 2] = bgb; dA[idx + 3] = 255;
-            }
-          }
-        }
-        ctxB.putImageData(imgB, 0, 0);
-        ctxM.putImageData(imgM, 0, 0);
-        ctxA.putImageData(imgA, 0, 0);
-      }
-
-      document.querySelectorAll('#midModeBtns .btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-          midMode = btn.dataset.mid;
-          document.querySelectorAll('#midModeBtns .btn').forEach(b => b.classList.toggle('is-active', b === btn));
-          if (midMode === 'outline') {
-            midLabel.textContent = '中间产物：黑边外壳';
-            midSub.textContent = '只画背面并略微外扩的一圈红标轮廓';
-          } else if (midMode === 'ramp') {
-            midLabel.textContent = '中间产物：阶梯色块';
-            midSub.textContent = '只保留明暗分档灰度结果';
-          } else {
-            midLabel.textContent = '中间产物：高光白片';
-            midSub.textContent = '只保留硬边抗锯齿高光范围';
-          }
-          drawTriptych();
-        });
-      });
-
-      document.querySelectorAll('#heroBandBtns .btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-          heroBands = Number(btn.dataset.bands);
-          document.querySelectorAll('#heroBandBtns .btn').forEach(b => b.classList.toggle('is-active', b === btn));
-          drawTriptych();
-        });
-      });
-      heroLight.addEventListener('input', drawTriptych);
-      heroOutline.addEventListener('input', drawTriptych);
-
-      /* ---------------- Step 2: 1D Slice ---------------- */
+      /* 1D Slice */
       const sliceInputs = [0.00, 0.20, 0.40, 0.55, 0.70, 0.85, 1.00];
       let sliceMode = '3';
       function drawSlice() {
         const inRow = document.getElementById('sliceInputRow');
         const outRow = document.getElementById('sliceOutputRow');
         const bar = document.getElementById('sliceRampBar');
-        inRow.innerHTML = '';
-        outRow.innerHTML = '';
-
-        // Gradient CSS for ramp bar
-        if (sliceMode === 'smooth') {
-          bar.style.background = 'linear-gradient(90deg, rgb(0,0,0), rgb(255,255,255))';
-        } else if (sliceMode === '2') {
-          bar.style.background = 'linear-gradient(90deg, rgb(92,92,92) 0% 48%, rgb(255,255,255) 48% 100%)';
-        } else if (sliceMode === '3') {
-          bar.style.background = 'linear-gradient(90deg, rgb(82,82,82) 0% 33%, rgb(158,158,158) 33% 67%, rgb(255,255,255) 67% 100%)';
-        } else {
-          bar.style.background = 'linear-gradient(90deg, rgb(71,71,71) 0% 25%, rgb(133,133,133) 25% 50%, rgb(194,194,194) 50% 75%, rgb(255,255,255) 75% 100%)';
-        }
-        bar.innerHTML = '';
+        inRow.innerHTML = ''; outRow.innerHTML = ''; bar.innerHTML = '';
+        bar.style.background = sliceMode === 'smooth'
+          ? 'linear-gradient(90deg, rgb(0,0,0), rgb(255,255,255))'
+          : sliceMode === '2'
+            ? 'linear-gradient(90deg, rgb(92,92,92) 0% 48%, rgb(255,255,255) 48% 100%)'
+            : sliceMode === '3'
+              ? 'linear-gradient(90deg, rgb(82,82,82) 0% 33%, rgb(158,158,158) 33% 67%, rgb(255,255,255) 67% 100%)'
+              : 'linear-gradient(90deg, rgb(71,71,71) 0% 25%, rgb(133,133,133) 25% 50%, rgb(194,194,194) 50% 75%, rgb(255,255,255) 75% 100%)';
 
         sliceInputs.forEach(v => {
           const gIn = Math.round(v * 255);
-          const inkIn = gIn > 150 ? '#0c0e12' : '#eceff4';
-          inRow.innerHTML += `<div class="slice-cell"><div class="swatch" style="background:rgb(${gIn},${gIn},${gIn});color:${inkIn}">${v.toFixed(2)}</div></div>`;
-
-          const pin = document.createElement('div');
-          pin.className = 'ramp-pin';
-          pin.style.left = (v * 100) + '%';
-          bar.appendChild(pin);
-          const lbl = document.createElement('div');
-          lbl.className = 'ramp-pin-label';
-          lbl.style.left = (v * 100) + '%';
-          lbl.textContent = v.toFixed(2);
-          bar.appendChild(lbl);
-
-          const o = rampValue(v, sliceMode);
-          const gOut = Math.round(o * 255);
-          const inkOut = gOut > 150 ? '#0c0e12' : '#eceff4';
-          outRow.innerHTML += `<div class="slice-cell"><div class="swatch" style="background:rgb(${gOut},${gOut},${gOut});color:${inkOut}">${o.toFixed(2)}</div></div>`;
+          inRow.innerHTML += `<div><div class="swatch" style="background:rgb(${gIn},${gIn},${gIn});color:${gIn>150?'#0c0e12':'#eceff4'}">${v.toFixed(2)}</div></div>`;
+          const pin = document.createElement('div'); pin.className = 'ramp-pin'; pin.style.left = (v*100)+'%'; bar.appendChild(pin);
+          const lbl = document.createElement('div'); lbl.className = 'ramp-pin-label'; lbl.style.left = (v*100)+'%'; lbl.textContent = v.toFixed(2); bar.appendChild(lbl);
+          const o = rampValue(v, sliceMode), gOut = Math.round(o * 255);
+          outRow.innerHTML += `<div><div class="swatch" style="background:rgb(${gOut},${gOut},${gOut});color:${gOut>150?'#0c0e12':'#eceff4'}">${o.toFixed(2)}</div></div>`;
         });
       }
       document.querySelectorAll('#sliceModeBtns .btn').forEach(btn => {
@@ -1274,859 +598,16 @@
         });
       });
 
-      /* ---------------- Step 3: Outline Extrusion (2-step wizard) ---------------- */
-      let olStep = 1;
-      let olSpot = 'dent'; // 'outer' | 'dent'
-      let olWidth = 0.20;
-      let olNz = -0.50;
-
-      function syncStepper(tabId, prevId, nextId, cur, total) {
-        document.querySelectorAll(`#${tabId} .btn`).forEach(b => {
-          const idx = Number(Object.values(b.dataset)[0]);
-          b.classList.toggle('is-active', idx === cur);
-          b.setAttribute('aria-selected', idx === cur ? 'true' : 'false');
-        });
-        document.getElementById(prevId).disabled = cur === 1;
-        const nb = document.getElementById(nextId);
-        nb.disabled = cur === total;
-        nb.textContent = cur === total ? `已看完 ${total}/${total} ✓` : '下一步 →';
-      }
-
-      function renderOlStep() {
-        syncStepper('olTabs', 'olPrev', 'olNext', olStep, 2);
-        const body = document.getElementById('olBody');
-
-        if (olStep === 1) {
-          const isOuter = olSpot === 'outer';
-          const nx = isOuter ? 0.90 : 0.80;
-          const rz = isOuter ? -0.44 : 0.60;
-          const len = Math.hypot(nx, rz);
-          const ux = nx / len, uz = rz / len;
-          const newZ = -4.05 + uz * olWidth;
-          const pierced = !isOuter && newZ > -4.00;
-          const startX = isOuter ? 305 : 230, startY = isOuter ? 142 : 126, frontY = 112;
-          const endX = startX + ux * olWidth * 185, endY = startY - uz * olWidth * 185;
-          const col = pierced ? '#f87171' : '#34d399';
-
-          body.innerHTML = `
-            <div class="nm-controls">
-              <div class="btn-group">
-                <button class="btn btn-ok ${isOuter ? 'is-active' : ''}" id="btnOlOuter">看光滑外侧（安全）</button>
-                <button class="btn btn-danger ${!isOuter ? 'is-active' : ''}" id="btnOlDent">看凹槽背面（穿模！）</button>
-              </div>
-              <label class="ctrl">
-                _Outline 外扩距离
-                <input id="slOlW1" type="range" min="0.04" max="0.35" step="0.01" value="${olWidth.toFixed(2)}" />
-                <output>${olWidth.toFixed(2)}</output>
-              </label>
-            </div>
-            <p class="try-hint"><strong>试试这样做：</strong>切换「光滑外侧 / 凹槽背面」，看同一句外扩公式为何在凹槽处把<strong>红色箭头</strong>推过蓝色虚线 <code>z = -4.00</code>、直接戳破正面脸部！</p>
-            <div class="split-2">
-              <div class="svg-box">
-                <svg viewBox="0 0 460 232" aria-label="俯视相机与正背面球壳外扩图">
-                  <defs><marker id="olAr1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="${col}"/></marker></defs>
-                  <circle cx="230" cy="24" r="8" fill="none" stroke="#38bdf8" stroke-width="2"/>
-                  <circle cx="230" cy="24" r="2.5" fill="#38bdf8"/>
-                  <text x="245" y="28" fill="#38bdf8" font-size="11.5" font-family="monospace">相机（往下看是 -Z）</text>
-                  <line x1="230" y1="36" x2="230" y2="110" stroke="#38bdf8" stroke-width="1" stroke-dasharray="3 3" opacity="0.5"/>
-                  <path d="M 105 186 Q 112 104 230 126 Q 348 104 355 186" fill="#090b0e" stroke="#64748b" stroke-width="4" stroke-linecap="round"/>
-                  <text x="230" y="212" text-anchor="middle" fill="#828d9e" font-size="11" font-family="monospace">背面壳（代表黑色，图中用灰线示出 · Cull Front）</text>
-                  <line x1="88" y1="${frontY}" x2="372" y2="${frontY}" stroke="#38bdf8" stroke-width="1.4" stroke-dasharray="5 4" opacity="0.7"/>
-                  <text x="26" y="${frontY + 4}" fill="#38bdf8" font-size="10.5" font-family="monospace">正面 z=-4.00</text>
-                  <path d="M 118 176 Q 126 98 230 ${frontY} Q 334 98 342 176" fill="none" stroke="#60a5fa" stroke-width="3.2" stroke-linecap="round"/>
-                  <text x="348" y="138" fill="#60a5fa" font-size="11" font-family="monospace">正面皮肤</text>
-                  <circle cx="${startX}" cy="${startY}" r="5" fill="#eceff4"/>
-                  <line x1="${startX}" y1="${startY + 5}" x2="${startX}" y2="${startY + 26}" stroke="#c2cad6" stroke-width="1" stroke-dasharray="2 2"/>
-                  <text x="${startX}" y="${startY + 40}" text-anchor="middle" fill="#c2cad6" font-size="10.5" font-family="monospace">${isOuter ? '外侧法线朝后' : '凹槽背面点（法线微微朝前）'}</text>
-                  <line x1="${startX}" y1="${startY}" x2="${endX.toFixed(1)}" y2="${endY.toFixed(1)}" stroke="${col}" stroke-width="3" marker-end="url(#olAr1)"/>
-                  <circle cx="${endX.toFixed(1)}" cy="${endY.toFixed(1)}" r="5" fill="${col}"/>
-                  <text x="${Math.min(352, endX + 8).toFixed(1)}" y="${Math.max(54, endY + 2).toFixed(1)}" fill="${col}" font-size="11" font-family="monospace">${pierced ? `穿模! z=${newZ.toFixed(2)}` : `z=${newZ.toFixed(2)}`}</text>
-                </svg>
-              </div>
-              <div>
-                <div class="code-trace">
-                  <div class="trace-row">
-                    <span class="trace-ln">L50</span>
-                    <span class="trace-code">float4 pos = mul(UNITY_MATRIX_MV, v.vertex);</span>
-                    <span class="trace-note">背面点起点 <code>posVS = (1.00, 0, -4.05)</code></span>
-                  </div>
-                  <div class="trace-row">
-                    <span class="trace-ln">L52</span>
-                    <span class="trace-code">float3 normal = mul((float3x3)UNITY_MATRIX_IT_MV, v.normal);</span>
-                    <span class="trace-note">当前采样法线 <code>(${nx.toFixed(2)}, 0, ${rz >= 0 ? '+' : ''}${rz.toFixed(2)})</code>（<a href="#step-normal-matrix">逆转置见上节</a>）</span>
-                  </div>
-                  <div class="trace-row">
-                    <span class="trace-ln">L55</span>
-                    <span class="trace-code">pos += float4(normalize(normal), 0) * _Outline;</span>
-                    <span class="trace-note">外扩后 z = <span class="val-pill ${pierced ? 'val-danger' : 'val-ok'}">${newZ.toFixed(3)}</span>（正面在 <code>-4.000</code>）</span>
-                  </div>
-                </div>
-                <div class="nm-summary">
-                  ${pierced
-                    ? `<strong>为什么会穿模？</strong>因为凹槽处的平滑法线 <code>z = +0.60</code> 微微指向相机，直接往外推会让黑壳<strong>冲到正面前面</strong>（距相机 <code>${Math.abs(newZ).toFixed(2)} &lt; 4.00</code>）。点「下一步」看怎么一招治好！`
-                    : `<strong>外侧为何没事？</strong>外侧顶点法线原本就朝后（<code>z = -0.44</code>），往外推时自然躲在正面后面。切回「凹槽背面」才能看见真正的坑！`
-                  }
-                </div>
-              </div>
-            </div>
-          `;
-          document.getElementById('btnOlOuter').addEventListener('click', () => { olSpot = 'outer'; renderOlStep(); });
-          document.getElementById('btnOlDent').addEventListener('click', () => { olSpot = 'dent'; renderOlStep(); });
-          document.getElementById('slOlW1').addEventListener('input', (e) => { olWidth = Number(e.target.value); renderOlStep(); });
-        } else {
-          const nx = 0.80, nz = olNz;
-          const len = Math.hypot(nx, nz);
-          const ux = nx / len, uz = nz / len;
-          const newX = 1.0 + ux * olWidth;
-          const newZ = -4.05 + uz * olWidth;
-          const badZ = -4.05 + 0.6 * olWidth;
-          const pierced = newZ > -4.00;
-          const col = pierced ? '#f87171' : '#34d399';
-          const startX = 230, startY = 126, frontY = 112;
-          const endX = startX + ux * olWidth * 185, endY = startY - uz * olWidth * 185;
-          const badEndX = startX + 0.8 * olWidth * 185, badEndY = startY - 0.6 * olWidth * 185;
-
-          body.innerHTML = `
-            <div class="nm-controls">
-              <div class="btn-group">
-                <button class="btn btn-danger ${Math.abs(nz - 0.6) < 0.02 ? 'is-active' : ''}" id="btnOlBad">反例：原 z = +0.6</button>
-                <button class="btn btn-ok ${Math.abs(nz + 0.5) < 0.02 ? 'is-active' : ''}" id="btnOlGood">正例：压成 z = -0.5</button>
-              </div>
-              <label class="ctrl">
-                normalVS.z
-                <input id="slOlNz2" type="range" min="-1" max="0.8" step="0.05" value="${nz.toFixed(2)}" />
-                <output>${nz >= 0 ? '+' : ''}${nz.toFixed(2)}</output>
-              </label>
-            </div>
-            <p class="try-hint"><strong>试试这样做：</strong>点「正例：压成 z = -0.5」再拖动滑块 → 看箭头既往右鼓出黑边（<code>+${(newX-1).toFixed(3)}</code>），又往远离相机的下方退回到正面背后！</p>
-            <div class="split-2">
-              <div class="svg-box">
-                <svg viewBox="0 0 460 232" aria-label="压扁 normal.z 后缩回正面的俯视剖面图">
-                  <defs>
-                    <marker id="olAr2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="${col}"/></marker>
-                    <marker id="olArBad" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#f87171"/></marker>
-                  </defs>
-                  <circle cx="230" cy="24" r="8" fill="none" stroke="#38bdf8" stroke-width="2"/>
-                  <circle cx="230" cy="24" r="2.5" fill="#38bdf8"/>
-                  <text x="245" y="28" fill="#38bdf8" font-size="11.5" font-family="monospace">相机（往下看是 -Z）</text>
-                  <path d="M 105 186 Q 112 104 230 126 Q 348 104 355 186" fill="#090b0e" stroke="#64748b" stroke-width="4" stroke-linecap="round"/>
-                  <line x1="88" y1="${frontY}" x2="372" y2="${frontY}" stroke="#38bdf8" stroke-width="1.4" stroke-dasharray="5 4" opacity="0.7"/>
-                  <text x="26" y="${frontY + 4}" fill="#38bdf8" font-size="10.5" font-family="monospace">正面 z=-4.00</text>
-                  <path d="M 118 176 Q 126 98 230 ${frontY} Q 334 98 342 176" fill="none" stroke="#60a5fa" stroke-width="3.2" stroke-linecap="round"/>
-                  ${!pierced ? `<line x1="${startX}" y1="${startY}" x2="${badEndX.toFixed(1)}" y2="${badEndY.toFixed(1)}" stroke="#f87171" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#olArBad)" opacity="0.8"/><text x="${(badEndX+6).toFixed(1)}" y="${(badEndY-2).toFixed(1)}" fill="#f87171" font-size="10" font-family="monospace">不改z戳到 ${badZ.toFixed(2)}</text>` : ''}
-                  <circle cx="${startX}" cy="${startY}" r="5" fill="#eceff4"/>
-                  <line x1="${startX}" y1="${startY}" x2="${endX.toFixed(1)}" y2="${endY.toFixed(1)}" stroke="${col}" stroke-width="3" marker-end="url(#olAr2)"/>
-                  <circle cx="${endX.toFixed(1)}" cy="${endY.toFixed(1)}" r="5" fill="${col}"/>
-                  <text x="${Math.min(350, endX + 8).toFixed(1)}" y="${(endY + 12).toFixed(1)}" fill="${col}" font-size="11" font-family="monospace">${pierced ? `穿模 ${newZ.toFixed(2)}` : `安全 ${newZ.toFixed(2)}`}</text>
-                </svg>
-              </div>
-              <div>
-                <div class="code-trace">
-                  <div class="trace-row">
-                    <span class="trace-ln">L53</span>
-                    <span class="trace-code">normal.z = ${nz.toFixed(2)}f;</span>
-                    <span class="trace-note">改完 z 后原长度变成 <span class="val-pill">${len.toFixed(3)}</span>（变短了）</span>
-                  </div>
-                  <div class="trace-row">
-                    <span class="trace-ln">L55</span>
-                    <span class="trace-code">normalize(normal)</span>
-                    <span class="trace-note">除以 ${len.toFixed(3)} 拉回长度 1 → <span class="val-pill">(${ux.toFixed(3)}, 0, ${uz.toFixed(3)})</span></span>
-                  </div>
-                  <div class="trace-row">
-                    <span class="trace-ln">L55</span>
-                    <span class="trace-code">pos += ... * ${olWidth.toFixed(2)};</span>
-                    <span class="trace-note">新位置 <span class="val-pill ${pierced ? 'val-danger' : 'val-ok'}">(${newX.toFixed(3)}, 0, ${newZ.toFixed(3)})</span></span>
-                  </div>
-                </div>
-                <div class="nm-summary">
-                  ${pierced
-                    ? `<strong>依然穿模！</strong><code>z</code> 还是正数或不够负，新位置 <code>${newZ.toFixed(3)}</code> 比正面 <code>-4.000</code> 更近。`
-                    : `<strong>一句话记住：</strong>强改 <code>normal.z = -0.5</code> 保证黑壳整体往远离相机方向退一点（<code>${newZ.toFixed(3)}</code>），再 <code>normalize</code> 保住各处描边粗细均匀。`
-                  }
-                </div>
-              </div>
-            </div>
-          `;
-          document.getElementById('btnOlBad').addEventListener('click', () => { olNz = 0.60; renderOlStep(); });
-          document.getElementById('btnOlGood').addEventListener('click', () => { olNz = -0.50; renderOlStep(); });
-          document.getElementById('slOlNz2').addEventListener('input', (e) => { olNz = Number(e.target.value); renderOlStep(); });
-        }
-      }
-      document.querySelectorAll('#olTabs .btn').forEach(b => b.addEventListener('click', () => { olStep = Number(b.dataset.olstep); renderOlStep(); }));
-      document.getElementById('olPrev').addEventListener('click', () => { if (olStep > 1) { olStep--; renderOlStep(); } });
-      document.getElementById('olNext').addEventListener('click', () => { if (olStep < 2) { olStep++; renderOlStep(); } });
-
-      /* ---------------- Step 4: Half-Lambert & Ramp (3-step wizard) ---------------- */
-      let rmStep = 1;
-      let rmHalf = true;
-      let rmNdotL = -0.20;
-      let rmAtten = 0.30; // Step 2 starts showing shadow pull!
-      let rmTex2D = true;
-      let rmDiagV = true;
-
-      function drawLitMiniSphere(canvasId, useHalf, markNdotL, attenVal) {
-        const cv = document.getElementById(canvasId);
-        if (!cv) return;
-        const ctx = cv.getContext('2d');
-        const W = cv.width, H = cv.height;
-        const cx = W * 0.5, cy = H * 0.5, R = W * 0.34;
-        const Lx = 0.86, Ly = 0.38, Lz = 0.34;
-        const ll = Math.hypot(Lx, Ly, Lz);
-        const lx = Lx / ll, ly = Ly / ll, lz = Lz / ll;
-        const img = ctx.createImageData(W, H);
-        const d = img.data;
-        let bestX = cx, bestY = cy, bestErr = 999;
-
-        for (let y = 0; y < H; y++) {
-          for (let x = 0; x < W; x++) {
-            const idx = (y * W + x) * 4;
-            const dx = x - cx, dy = -(y - cy);
-            const dist = Math.hypot(dx, dy);
-            // 1.5px anti-aliased sphere edge
-            const edgeAlpha = clamp01((R + 0.75 - dist) / 1.5);
-            if (edgeAlpha > 0) {
-              const clampedDist = Math.min(dist, R);
-              const nx = (dist > 0 ? dx / dist : 0) * (clampedDist / R);
-              const ny = (dist > 0 ? dy / dist : 0) * (clampedDist / R);
-              const nz = Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny));
-              const nd = nx * lx + ny * ly + nz * lz;
-              const base = useHalf ? (nd * 0.5 + 0.5) : Math.max(0, nd);
-              const inPatch = attenVal < 0.99 && (x < cx + W * 0.09 && y > cy - H * 0.06);
-              const u = clamp01(base * (inPatch ? attenVal : 1.0));
-              const rv = rampValue(u, '3');
-              const sr = 240 * (0.08 + rv * 0.92);
-              const sg = 204 * (0.08 + rv * 0.92);
-              const sb = 154 * (0.08 + rv * 0.92);
-              d[idx] = Math.round(sr * edgeAlpha + 10 * (1 - edgeAlpha));
-              d[idx + 1] = Math.round(sg * edgeAlpha + 13 * (1 - edgeAlpha));
-              d[idx + 2] = Math.round(sb * edgeAlpha + 18 * (1 - edgeAlpha));
-              d[idx + 3] = 255;
-
-              if (nz > 0.35 && dist <= R - 1) {
-                const err = Math.abs(nd - markNdotL) + Math.abs(ny) * 0.25;
-                if (err < bestErr) { bestErr = err; bestX = x; bestY = y; }
-              }
-            } else {
-              d[idx] = 10; d[idx + 1] = 13; d[idx + 2] = 18; d[idx + 3] = 255;
-            }
-          }
-        }
-        ctx.putImageData(img, 0, 0);
-        // Sun direction arrow with arrowhead (pointing FROM light TO sphere)
-        const ax1 = W - 26, ay1 = 44, ax2 = W - 82, ay2 = 70;
-        ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 3.5;
-        ctx.beginPath(); ctx.moveTo(ax1, ay1); ctx.lineTo(ax2, ay2); ctx.stroke();
-        const ang = Math.atan2(ay2 - ay1, ax2 - ax1);
-        ctx.fillStyle = '#fbbf24';
-        ctx.beginPath();
-        ctx.moveTo(ax2, ay2);
-        ctx.lineTo(ax2 - 14 * Math.cos(ang - 0.45), ay2 - 14 * Math.sin(ang - 0.45));
-        ctx.lineTo(ax2 - 14 * Math.cos(ang + 0.45), ay2 - 14 * Math.sin(ang + 0.45));
-        ctx.closePath(); ctx.fill();
-        ctx.font = 'bold 20px monospace'; ctx.fillText('光 L', W - 86, 30);
-        // Mark current dot(N,L) spot on sphere
-        if (markNdotL !== null) {
-          ctx.beginPath(); ctx.arc(bestX, bestY, 10, 0, Math.PI * 2);
-          ctx.fillStyle = '#38bdf8'; ctx.fill();
-          ctx.lineWidth = 3; ctx.strokeStyle = '#0c0e12'; ctx.stroke();
-        }
-      }
-
-      function renderRmStep() {
-        syncStepper('rmTabs', 'rmPrev', 'rmNext', rmStep, 3);
-        const body = document.getElementById('rmBody');
-
-        if (rmStep === 1) {
-          const base = rmHalf ? (rmNdotL * 0.5 + 0.5) : Math.max(0, rmNdotL);
-          const rv = rampValue(base, '3');
-          body.innerHTML = `
-            <div class="nm-controls">
-              <div class="btn-group">
-                <button class="btn is-active ${rmHalf ? 'is-active' : ''}" id="btnRmHalf">半兰伯特 (×0.5+0.5)</button>
-                <button class="btn btn-danger ${!rmHalf ? 'is-active' : ''}" id="btnRmStd">反例：普通 Lambert</button>
-              </div>
-              <label class="ctrl">
-                dot(N, L)
-                <input id="slRmNd" type="range" min="-1" max="1" step="0.05" value="${rmNdotL.toFixed(2)}" />
-                <output>${rmNdotL >= 0 ? '+' : ''}${rmNdotL.toFixed(2)}</output>
-              </label>
-            </div>
-            <p class="try-hint"><strong>试试这样做：</strong>点「反例：普通 Lambert」→ 看球体左半个背光面瞬间死黑一片；切回「半兰伯特」，背光区立刻分层透气！</p>
-            <div class="split-2">
-              <div class="svg-box" style="display:flex;flex-direction:column;align-items:center;gap:8px;">
-                <canvas id="rmSphere1" width="420" height="380" style="width:210px;height:190px;border-radius:8px;border:1px solid var(--line-strong);"></canvas>
-                <div style="font-size:12px;color:var(--muted);">蓝点标出 <code>dot(N, L) = ${rmNdotL.toFixed(2)}</code> 在球面上的位置</div>
-                <svg viewBox="0 0 360 44" style="max-width:300px;" aria-label="3阶色卡对照条">
-                  <rect x="10" y="6" width="112" height="18" fill="rgb(82,82,82)" stroke="#353e4d"/>
-                  <rect x="122" y="6" width="116" height="18" fill="rgb(158,158,158)" stroke="#353e4d"/>
-                  <rect x="238" y="6" width="112" height="18" fill="rgb(245,245,245)" stroke="#353e4d"/>
-                  <line x1="${(10 + base * 340).toFixed(1)}" y1="2" x2="${(10 + base * 340).toFixed(1)}" y2="28" stroke="#fbbf24" stroke-width="2.5"/>
-                  <text x="10" y="38" fill="#828d9e" font-size="10.5" font-family="monospace">0.0→0.32</text>
-                  <text x="148" y="38" fill="#828d9e" font-size="10.5" font-family="monospace">0.33~0.67→0.62</text>
-                  <text x="294" y="38" fill="#828d9e" font-size="10.5" font-family="monospace">1.0→1.00</text>
-                </svg>
-              </div>
-              <div>
-                <div class="code-trace">
-                  <div class="trace-row">
-                    <span class="trace-ln">L138</span>
-                    <span class="trace-code">fixed diff = dot(worldNormal, worldLightDir);</span>
-                    <span class="trace-note">范围 <code>[-1, +1]</code>，当前点 <span class="val-pill">${rmNdotL.toFixed(2)}</span></span>
-                  </div>
-                  <div class="trace-row">
-                    <span class="trace-ln">L139</span>
-                    <span class="trace-code">${rmHalf ? 'diff = diff * 0.5 + 0.5;' : 'diff = max(0, diff); // 普通截断'}</span>
-                    <span class="trace-note">搬进 <code>[0, 1]</code> → <span class="val-pill val-warn">${base.toFixed(2)}</span> → 查左下色卡得 <span class="val-pill val-ok">${rv.toFixed(2)}</span></span>
-                  </div>
-                </div>
-                <div class="nm-summary">
-                  <strong>为什么先 ×0.5 再 +0.5？</strong><code>[-1, +1]</code> 总跨度是 2，色卡坐标只收 <code>[0, 1]</code>（跨度 1）。先 <code>×0.5</code> 压成 <code>[-0.5, +0.5]</code>，再 <code>+0.5</code> 右移到 <code>[0, 1]</code>——上方 7 格色卡切片里的 7 个刻度正是这样换算来的！
-                </div>
-              </div>
-            </div>
-          `;
-          document.getElementById('btnRmHalf').classList.toggle('is-active', rmHalf);
-          document.getElementById('btnRmStd').classList.toggle('is-active', !rmHalf);
-          document.getElementById('btnRmHalf').addEventListener('click', () => { rmHalf = true; renderRmStep(); });
-          document.getElementById('btnRmStd').addEventListener('click', () => { rmHalf = false; renderRmStep(); });
-          document.getElementById('slRmNd').addEventListener('input', (e) => { rmNdotL = Number(e.target.value); renderRmStep(); });
-          drawLitMiniSphere('rmSphere1', rmHalf, rmNdotL, 1.0);
-        } else if (rmStep === 2) {
-          const base = 0.40; // fixed micro-backlit dot(N,L) = -0.20
-          const u = clamp01(base * rmAtten);
-          const rv = rampValue(u, '3');
-          const px = (v) => 36 + v * 388;
-          body.innerHTML = `
-            <div class="nm-controls">
-              <div class="btn-group">
-                <button class="btn btn-ok ${rmAtten > 0.99 ? 'is-active' : ''}" id="btnRmLit">无阴影 (atten = 1.00)</button>
-                <button class="btn btn-danger ${Math.abs(rmAtten - 0.30) < 0.02 ? 'is-active' : ''}" id="btnRmShad">被挡住 (atten = 0.30)</button>
-              </div>
-              <label class="ctrl">
-                atten（剩余亮度比例）
-                <input id="slRmAtt" type="range" min="0" max="1" step="0.05" value="${rmAtten.toFixed(2)}" />
-                <output>${rmAtten.toFixed(2)}</output>
-              </label>
-            </div>
-            <p class="try-hint"><strong>试试这样做：</strong>在「无阴影 1.00」与「被挡住 0.30」之间切换 → 看色卡指针如何从 <code>0.40</code>（中灰）一下跌到 <code>0.12</code>（暗档），左球阴影区同步压暗！</p>
-            <div class="split-2">
-              <div class="svg-box" style="display:flex;flex-direction:column;align-items:center;gap:10px;">
-                <canvas id="rmSphere2" width="380" height="300" style="width:190px;height:150px;border-radius:8px;border:1px solid var(--line-strong);"></canvas>
-                <svg viewBox="0 0 460 76" aria-label="阴影衰减把色卡指针向左拉">
-                  <rect x="36" y="24" width="128" height="24" fill="rgb(82,82,82)" stroke="#353e4d"/>
-                  <rect x="164" y="24" width="132" height="24" fill="rgb(158,158,158)" stroke="#353e4d"/>
-                  <rect x="296" y="24" width="128" height="24" fill="rgb(245,245,245)" stroke="#353e4d"/>
-                  <circle cx="${px(base)}" cy="36" r="5" fill="none" stroke="#38bdf8" stroke-width="2" stroke-dasharray="2 2"/>
-                  ${rmAtten < 0.99 ? `<line x1="${px(base)}" y1="12" x2="${px(u)}" y2="12" stroke="#f87171" stroke-width="2"/><text x="${(px(base)+px(u))/2}" y="9" text-anchor="middle" fill="#f87171" font-size="10" font-family="monospace">×${rmAtten.toFixed(2)}</text>` : ''}
-                  <circle cx="${px(u)}" cy="36" r="6.5" fill="#fbbf24" stroke="#0c0e12" stroke-width="2"/>
-                  <text x="36" y="66" fill="#828d9e" font-size="10.5" font-family="monospace">0.00 (暗 0.32)</text>
-                  <text x="195" y="66" fill="#828d9e" font-size="10.5" font-family="monospace">0.33~0.67 (灰 0.62)</text>
-                  <text x="358" y="66" fill="#828d9e" font-size="10.5" font-family="monospace">1.00 (亮 1.00)</text>
-                </svg>
-              </div>
-              <div>
-                <div class="code-trace">
-                  <div class="trace-row">
-                    <span class="trace-ln">L135</span>
-                    <span class="trace-code">UNITY_LIGHT_ATTENUATION(atten, i, i.worldPos);</span>
-                    <span class="trace-note">阴影比例 <span class="val-pill">${rmAtten.toFixed(2)}</span>（0=全挡，1=满照）</span>
-                  </div>
-                  <div class="trace-row">
-                    <span class="trace-ln">L139</span>
-                    <span class="trace-code">diff = 0.40 * ${rmAtten.toFixed(2)};</span>
-                    <span class="trace-note">固定微背光点 <code>0.40</code> 乘后 → <span class="val-pill val-warn">${u.toFixed(2)}</span></span>
-                  </div>
-                  <div class="trace-row">
-                    <span class="trace-ln">L142</span>
-                    <span class="trace-code">fixed3 diffuse = _LightColor0.rgb * albedo * ramp;</span>
-                    <span class="trace-note">查得灰度 ramp = <span class="val-pill val-ok">${rv.toFixed(2)}</span>（约 ${Math.round(rv*255)}/255）</span>
-                  </div>
-                </div>
-                <div class="nm-summary">
-                  <strong>为什么用乘法？</strong><code>atten = 1</code> 时原样不动；一旦走进影子（<code>0.30</code>），<code>0.40 × 0.30 = 0.12</code> 直接把原本的中灰像素推进最暗档，投影边缘也是干净的卡通硬边！
-                </div>
-              </div>
-            </div>
-          `;
-          document.getElementById('btnRmLit').addEventListener('click', () => { rmAtten = 1.00; renderRmStep(); });
-          document.getElementById('btnRmShad').addEventListener('click', () => { rmAtten = 0.30; renderRmStep(); });
-          document.getElementById('slRmAtt').addEventListener('input', (e) => { rmAtten = Number(e.target.value); renderRmStep(); });
-          drawLitMiniSphere('rmSphere2', true, -0.20, rmAtten);
-        } else {
-          const lineY1 = rmDiagV ? 132 : 84;
-          const lineY2 = rmDiagV ? 36 : 84;
-          body.innerHTML = `
-            <div class="nm-controls">
-              <div class="btn-group">
-                <button class="btn ${!rmTex2D ? 'is-active' : ''}" id="btnRm1D">1D 竖向同色图</button>
-                <button class="btn ${rmTex2D ? 'is-active' : ''}" id="btnRm2D">2D 冷暖渐变图</button>
-              </div>
-              <div class="btn-group">
-                <button class="btn ${!rmDiagV ? 'is-active' : ''}" id="btnRmVH">水平线 (diff, 0.5)</button>
-                <button class="btn ${rmDiagV ? 'is-active' : ''}" id="btnRmVD">对角线 (diff, diff)</button>
-              </div>
-            </div>
-            <p class="try-hint"><strong>试试这样做：</strong>先切「1D 竖向同色图」再点「水平线 / 对角线」→ 颜色毫无区别；再切「2D 冷暖渐变图」，对角线顺带就能给暗部染冷蓝、亮部染暖黄！</p>
-            <div class="split-2">
-              <div class="svg-box">
-                <svg viewBox="0 0 460 166" aria-label="1D 与 2D 色卡采样线对比">
-                  <defs>
-                    <linearGradient id="rmCW" x1="0" y1="1" x2="0" y2="0">
-                      <stop offset="0%" stop-color="rgba(56,189,248,0.52)"/>
-                      <stop offset="50%" stop-color="rgba(0,0,0,0)"/>
-                      <stop offset="100%" stop-color="rgba(251,191,36,0.55)"/>
-                    </linearGradient>
-                  </defs>
-                  <rect x="40" y="36" width="126" height="96" fill="rgb(82,82,82)" stroke="#353e4d"/>
-                  <rect x="166" y="36" width="128" height="96" fill="rgb(158,158,158)" stroke="#353e4d"/>
-                  <rect x="294" y="36" width="126" height="96" fill="rgb(245,245,245)" stroke="#353e4d"/>
-                  ${rmTex2D ? `<rect x="40" y="36" width="380" height="96" fill="url(#rmCW)"/>` : ''}
-                  <line x1="40" y1="${lineY1}" x2="420" y2="${lineY2}" stroke="#34d399" stroke-width="3" stroke-dasharray="6 4"/>
-                  <circle cx="192" cy="${rmDiagV ? 94 : 84}" r="6.5" fill="#fbbf24" stroke="#0c0e12" stroke-width="2"/>
-                  <text x="40" y="22" fill="#c2cad6" font-size="11.5" font-family="monospace">${rmTex2D ? '2D 冷暖渐变色卡' : '1D 竖向纯色色卡'} · 采样：${rmDiagV ? 'float2(diff, diff)' : 'float2(diff, 0.5)'}</text>
-                  <text x="40" y="152" fill="#828d9e" font-size="10.5" font-family="monospace">u = 0.00 (暗)</text>
-                  <text x="205" y="152" fill="#828d9e" font-size="10.5" font-family="monospace">u = 0.50</text>
-                  <text x="355" y="152" fill="#828d9e" font-size="10.5" font-family="monospace">u = 1.00 (亮)</text>
-                </svg>
-              </div>
-              <div>
-                <div class="code-trace">
-                  <div class="trace-row">
-                    <span class="trace-ln">L142</span>
-                    <span class="trace-code">tex2D(_Ramp, float2(diff, diff)).rgb</span>
-                    <span class="trace-note">${rmTex2D && rmDiagV ? '对角线穿过左下冷蓝 → 右上暖黄，一次查表拿到分档+冷暖！' : rmTex2D ? '水平线停在中间行 v=0.5，拿不到上下冷暖变化。' : '竖向每一行颜色完全一样，所以填 0.5 和填 diff 结果相同。'}</span>
-                  </div>
-                </div>
-                <div class="nm-summary">
-                  <strong>一句话记住：</strong>原书只用了 1D 竖向纯色图，写 <code>float2(diff, diff)</code> 和 <code>float2(diff, 0.5)</code> 没差；但换上 2D 冷暖贴图时，<code>diff</code> 同时控制横纵坐标，就能顺便做出暗部偏蓝、亮部偏黄的二次元色调。
-                </div>
-              </div>
-            </div>
-          `;
-          document.getElementById('btnRm1D').addEventListener('click', () => { rmTex2D = false; renderRmStep(); });
-          document.getElementById('btnRm2D').addEventListener('click', () => { rmTex2D = true; renderRmStep(); });
-          document.getElementById('btnRmVH').addEventListener('click', () => { rmDiagV = false; renderRmStep(); });
-          document.getElementById('btnRmVD').addEventListener('click', () => { rmDiagV = true; renderRmStep(); });
-        }
-      }
-      document.querySelectorAll('#rmTabs .btn').forEach(b => b.addEventListener('click', () => { rmStep = Number(b.dataset.rmstep); renderRmStep(); }));
-      document.getElementById('rmPrev').addEventListener('click', () => { if (rmStep > 1) { rmStep--; renderRmStep(); } });
-      document.getElementById('rmNext').addEventListener('click', () => { if (rmStep < 3) { rmStep++; renderRmStep(); } });
-
-      /* ---------------- Step 5: Specular, fwidth, step (3-step wizard) ---------------- */
-      let spStep = 1;
-      let spScale = 0.050;
-      let spNear = true;
-      let spUseAA = true;
-      let spZeroScale = 0.000;
-      let spStepGuard = false; // Step 3 defaults to showing the bug first!
-
-      function drawSpecCompareCanvas(cvId, scaleVal) {
-        const cv = document.getElementById(cvId);
-        if (!cv) return;
-        const ctx = cv.getContext('2d');
-        const W = cv.width, H = cv.height;
-        const halfW = W / 2;
-        const R = Math.min(halfW * 0.72, H * 0.42);
-        const img = ctx.createImageData(W, H);
-        const d = img.data;
-        const lx = 0.34, ly = 0.42, lz = 0.84;
-        const hl = Math.hypot(lx, ly, lz + 1);
-        const hx = lx / hl, hy = ly / hl, hz = (lz + 1) / hl;
-
-        for (let y = 0; y < H; y++) {
-          for (let x = 0; x < W; x++) {
-            const idx = (y * W + x) * 4;
-            const isRight = x >= halfW;
-            const cx = isRight ? halfW * 1.5 : halfW * 0.5;
-            const cy = H * 0.5;
-            const dx = x - cx, dy = -(y - cy);
-            const dist = Math.hypot(dx, dy);
-            if (dist <= R) {
-              const nx = dx / R, ny = dy / R, nz = Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny));
-              const ndoth = nx * hx + ny * hy + nz * hz;
-              const ndotl = nx * lx + ny * ly + nz * lz;
-              const base = isRight ? rampValue(ndotl * 0.5 + 0.5, '3') : Math.max(0.18, ndotl);
-              const sp = isRight ? smoothstep(-0.008, 0.008, ndoth + scaleVal - 1.0) : Math.pow(Math.max(0, ndoth), 32);
-              d[idx] = Math.round(clamp01(0.92 * base + sp) * 255);
-              d[idx + 1] = Math.round(clamp01(0.76 * base + sp) * 255);
-              d[idx + 2] = Math.round(clamp01(0.56 * base + sp) * 255);
-              d[idx + 3] = 255;
-            } else {
-              d[idx] = 10; d[idx + 1] = 13; d[idx + 2] = 18; d[idx + 3] = 255;
-            }
-          }
-        }
-        ctx.putImageData(img, 0, 0);
-        ctx.strokeStyle = '#353e4d'; ctx.beginPath(); ctx.moveTo(halfW, 0); ctx.lineTo(halfW, H); ctx.stroke();
-        ctx.fillStyle = '#c2cad6'; ctx.font = '11px monospace';
-        ctx.fillText('写实模糊光晕', 14, 18);
-        ctx.fillText('卡通硬切白片', halfW + 14, 18);
-      }
-
-      function drawSpecEdgeZoom(cvId, useAA, near) {
-        const cv = document.getElementById(cvId);
-        if (!cv) return;
-        const ctx = cv.getContext('2d');
-        const W = cv.width, H = cv.height;
-        const N = 16, cw = W / N, ch = H / N;
-        const hb = (near ? 0.005 : 0.030) * 2.0;
-        const slope = near ? 0.005 : 0.022;
-        for (let r = 0; r < N; r++) {
-          for (let c = 0; c < N; c++) {
-            const dist = Math.hypot(c - 15.5, r - 15.5) - 10.5;
-            const offset = -dist * slope;
-            const mask = useAA ? smoothstep(-hb, hb, offset) : (offset > 0 ? 1 : 0);
-            const rr = Math.round(218 * (1 - mask) + 255 * mask);
-            const gg = Math.round(180 * (1 - mask) + 255 * mask);
-            const bb = Math.round(134 * (1 - mask) + 255 * mask);
-            ctx.fillStyle = `rgb(${rr},${gg},${bb})`;
-            ctx.fillRect(c * cw, r * ch, Math.ceil(cw), Math.ceil(ch));
-          }
-        }
-        ctx.strokeStyle = 'rgba(12,14,18,0.22)'; ctx.lineWidth = 1;
-        for (let i = 1; i < N; i++) {
-          ctx.beginPath(); ctx.moveTo(i * cw, 0); ctx.lineTo(i * cw, H); ctx.stroke();
-          ctx.beginPath(); ctx.moveTo(0, i * ch); ctx.lineTo(W, i * ch); ctx.stroke();
-        }
-      }
-
-      function drawSpecCenterZoom(cvId, sc, guard) {
-        const cv = document.getElementById(cvId);
-        if (!cv) return;
-        const ctx = cv.getContext('2d');
-        const N = 9, cell = cv.width / N;
-        const hb = 0.014;
-        const stepVal = (!guard || sc >= 0.0001) ? 1 : 0;
-        for (let r = 0; r < N; r++) {
-          for (let c = 0; c < N; c++) {
-            const dx = c - 4, dy = r - 4;
-            const pSpec = Math.max(0, 1.0 - (dx * dx + dy * dy) * 0.004);
-            const mask = smoothstep(-hb, hb, pSpec + sc - 1.0) * stepVal;
-            const rr = Math.round(218 * (1 - mask) + 255 * mask);
-            const gg = Math.round(180 * (1 - mask) + 255 * mask);
-            const bb = Math.round(134 * (1 - mask) + 255 * mask);
-            ctx.fillStyle = `rgb(${rr},${gg},${bb})`;
-            ctx.fillRect(c * cell, r * cell, Math.ceil(cell), Math.ceil(cell));
-          }
-        }
-        ctx.strokeStyle = '#f87171'; ctx.lineWidth = 1.5;
-        ctx.strokeRect(4 * cell, 4 * cell, cell, cell);
-      }
-
-      function renderSpStep() {
-        syncStepper('spTabs', 'spPrev', 'spNext', spStep, 3);
-        const body = document.getElementById('spBody');
-
-        if (spStep === 1) {
-          const thresh = 1 - spScale;
-          const spec = 0.960;
-          const specOff = spec + spScale - 1;
-          const ax = (v) => 36 + (v - 0.85) / 0.15 * 388;
-          const tX = ax(Math.max(0.85, Math.min(1.0, thresh)));
-          const sX = ax(spec);
-          const inside = specOff > 0;
-          const dCol = inside ? '#34d399' : '#f87171';
-
-          body.innerHTML = `
-            <div class="nm-controls">
-              <label class="ctrl">
-                _SpecularScale（白片大小）
-                <input id="slSpScale1" type="range" min="0.005" max="0.10" step="0.005" value="${spScale.toFixed(3)}" />
-                <output>${spScale.toFixed(3)}</output>
-              </label>
-            </div>
-            <p class="try-hint"><strong>试试这样做：</strong>拖动滑块把 <code>_SpecularScale</code> 调大或调小 → 左边球面上的硬切白圆片和下方门槛线同步缩放！</p>
-            <div class="split-2">
-              <div class="svg-box" style="display:flex;flex-direction:column;gap:10px;align-items:center;">
-                <canvas id="spCmpCanvas" width="380" height="175" style="width:100%;max-width:380px;height:auto;border-radius:8px;border:1px solid var(--line-strong);"></canvas>
-                <svg viewBox="0 0 460 72" aria-label="高光阈值数轴">
-                  <rect x="${tX}" y="28" width="${Math.max(0, ax(1.0) - tX)}" height="12" fill="rgba(52,211,153,0.24)" rx="3"/>
-                  <line x1="36" y1="34" x2="424" y2="34" stroke="#586274" stroke-width="2"/>
-                  ${[0.85, 0.90, 0.95, 1.00].map(tk => `<line x1="${ax(tk)}" y1="28" x2="${ax(tk)}" y2="40" stroke="#828d9e"/><text x="${ax(tk)}" y="55" text-anchor="middle" fill="#828d9e" font-size="10.5" font-family="monospace">${tk.toFixed(2)}</text>`).join('')}
-                  <line x1="${tX}" y1="16" x2="${tX}" y2="44" stroke="#fbbf24" stroke-width="2"/>
-                  <text x="${Math.min(Math.max(tX, 78), 380)}" y="13" text-anchor="middle" fill="#fbbf24" font-size="10.5" font-family="monospace">门槛 ${thresh.toFixed(3)}</text>
-                  <line x1="${tX}" y1="34" x2="${sX}" y2="34" stroke="${dCol}" stroke-width="3"/>
-                  <circle cx="${sX}" cy="34" r="5" fill="#38bdf8" stroke="#0c0e12" stroke-width="1.5"/>
-                  <text x="${Math.min(Math.max((tX+sX)/2, 80), 375)}" y="68" text-anchor="middle" fill="${dCol}" font-size="10.5" font-family="monospace">specOffset = ${(specOff>=0?'+':'')+specOff.toFixed(3)}（${inside ? '白片内' : '白片外'}）</text>
-                </svg>
-              </div>
-              <div>
-                <div class="code-trace">
-                  <div class="trace-row">
-                    <span class="trace-ln">L145</span>
-                    <span class="trace-code">fixed spec = dot(worldNormal, worldHalfDir);</span>
-                    <span class="trace-note">正对反光中心时 <code>spec = 1.0</code>，往外越来越小</span>
-                  </div>
-                  <div class="trace-row">
-                    <span class="trace-ln">L148</span>
-                    <span class="trace-code">spec + _SpecularScale - 1</span>
-                    <span class="trace-note">由 <code>spec &gt; 1 - _SpecularScale</code> 移项得来，基准点 <span class="val-pill ${inside ? 'val-ok' : 'val-danger'}">${(specOff>=0?'+':'')+specOff.toFixed(3)}</span></span>
-                  </div>
-                </div>
-                <div class="nm-summary">
-                  <strong>一句话记住：</strong><code>specOffset &gt; 0</code> 就在白片里，<code>&lt; 0</code> 就在白片外。把 <code>_SpecularScale</code> 调大，门槛左移，白圆片就变大！
-                </div>
-              </div>
-            </div>
-          `;
-          document.getElementById('slSpScale1').addEventListener('input', (e) => { spScale = Number(e.target.value); renderSpStep(); });
-          drawSpecCompareCanvas('spCmpCanvas', spScale);
-        } else if (spStep === 2) {
-          const q = spNear ? [0.960, 0.963, 0.962, 0.965] : [0.960, 0.978, 0.972, 0.990];
-          const ddx = Math.abs(q[1] - q[0]), ddy = Math.abs(q[2] - q[0]);
-          const fw = ddx + ddy, hb = fw * 2.0;
-          const specOff = 0.010;
-          const t = clamp01((specOff - (-hb)) / (2 * hb));
-          const s = spUseAA ? (t * t * (3 - 2 * t)) : 1.0;
-          const sx = (v) => 48 + (v + 0.08) / 0.16 * 372;
-          const sy = (val) => 144 - val * 106;
-          let pts = '';
-          for (let i = 0; i <= 80; i++) {
-            const xv = -0.08 + (i / 80) * 0.16;
-            const yv = spUseAA ? smoothstep(-hb, hb, xv) : (xv > 0 ? 1 : 0);
-            pts += `${sx(xv).toFixed(1)},${sy(yv).toFixed(1)} `;
-          }
-
-          body.innerHTML = `
-            <div class="nm-controls">
-              <div class="btn-group">
-                <button class="btn btn-danger ${!spUseAA ? 'is-active' : ''}" id="btnSpHard">反例：纯硬切（看锯齿）</button>
-                <button class="btn btn-ok ${spUseAA ? 'is-active' : ''}" id="btnSpAA">正例：fwidth 抗锯齿</button>
-              </div>
-              <div class="btn-group">
-                <button class="btn ${spNear ? 'is-active' : ''}" id="btnSpNear">近景（fwidth=0.005）</button>
-                <button class="btn ${!spNear ? 'is-active' : ''}" id="btnSpFar">远景（fwidth=0.030）</button>
-              </div>
-            </div>
-            <p class="try-hint"><strong>试试这样做：</strong>先看左上放大像素图——切换「纯硬切 / fwidth 抗锯齿」感受狗牙变柔和；再切换「近景 / 远景」，看 S 曲线过渡区间自动撑开！</p>
-            <div class="split-2">
-              <div class="svg-box" style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;justify-content:center;">
-                <div style="text-align:center;">
-                  <canvas id="spEdgeZoom" width="160" height="160" style="border-radius:6px;border:1px solid var(--line-strong);image-rendering:pixelated;"></canvas>
-                  <div style="font-size:11.5px;color:var(--muted);margin-top:4px;">${spUseAA ? 'smoothstep 柔边' : '纯硬切一格格锯齿'}</div>
-                </div>
-                <div>
-                  <div style="font-size:11.5px;color:var(--muted);text-align:center;margin-bottom:6px;">2×2 像素方阵</div>
-                  <div class="quad-grid" style="max-width:190px;">
-                    <div class="quad-cell is-origin">${q[0].toFixed(3)}<small>基准</small></div>
-                    <div class="quad-cell">${q[1].toFixed(3)}<small>右</small></div>
-                    <div class="quad-cell">${q[2].toFixed(3)}<small>下</small></div>
-                    <div class="quad-cell">${q[3].toFixed(3)}<small>右下</small></div>
-                  </div>
-                  <div style="font-family:var(--mono);font-size:11px;color:var(--ink-2);text-align:center;margin-top:6px;">|${q[1].toFixed(3)}-${q[0].toFixed(3)}|+|${q[2].toFixed(3)}-${q[0].toFixed(3)}| = ${fw.toFixed(3)}<br/>w = ${fw.toFixed(3)}×2 = ${hb.toFixed(3)}</div>
-                </div>
-              </div>
-              <div>
-                <div class="svg-box">
-                  <svg viewBox="0 0 460 192" aria-label="smoothstep S 曲线">
-                    ${spUseAA ? `<rect x="${sx(-hb)}" y="38" width="${Math.max(2, sx(hb)-sx(-hb))}" height="106" fill="rgba(52,211,153,0.12)"/>` : ''}
-                    <line x1="48" y1="38" x2="420" y2="38" stroke="#252b36" stroke-dasharray="3 3"/>
-                    <line x1="48" y1="91" x2="420" y2="91" stroke="#252b36" stroke-dasharray="3 3"/>
-                    <line x1="${sx(0)}" y1="38" x2="${sx(0)}" y2="148" stroke="#353e4d" stroke-dasharray="3 3"/>
-                    <text x="41" y="42" text-anchor="end" fill="#828d9e" font-size="10.5" font-family="monospace">1.0</text>
-                    <text x="41" y="95" text-anchor="end" fill="#828d9e" font-size="10.5" font-family="monospace">0.5</text>
-                    <text x="41" y="148" text-anchor="end" fill="#828d9e" font-size="10.5" font-family="monospace">0.0</text>
-                    <line x1="48" y1="144" x2="420" y2="144" stroke="#586274" stroke-width="1.5"/>
-                    <polyline fill="none" stroke="${spUseAA ? '#34d399' : '#f87171'}" stroke-width="2.5" points="${pts}"/>
-                    <circle cx="${sx(specOff)}" cy="${sy(s)}" r="6" fill="#fbbf24" stroke="#0c0e12" stroke-width="2"/>
-                    <text x="${sx(specOff) + 9}" y="${Math.max(sy(s) - 6, 52)}" fill="#fbbf24" font-size="10.5" font-family="monospace">(+0.010, ${s.toFixed(3)})</text>
-                    ${spUseAA ? `<text x="${sx(-hb)}" y="24" text-anchor="middle" fill="#34d399" font-size="10.5" font-family="monospace">-${hb.toFixed(3)}</text><text x="${sx(hb)}" y="24" text-anchor="middle" fill="#34d399" font-size="10.5" font-family="monospace">+${hb.toFixed(3)}</text>` : ''}
-                    <text x="${sx(0)}" y="159" text-anchor="middle" fill="#828d9e" font-size="10" font-family="monospace">0</text>
-                    <text x="234" y="180" text-anchor="middle" fill="#c2cad6" font-size="10.5" font-family="monospace">横轴 specOffset（固定 _SpecularScale=0.05 → 0.960+0.05-1 = +0.010）</text>
-                  </svg>
-                </div>
-                <div class="nm-summary">
-                  <strong>L146 / L148 <code>smoothstep(-w, +w, specOffset)</code>：</strong>${spNear ? `近景 <code>w = 0.010</code>，区间 <code>[-0.010, +0.010]</code>；<code>+0.010</code> 已踩到山顶 <code>1.000</code>。` : `远景 <code>w = 0.060</code>，区间自动撑宽到 <code>[-0.060, +0.060]</code>；<code>+0.010</code> 落在半山坡 <code>0.624</code> 做柔边抗锯齿！`}
-                </div>
-              </div>
-            </div>
-          `;
-          document.getElementById('btnSpHard').addEventListener('click', () => { spUseAA = false; renderSpStep(); });
-          document.getElementById('btnSpAA').addEventListener('click', () => { spUseAA = true; renderSpStep(); });
-          document.getElementById('btnSpNear').addEventListener('click', () => { spNear = true; renderSpStep(); });
-          document.getElementById('btnSpFar').addEventListener('click', () => { spNear = false; renderSpStep(); });
-          drawSpecEdgeZoom('spEdgeZoom', spUseAA, spNear);
-        } else {
-          const dead = spZeroScale < 0.0001;
-          body.innerHTML = `
-            <div class="nm-controls">
-              <div class="btn-group">
-                <button class="btn btn-danger ${!spStepGuard ? 'is-active' : ''}" id="btnSpNoGuard">反例：删掉 step（看中心残点）</button>
-                <button class="btn btn-ok ${spStepGuard ? 'is-active' : ''}" id="btnSpGuard">正例：开启 step(0.0001)</button>
-              </div>
-              <label class="ctrl">
-                _SpecularScale
-                <input id="slSpZero" type="range" min="0" max="0.03" step="0.005" value="${spZeroScale.toFixed(3)}" />
-                <output>${spZeroScale.toFixed(3)}</output>
-              </label>
-            </div>
-            <p class="try-hint"><strong>试试这样做：</strong>保持滑块在 <code>0.000</code>，对比红框标出的正中心像素 → 删掉 <code>step</code> 时正中亮着一颗关不掉的 <code>0.5</code> 白点！</p>
-            <div class="split-2">
-              <div class="svg-box" style="display:flex;align-items:center;gap:16px;justify-content:center;">
-                <canvas id="spCenterZoom" width="150" height="150" style="border-radius:8px;border:1px solid var(--line-strong);image-rendering:pixelated;"></canvas>
-                <div style="font-size:13px;line-height:1.7;max-width:190px;">
-                  <div style="color:var(--ink);font-weight:600;">高光正中心 9×9 放大</div>
-                  <div style="color:${(dead && !spStepGuard) ? 'var(--danger-hi)' : 'var(--ok)'};">
-                    ${dead && !spStepGuard ? '✗ 红框中心 spec=1.0，smoothstep 输出 0.5，紧邻像素还泛着淡白余晕！' : dead ? '✓ step(0.0001, 0) 输出 0，残点完全消失！' : '高光已重新开启（> 0.0001）。'}
-                  </div>
-                </div>
-              </div>
-              <div>
-                <div class="code-trace">
-                  <div class="trace-row">
-                    <span class="trace-ln">L148</span>
-                    <span class="trace-code" style="white-space:pre;">fixed3 specular = _Specular.rgb
-  * lerp(0, 1, smoothstep(-w, w, spec + _SpecularScale - 1))
-  * step(0.0001, _SpecularScale);</span>
-                    <span class="trace-note"><code>lerp(0, 1, s)</code> 等价于 <code>s</code>；保留原书写法方便对照源码。</span>
-                  </div>
-                </div>
-                <div class="nm-summary">
-                  <strong>为什么门槛写 <code>0.0001</code> 而不是 <code>0</code>？</strong>按定义 <code>step(edge, v)</code> 在 <code>v ≥ edge</code> 时输出 <code>1</code>。如果写 <code>step(0, 0)</code>，结果依然是 <code>1</code>，还是关不掉！
-                </div>
-              </div>
-            </div>
-          `;
-          document.getElementById('btnSpNoGuard').addEventListener('click', () => { spStepGuard = false; renderSpStep(); });
-          document.getElementById('btnSpGuard').addEventListener('click', () => { spStepGuard = true; renderSpStep(); });
-          document.getElementById('slSpZero').addEventListener('input', (e) => { spZeroScale = Number(e.target.value); renderSpStep(); });
-          drawSpecCenterZoom('spCenterZoom', spZeroScale, spStepGuard);
-        }
-      }
-      document.querySelectorAll('#spTabs .btn').forEach(b => b.addEventListener('click', () => { spStep = Number(b.dataset.spstep); renderSpStep(); }));
-      document.getElementById('spPrev').addEventListener('click', () => { if (spStep > 1) { spStep--; renderSpStep(); } });
-      document.getElementById('spNext').addEventListener('click', () => { if (spStep < 3) { spStep++; renderSpStep(); } });
-
-      /* ---------------- Step 6: URP 14 Two-Pass & Z-Buffer (2-step wizard) ---------------- */
-      let zpStep = 1;
-      let zOrder = 'A';
-      let zMode = 'both';
-
-      function renderZpStep() {
-        syncStepper('zpTabs', 'zpPrev', 'zpNext', zpStep, 2);
-        const body = document.getElementById('zpBody');
-
-        if (zpStep === 1) {
-          const names = ['背景', '左黑边', '正面中心', '右黑边', '背景'];
-          const hasBack = [false, true, true, true, false];
-          const hasFront = [false, false, true, false, false];
-          const zWriteBack = zMode !== 'outlineOff';
-          const zWriteFront = zMode !== 'frontOff';
-          let cellsHtml = '';
-
-          for (let i = 0; i < 5; i++) {
-            let z = 100.0, col = 'bg', why = '保持背景 100.0m';
-            const runBack = () => {
-              if (!hasBack[i]) return;
-              if (4.156 <= z) {
-                col = 'edge';
-                why = zWriteBack ? `4.156 ≤ ${z.toFixed(1)} 胜出，写黑记账` : `4.156 ≤ ${z.toFixed(1)} 胜出，不记账`;
-                if (zWriteBack) z = 4.156;
-              } else { why = `4.156 > ${z.toFixed(2)} 被淘汰`; }
-            };
-            const runFront = () => {
-              if (!hasFront[i]) return;
-              if (4.00 <= z) {
-                col = 'body';
-                why = zWriteFront ? `4.00 ≤ ${z.toFixed(3)} 胜出，写彩记账` : `4.00 ≤ ${z.toFixed(3)} 胜出，不记账`;
-                if (zWriteFront) z = 4.00;
-              }
-            };
-            if (zOrder === 'A') { runBack(); runFront(); } else { runFront(); runBack(); }
-            const cls = col === 'bg' ? 'z-bg' : col === 'edge' ? (i === 2 ? 'z-broken' : 'z-edge') : 'z-body';
-            const outText = col === 'bg' ? '背景' : col === 'edge' ? '纯黑' : '彩色主体';
-            cellsHtml += `<div class="zbuf-cell ${cls}"><div class="z-name">${names[i]}</div><div class="z-dist">${outText} · ${z.toFixed(z === 100 ? 1 : 3)}m</div><div class="z-why">${why}</div></div>`;
-          }
-
-          let expHtml = '';
-          if (zMode === 'both') expHtml = `<span style="color:var(--ok);font-weight:600;">结果一致：</span>${zOrder === 'A' ? '顺序 A（先背后正）' : '顺序 B（先正后背）'}下，中间「正面中心」都是彩色主体，只有外扩圈保留黑边。`;
-          else if (zMode === 'outlineOff') expHtml = '<span style="color:var(--warn-hi);font-weight:600;">反例 1（描边 ZWrite Off）：</span>黑边不记账（仍停 100.0m），后续半透明或读深度的特效会把它错覆。';
-          else if (zOrder === 'B') expHtml = '<span style="color:var(--danger-hi);font-weight:600;">反例 2（正面 ZWrite Off + 顺序 B）：</span>正面没记账（停 100.0m），后画背面 4.156m ≤ 100.0m，把「正面中心」覆成纯黑！';
-          else expHtml = '<span style="color:var(--warn-hi);font-weight:600;">反例 2（正面 ZWrite Off + 顺序 A）：</span>单物体先背再正暂时保住了彩色，但深度停在 4.156m，切顺序 B 立刻变黑。';
-
-          body.innerHTML = `
-            <div class="nm-controls">
-              <div class="btn-group">
-                <button class="btn ${zOrder === 'A' ? 'is-active' : ''}" id="btnZpA">顺序 A：先背再正</button>
-                <button class="btn ${zOrder === 'B' ? 'is-active' : ''}" id="btnZpB">顺序 B：先正再背</button>
-              </div>
-              <div class="btn-group">
-                <button class="btn btn-ok ${zMode === 'both' ? 'is-active' : ''}" id="btnZpBoth">正/背都 ZWrite On</button>
-                <button class="btn btn-danger ${zMode === 'outlineOff' ? 'is-active' : ''}" id="btnZpOOff">反例 1：描边关写深</button>
-                <button class="btn btn-danger ${zMode === 'frontOff' ? 'is-active' : ''}" id="btnZpFOff">反例 2：正面关写深</button>
-              </div>
-            </div>
-            <p class="try-hint"><strong>试试这样做：</strong>点「顺序 B：先正再背」再点「反例 2：正面关写深」→ 看中间「正面中心」那一格被背面 4.156m 覆成纯黑！</p>
-            <div class="zbuf-row">${cellsHtml}</div>
-            <div class="nm-summary">${expHtml}</div>
-          `;
-          document.getElementById('btnZpA').addEventListener('click', () => { zOrder = 'A'; renderZpStep(); });
-          document.getElementById('btnZpB').addEventListener('click', () => { zOrder = 'B'; renderZpStep(); });
-          document.getElementById('btnZpBoth').addEventListener('click', () => { zMode = 'both'; renderZpStep(); });
-          document.getElementById('btnZpOOff').addEventListener('click', () => { zMode = 'outlineOff'; renderZpStep(); });
-          document.getElementById('btnZpFOff').addEventListener('click', () => { zMode = 'frontOff'; renderZpStep(); });
-        } else {
-          body.innerHTML = `
-            <div class="svg-box">
-              <svg viewBox="0 0 680 140" aria-label="多角色重叠时 RenderObjects 定位示意图">
-                <!-- Role A outline (red ring representing black outline) + inner body -->
-                <circle cx="132" cy="72" r="44" fill="#090b0e" stroke="#f87171" stroke-width="5"/>
-                <circle cx="132" cy="72" r="37" fill="#3b2d22" stroke="#c2cad6" stroke-width="1"/>
-                <!-- Role B face (blue solid) -->
-                <circle cx="178" cy="72" r="38" fill="#283548" stroke="#38bdf8" stroke-width="2"/>
-                <!-- Overlapping arc of A's outline cutting INTO B -->
-                <path d="M 154 33 A 44 44 0 0 1 154 111" fill="none" stroke="#f87171" stroke-width="5"/>
-                <text x="108" y="76" fill="#eceff4" font-size="11.5" font-family="monospace">A 本体</text>
-                <text x="164" y="76" fill="#eceff4" font-size="11.5" font-family="monospace">B 正面</text>
-                <text x="114" y="19" text-anchor="middle" fill="#f87171" font-size="10.5" font-family="monospace">A 描边(红环) 3.90m</text>
-                <text x="200" y="128" text-anchor="middle" fill="#38bdf8" font-size="10.5" font-family="monospace">B 正面 4.00m</text>
-                <text x="252" y="46" fill="#f87171" font-size="13" font-weight="600">反例：A 描边(红环) 3.90m ≤ B 正面 4.00m</text>
-                <text x="252" y="72" fill="#c2cad6" font-size="12.5">单靠把描边放进 RenderObjects 排在所有主体之后画，</text>
-                <text x="252" y="96" fill="#c2cad6" font-size="12.5">深度测试仍判 3.90 ≤ 4.00 赢，红环（代表黑边）照样切进 B 的脸！</text>
-              </svg>
-            </div>
-            <div class="nm-summary">
-              <strong>RenderObjects 的真实作用：</strong>它不是“自动防穿插魔法”，而是<strong>集中调度所有描边 Pass 的入口</strong>。把描边抽出来后，才方便统一叠加模板测试（Stencil）、深度偏移（Depth Bias）或按 Layer 分层控制。
-            </div>
-          `;
-        }
-      }
-      document.querySelectorAll('#zpTabs .btn').forEach(b => b.addEventListener('click', () => { zpStep = Number(b.dataset.zpstep); renderZpStep(); }));
-      document.getElementById('zpPrev').addEventListener('click', () => { if (zpStep > 1) { zpStep--; renderZpStep(); } });
-      document.getElementById('zpNext').addEventListener('click', () => { if (zpStep < 2) { zpStep++; renderZpStep(); } });
-
-      // Scroll-spy for top navigation
-      const navLinks = Array.from(document.querySelectorAll('.layer-nav a'));
-      const navTargets = navLinks.map(a => document.querySelector(a.getAttribute('href'))).filter(Boolean);
-      window.addEventListener('scroll', () => {
-        let current = navTargets[0];
-        for (const el of navTargets) {
-          if (el.getBoundingClientRect().top <= 120) current = el;
-        }
-        if (!current) return;
-        navLinks.forEach(a => a.classList.toggle('is-active', a.getAttribute('href') === '#' + current.id));
-      }, { passive: true });
-
-      /* ---------------- Step 3 Precursor: mul & Inverse Transpose ---------------- */
-      let nmStep = 1;
-      let nmIncludeTrans = false; // step 1 demo toggle
-      let nmSx = 2.0;             // step 2 scale x
-      let nmK = 1.0;              // step 3 shear k
-
-      const nmFmt = (n) => {
-        const s = (Math.abs(n) < 0.005 ? 0 : n).toFixed(2);
-        return s.replace(/\.00$/, '').replace(/(\.\d)0$/, '$1');
-      };
+      /* Normal Matrix 3-step SVG */
+      let nmStep = 1, nmIncludeTrans = false, nmSx = 2.0, nmK = 1.0;
+      const nmFmt = (n) => (Math.abs(n) < 0.005 ? 0 : n).toFixed(2).replace(/\.00$/, '').replace(/(\.\d)0$/, '$1');
       const nmAngle = (ax, ay, bx, by) => {
         const la = Math.hypot(ax, ay), lb = Math.hypot(bx, by);
-        if (la < 1e-6 || lb < 1e-6) return 0;
-        return Math.acos(Math.max(-1, Math.min(1, (ax * bx + ay * by) / (la * lb)))) * 180 / Math.PI;
+        return (la < 1e-6 || lb < 1e-6) ? 0 : Math.acos(Math.max(-1, Math.min(1, (ax*bx + ay*by)/(la*lb)))) * 180 / Math.PI;
       };
       const nmRightMark = (ox, oy, tx, ty, nx, ny, sz, color) => {
         const tl = Math.hypot(tx, ty), nl = Math.hypot(nx, ny);
-        const utx = tx / tl * sz, uty = ty / tl * sz;
-        const unx = nx / nl * sz, uny = ny / nl * sz;
+        const utx = tx/tl*sz, uty = ty/tl*sz, unx = nx/nl*sz, uny = ny/nl*sz;
         return `<polyline points="${(ox+utx).toFixed(1)},${(oy+uty).toFixed(1)} ${(ox+utx+unx).toFixed(1)},${(oy+uty+uny).toFixed(1)} ${(ox+unx).toFixed(1)},${(oy+uny).toFixed(1)}" fill="none" stroke="${color}" stroke-width="1.6"/>`;
       };
 
@@ -2138,24 +619,20 @@
         });
         document.getElementById('nmPrev').disabled = nmStep === 1;
         document.getElementById('nmNext').disabled = nmStep === 3;
-        document.getElementById('nmNext').textContent = nmStep === 3 ? '已到第 3 步 ✓' : '下一步 →';
-
+        document.getElementById('nmNext').textContent = nmStep === 3 ? '已看完 3/3 ✓' : '下一步 →';
         const body = document.getElementById('nmBody');
 
         if (nmStep === 1) {
-          const nxOut = nmIncludeTrans ? 5 : 0;
-          const nyOut = 1;
           const err = nmIncludeTrans;
-          const X = (x) => 56 + x * 46;
-          const Y = (y) => 186 - y * 56;
+          const X = (x) => 56 + x * 46, Y = (y) => 186 - y * 56;
           body.innerHTML = `
             <div class="nm-controls">
               <div class="btn-group">
-                <button class="btn btn-ok ${!nmIncludeTrans ? 'is-active' : ''}" id="btnNmCut3">正确：用 (float3x3) 截掉平移</button>
-                <button class="btn btn-danger ${nmIncludeTrans ? 'is-active' : ''}" id="btnNmKeep4">反例：法线也带平移 (+5)</button>
+                <button class="btn btn-ok ${!err ? 'is-active' : ''}" id="btnNmCut3">正确：用 (float3x3) 截掉平移</button>
+                <button class="btn btn-danger ${err ? 'is-active' : ''}" id="btnNmKeep4">反例：法线也带平移 (+5)</button>
               </div>
             </div>
-            <p class="try-hint"><strong>试试这样做：</strong>点「反例：法线也带平移 (+5)」→ 看原本笔直朝上的法线箭头，被整体右移的 <code>+5</code> 硬生生拽斜了。</p>
+            <p class="try-hint"><strong>试试这样做：</strong>点「反例：法线也带平移 (+5)」→ 看原本笔直朝上的法线箭头，被整体右移的 <code>+5</code> 硬拽斜了。</p>
             <div class="split-2">
               <div class="svg-box">
                 <svg viewBox="0 0 460 220" aria-label="mul 平移对顶点与法线的不同影响">
@@ -2164,27 +641,19 @@
                     <marker id="nmArBad" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#f87171"/></marker>
                     <marker id="nmArBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#60a5fa"/></marker>
                   </defs>
-                  <line x1="20" y1="${Y(0)}" x2="440" y2="${Y(0)}" stroke="#1e293b" stroke-width="1"/>
-                  <line x1="${X(0)}" y1="20" x2="${X(0)}" y2="205" stroke="#1e293b" stroke-width="1"/>
-                  <!-- Original box -->
+                  <line x1="20" y1="${Y(0)}" x2="440" y2="${Y(0)}" stroke="#1e293b"/>
+                  <line x1="${X(0)}" y1="20" x2="${X(0)}" y2="205" stroke="#1e293b"/>
                   <rect x="${X(0)}" y="${Y(1)}" width="${X(1)-X(0)}" height="${Y(0)-Y(1)}" fill="none" stroke="#586274" stroke-width="1.5" stroke-dasharray="4 3"/>
                   <text x="${X(0.5)}" y="${Y(-0.28)}" text-anchor="middle" fill="#828d9e" font-size="11" font-family="monospace">原位置 (0~1)</text>
-                  <!-- Original normal -->
                   <line x1="${X(0.5)}" y1="${Y(1)}" x2="${X(0.5)}" y2="${Y(2.1)}" stroke="#828d9e" stroke-width="1.8" stroke-dasharray="3 3"/>
                   <text x="${X(0.5)}" y="${Y(2.26)}" text-anchor="middle" fill="#828d9e" font-size="10.5" font-family="monospace">原法线 (0, 1)</text>
-                  <!-- Shift arrow -->
                   <line x1="${X(1.15)}" y1="${Y(0.5)}" x2="${X(4.85)}" y2="${Y(0.5)}" stroke="#60a5fa" stroke-width="2" stroke-dasharray="5 3" marker-end="url(#nmArBlue)"/>
                   <text x="${X(3)}" y="${Y(0.72)}" text-anchor="middle" fill="#60a5fa" font-size="12" font-family="monospace">向右平移 +5</text>
-                  <!-- Moved box -->
                   <rect x="${X(5)}" y="${Y(1)}" width="${X(1)-X(0)}" height="${Y(0)-Y(1)}" fill="rgba(59,130,246,0.14)" stroke="#60a5fa" stroke-width="2"/>
                   <text x="${X(5.5)}" y="${Y(-0.28)}" text-anchor="middle" fill="#60a5fa" font-size="11" font-family="monospace">新位置 (5~6)</text>
-                  <!-- Resulting normal on moved box -->
                   ${err
-                    ? `<line x1="${X(5.5)}" y1="${Y(1)}" x2="${X(7.55)}" y2="${Y(1.41)}" stroke="#f87171" stroke-width="2.8" marker-end="url(#nmArBad)"/>
-                       <text x="${X(6.15)}" y="${Y(2.05)}" fill="#f87171" font-size="11.5" font-family="monospace">方向被拽成 (5, 1)!</text>`
-                    : `<line x1="${X(5.5)}" y1="${Y(1)}" x2="${X(5.5)}" y2="${Y(2.15)}" stroke="#34d399" stroke-width="2.8" marker-end="url(#nmArOk)"/>
-                       <text x="${X(5.5)}" y="${Y(2.30)}" text-anchor="middle" fill="#34d399" font-size="11.5" font-family="monospace">仍笔直朝上 (0, 1)</text>`
-                  }
+                    ? `<line x1="${X(5.5)}" y1="${Y(1)}" x2="${X(7.55)}" y2="${Y(1.41)}" stroke="#f87171" stroke-width="2.8" marker-end="url(#nmArBad)"/><text x="${X(6.15)}" y="${Y(2.05)}" fill="#f87171" font-size="11.5" font-family="monospace">方向被拽成 (5, 1)!</text>`
+                    : `<line x1="${X(5.5)}" y1="${Y(1)}" x2="${X(5.5)}" y2="${Y(2.15)}" stroke="#34d399" stroke-width="2.8" marker-end="url(#nmArOk)"/><text x="${X(5.5)}" y="${Y(2.30)}" text-anchor="middle" fill="#34d399" font-size="11.5" font-family="monospace">仍笔直朝上 (0, 1)</text>`}
                 </svg>
               </div>
               <div>
@@ -2200,52 +669,27 @@
                   </div>
                 </div>
                 <div class="nm-eq-list">
-                  <div class="nm-eq-row">
-                    <span>mul(M, v) 就是“行 × 列 相加”</span>
-                    <span>第 1 行 → 新 x，第 2 行 → 新 y</span>
-                  </div>
-                  <div class="nm-eq-row">
-                    <span>顶点位置 (1, 1, 0, 1)</span>
-                    <span>(1×1 + 5×1, 1) = (6, 1)</span>
-                  </div>
-                  <div class="nm-eq-row ${err ? 'is-bad' : 'is-good'}">
-                    <span>法线箭头 (0, 1, 0${err ? ', 1' : ''})</span>
-                    <span>${err ? '错加了平移 → (5, 1)' : '切掉第 4 行/列 → (0, 1)'}</span>
-                  </div>
+                  <div class="nm-eq-row"><span>顶点位置 (1,1,0,1)</span><span>(1×1 + 5×1, 1) = (6, 1)</span></div>
+                  <div class="nm-eq-row ${err ? 'is-bad' : 'is-good'}"><span>法线箭头 (0,1,0${err ? ',1' : ''})</span><span>${err ? '错加平移 → (5, 1)' : '切掉第 4 行/列 → (0, 1)'}</span></div>
                 </div>
-                <div class="nm-summary">
-                  <strong>记住这一句：</strong>位置是“坐标点”，必须跟着盒子一起搬家（用 4×4）；法线只是“朝哪边指的箭头”，搬家不改变朝向，所以写 <code>(float3x3)</code> 只留左上角蓝色 3×3 旋转缩放区，切掉第 4 列平移项。
-                </div>
+                <div class="nm-summary"><strong>记住这一句：</strong>位置是“坐标点”，必须跟着搬家；法线只是“方向箭头”，写 <code>(float3x3)</code> 只留左上角 3×3 旋转缩放区，切掉平移列。</div>
               </div>
-            </div>
-          `;
+            </div>`;
           document.getElementById('btnNmCut3').addEventListener('click', () => { nmIncludeTrans = false; renderNmStep(); });
           document.getElementById('btnNmKeep4').addEventListener('click', () => { nmIncludeTrans = true; renderNmStep(); });
         } else if (nmStep === 2) {
-          const sx = nmSx;
-          const X = (x) => 66 + x * 84;
-          const Y = (y) => 185 - y * 86;
-          const midX = sx * 0.5, midY = 0.5;
-          const badNx = -sx, badNy = 1;
-          const goodNx = -1 / sx, goodNy = 1;
+          const sx = nmSx, X = (x) => 66 + x * 84, Y = (y) => 185 - y * 86;
+          const midX = sx * 0.5, midY = 0.5, badNx = -sx, badNy = 1, goodNx = -1 / sx, goodNy = 1;
           const bLen = Math.hypot(badNx, badNy), gLen = Math.hypot(goodNx, goodNy);
-          const arrowL = 0.90;
-          const bx = midX + (badNx / bLen) * arrowL, by = midY + (badNy / bLen) * arrowL;
-          const gx = midX + (goodNx / gLen) * arrowL, gy = midY + (goodNy / gLen) * arrowL;
-          const badDot = sx * badNx + badNy;
-          const goodDot = sx * goodNx + goodNy;
-          const badAng = nmAngle(sx, 1, badNx, badNy);
-
+          const bx = midX + badNx/bLen*0.9, by = midY + badNy/bLen*0.9;
+          const gx = midX + goodNx/gLen*0.9, gy = midY + goodNy/gLen*0.9;
+          const badDot = sx * badNx + badNy, goodDot = sx * goodNx + goodNy, badAng = nmAngle(sx, 1, badNx, badNy);
           body.innerHTML = `
             <div class="nm-controls">
-              <label class="ctrl">
-                横向拉宽倍率 sx
-                <input id="slNmSx" type="range" min="1.0" max="3.0" step="0.1" value="${sx.toFixed(1)}" />
-                <output>${sx.toFixed(1)}</output>
-              </label>
-              <button class="btn" id="btnNmSxReset">回到默认 sx = 2.0</button>
+              <label class="ctrl">横向拉宽倍率 sx <input id="slNmSx" type="range" min="1.0" max="3.0" step="0.1" value="${sx.toFixed(1)}" /><output>${sx.toFixed(1)}</output></label>
+              <button class="btn" id="btnNmSxReset">回到 sx = 2.0</button>
             </div>
-            <p class="try-hint"><strong>试试这样做：</strong>把滑块从 <code>1.0</code> 拖到 <code>2.0</code> 再到 <code>3.0</code> → 看红虚线箭头越来越往左歪（偏离 90°），只有绿实线箭头始终卡着直角方框。</p>
+            <p class="try-hint"><strong>试试这样做：</strong>把滑块从 <code>1.0</code> 拖到 <code>3.0</code> → 红虚线箭头越来越往左歪，只有绿实线箭头始终卡着 90° 直角方框。</p>
             <div class="split-2">
               <div class="svg-box">
                 <svg viewBox="0 0 460 220" aria-label="横向拉宽三角形法线逆矩阵图解">
@@ -2253,21 +697,16 @@
                     <marker id="nmArOk2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#34d399"/></marker>
                     <marker id="nmArBad2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#f87171"/></marker>
                   </defs>
-                  <line x1="20" y1="${Y(0)}" x2="440" y2="${Y(0)}" stroke="#1e293b" stroke-width="1"/>
-                  <line x1="${X(0)}" y1="16" x2="${X(0)}" y2="205" stroke="#1e293b" stroke-width="1"/>
-                  <!-- Original triangle -->
+                  <line x1="20" y1="${Y(0)}" x2="440" y2="${Y(0)}" stroke="#1e293b"/>
+                  <line x1="${X(0)}" y1="16" x2="${X(0)}" y2="205" stroke="#1e293b"/>
                   <polygon points="${X(0)},${Y(0)} ${X(1)},${Y(0)} ${X(1)},${Y(1)}" fill="none" stroke="#586274" stroke-width="1.4" stroke-dasharray="4 3"/>
-                  ${sx >= 1.25 ? `<text x="${X(1) + 6}" y="${Y(0.86)}" text-anchor="start" fill="#828d9e" font-size="10.5" font-family="monospace">原 (1,1)</text>` : ''}
-                  <!-- Stretched triangle -->
+                  ${sx >= 1.25 ? `<text x="${X(1) + 6}" y="${Y(0.86)}" fill="#828d9e" font-size="10.5" font-family="monospace">原 (1,1)</text>` : ''}
                   <polygon points="${X(0)},${Y(0)} ${X(sx)},${Y(0)} ${X(sx)},${Y(1)}" fill="rgba(59,130,246,0.12)" stroke="#60a5fa" stroke-width="2.2"/>
                   <text x="${Math.min(406, X(sx))}" y="${Y(1.08)}" text-anchor="middle" fill="#60a5fa" font-size="11" font-family="monospace">新顶点 (${nmFmt(sx)}, 1)</text>
-                  <text x="${X(sx * 0.5)}" y="${Y(-0.18)}" text-anchor="middle" fill="#60a5fa" font-size="11" font-family="monospace">底宽拉成 ${nmFmt(sx)}</text>
-                  <!-- Right angle mark -->
+                  <text x="${X(sx*0.5)}" y="${Y(-0.18)}" text-anchor="middle" fill="#60a5fa" font-size="11" font-family="monospace">底宽拉成 ${nmFmt(sx)}</text>
                   ${nmRightMark(X(midX), Y(midY), X(sx)-X(0), Y(1)-Y(0), X(gx)-X(midX), Y(gy)-Y(midY), 10, '#34d399')}
-                  <!-- Bad arrow -->
                   <line x1="${X(midX)}" y1="${Y(midY)}" x2="${X(bx)}" y2="${Y(by)}" stroke="#f87171" stroke-width="2.4" stroke-dasharray="5 3" marker-end="url(#nmArBad2)"/>
                   <text x="${Math.max(12, X(bx)-82)}" y="${Math.max(18, Y(by)-6)}" fill="#f87171" font-size="11.5" font-family="monospace">原 M: ${badAng.toFixed(1)}°</text>
-                  <!-- Good arrow -->
                   <line x1="${X(midX)}" y1="${Y(midY)}" x2="${X(gx)}" y2="${Y(gy)}" stroke="#34d399" stroke-width="2.6" marker-end="url(#nmArOk2)"/>
                   <text x="${Math.min(340, X(gx)+10)}" y="${Math.max(18, Y(gy)-2)}" fill="#34d399" font-size="11.5" font-family="monospace">逆 M⁻¹: 90.0°</text>
                   <circle cx="${X(midX)}" cy="${Y(midY)}" r="4" fill="#eceff4"/>
@@ -2275,71 +714,32 @@
               </div>
               <div>
                 <div class="nm-mat-strip">
-                  <div class="nm-mat-box">
-                    <span class="nm-mat-title">原矩阵 M（拉宽）</span>
-                    <div class="nm-mat-grid">
-                      <span class="nm-cell hi-danger">${nmFmt(sx)}</span><span class="nm-cell">0</span>
-                      <span class="nm-cell">0</span><span class="nm-cell">1</span>
-                    </div>
-                  </div>
+                  <div class="nm-mat-box"><span class="nm-mat-title">原矩阵 M</span><div class="nm-mat-grid"><span class="nm-cell hi-danger">${nmFmt(sx)}</span><span class="nm-cell">0</span><span class="nm-cell">0</span><span class="nm-cell">1</span></div></div>
                   <span class="nm-arrow">→</span>
-                  <div class="nm-mat-box">
-                    <span class="nm-mat-title">求逆 M⁻¹（取倒数）</span>
-                    <div class="nm-mat-grid">
-                      <span class="nm-cell hi-ok">${nmFmt(1 / sx)}</span><span class="nm-cell">0</span>
-                      <span class="nm-cell">0</span><span class="nm-cell">1</span>
-                    </div>
-                  </div>
+                  <div class="nm-mat-box"><span class="nm-mat-title">求逆 M⁻¹（取倒数）</span><div class="nm-mat-grid"><span class="nm-cell hi-ok">${nmFmt(1/sx)}</span><span class="nm-cell">0</span><span class="nm-cell">0</span><span class="nm-cell">1</span></div></div>
                 </div>
                 <div class="nm-eq-list">
-                  <div class="nm-eq-row" style="font-family:var(--sans);font-size:12.5px;color:var(--muted);">
-                    <span>原 45° 斜边 (1,1) 的法线是 (-1,1)；现与新斜边 <code>(${nmFmt(sx)}, 1)</code> 做点乘验证垂直：</span>
-                  </div>
-                  <div class="nm-eq-row is-bad">
-                    <span>✗ 原 M × (-1, 1) = (${nmFmt(badNx)}, 1)</span>
-                    <span>· (${nmFmt(sx)},1) = ${nmFmt(badDot)} ${Math.abs(badDot) < 0.01 ? '(刚好未拉)' : '≠ 0 歪了'}</span>
-                  </div>
-                  <div class="nm-eq-row is-good">
-                    <span>✓ 逆 M⁻¹ × (-1, 1) = (${nmFmt(goodNx)}, 1)</span>
-                    <span>· (${nmFmt(sx)},1) = ${nmFmt(goodDot)} (90°)</span>
-                  </div>
+                  <div class="nm-eq-row is-bad"><span>✗ 原 M × (-1,1) = (${nmFmt(badNx)}, 1)</span><span>· (${nmFmt(sx)},1) = ${nmFmt(badDot)}</span></div>
+                  <div class="nm-eq-row is-good"><span>✓ 逆 M⁻¹ × (-1,1) = (${nmFmt(goodNx)}, 1)</span><span>· (${nmFmt(sx)},1) = ${nmFmt(goodDot)}</span></div>
                 </div>
-                <div class="nm-summary">
-                  <strong>为什么取倒数？</strong>坡被拉宽 <code>${nmFmt(sx)}</code> 倍后变平缓了，垂直它的箭头应该变得更“陡”（横向缩成 <code>${nmFmt(1 / sx)}</code> 倍）。直接乘原矩阵反倒把横向放大了，所以必须用<strong>逆矩阵</strong>。
-                </div>
+                <div class="nm-summary"><strong>为什么取倒数？</strong>坡拉宽 <code>${nmFmt(sx)}</code> 倍变平缓，垂直它的箭头应该变“陡”（横向缩成 <code>${nmFmt(1/sx)}</code> 倍），所以必须用逆矩阵。</div>
               </div>
-            </div>
-          `;
+            </div>`;
           document.getElementById('slNmSx').addEventListener('input', (e) => { nmSx = Number(e.target.value); renderNmStep(); });
           document.getElementById('btnNmSxReset').addEventListener('click', () => { nmSx = 2.0; renderNmStep(); });
         } else {
-          const k = nmK;
-          const X = (x) => 70 + x * 90;
-          const Y = (y) => 176 - y * 92;
-          const topX = 0.5 + k, topY = 1.0;
-          const badNx = -k, badNy = 1;
-          const bLen = Math.hypot(badNx, badNy);
-          const arrowL = 0.72;
-          const bx = topX + (badNx / bLen) * arrowL, by = topY + (badNy / bLen) * arrowL;
-          const gx = topX, gy = topY + arrowL;
-
-          const rmX = 1 + 0.5 * k, rmY = 0.5;
-          const rgLen = Math.hypot(1, -k);
-          const rgx = rmX + (1 / rgLen) * 0.68, rgy = rmY + (-k / rgLen) * 0.68;
-
-          const badDot = 1 * badNx;
+          const k = nmK, X = (x) => 70 + x * 90, Y = (y) => 176 - y * 92;
+          const topX = 0.5 + k, topY = 1.0, badNx = -k, badNy = 1;
+          const bLen = Math.hypot(badNx, badNy), bx = topX + badNx/bLen*0.72, by = topY + badNy/bLen*0.72;
+          const gx = topX, gy = topY + 0.72, rmX = 1 + 0.5*k, rmY = 0.5;
+          const rgLen = Math.hypot(1, -k), rgx = rmX + 1/rgLen*0.68, rgy = rmY - k/rgLen*0.68;
           const badAng = nmAngle(1, 0, badNx, badNy);
-
           body.innerHTML = `
             <div class="nm-controls">
-              <label class="ctrl">
-                斜切量 k（顶面右推）
-                <input id="slNmK" type="range" min="0.0" max="1.2" step="0.1" value="${k.toFixed(1)}" />
-                <output>${k.toFixed(1)}</output>
-              </label>
-              <button class="btn" id="btnNmKReset">回到默认 k = 1.0</button>
+              <label class="ctrl">斜切量 k <input id="slNmK" type="range" min="0.0" max="1.2" step="0.1" value="${k.toFixed(1)}" /><output>${k.toFixed(1)}</output></label>
+              <button class="btn" id="btnNmKReset">回到 k = 1.0</button>
             </div>
-            <p class="try-hint"><strong>试试这样做：</strong>向右拖动 <code>k</code> 把纸盒推歪 → 顶面明明一直水平，只求逆的红箭头却歪了 <code>${(badAng - 90).toFixed(0)}°</code>；再转置把右上角 <code>${nmFmt(-k)}</code> 翻到左下角，顶边与右斜边立刻都回到 90°！</p>
+            <p class="try-hint"><strong>试试这样做：</strong>向右拖 <code>k</code> 把纸盒推歪 → 顶面一直水平，只求逆的红箭头却歪了 <code>${(badAng-90).toFixed(0)}°</code>；再转置把 <code>${nmFmt(-k)}</code> 翻到左下角，顶/右两边同时回到 90°！</p>
             <div class="split-2">
               <div class="svg-box">
                 <svg viewBox="0 0 460 220" aria-label="斜切平行四边形逆转置矩阵图解">
@@ -2347,23 +747,17 @@
                     <marker id="nmArOk3" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#34d399"/></marker>
                     <marker id="nmArBad3" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#f87171"/></marker>
                   </defs>
-                  <line x1="20" y1="${Y(0)}" x2="440" y2="${Y(0)}" stroke="#1e293b" stroke-width="1"/>
-                  <!-- Original square -->
+                  <line x1="20" y1="${Y(0)}" x2="440" y2="${Y(0)}" stroke="#1e293b"/>
                   <polygon points="${X(0)},${Y(0)} ${X(1)},${Y(0)} ${X(1)},${Y(1)} ${X(0)},${Y(1)}" fill="none" stroke="#586274" stroke-width="1.4" stroke-dasharray="4 3"/>
-                  <!-- Sheared parallelogram -->
                   <polygon points="${X(0)},${Y(0)} ${X(1)},${Y(0)} ${X(1+k)},${Y(1)} ${X(k)},${Y(1)}" fill="rgba(59,130,246,0.12)" stroke="#60a5fa" stroke-width="2.2"/>
-                  <text x="${X(k) - 6}" y="${Y(1) - 8}" text-anchor="end" fill="#60a5fa" font-size="10.5" font-family="monospace">顶边仍水平 (1,0)</text>
-                  <text x="${X(0.5)}" y="${Y(-0.22)}" text-anchor="middle" fill="#828d9e" font-size="11" font-family="monospace">底边固定在 (0,0)~(1,0)</text>
-                  <!-- Right angle marks -->
+                  <text x="${X(k)-6}" y="${Y(1)-8}" text-anchor="end" fill="#60a5fa" font-size="10.5" font-family="monospace">顶边仍水平 (1,0)</text>
+                  <text x="${X(0.5)}" y="${Y(-0.22)}" text-anchor="middle" fill="#828d9e" font-size="11" font-family="monospace">底边固定 (0,0)~(1,0)</text>
                   ${nmRightMark(X(topX), Y(topY), 10, 0, 0, -10, 10, '#34d399')}
                   ${nmRightMark(X(rmX), Y(rmY), X(k)-X(0), Y(1)-Y(0), X(rgx)-X(rmX), Y(rgy)-Y(rmY), 9, '#34d399')}
-                  <!-- Right side normal -->
                   <line x1="${X(rmX)}" y1="${Y(rmY)}" x2="${X(rgx)}" y2="${Y(rgy)}" stroke="#34d399" stroke-width="2.2" marker-end="url(#nmArOk3)"/>
                   <text x="${Math.min(370, X(rgx)+6)}" y="${Y(rgy)+12}" fill="#34d399" font-size="10.5" font-family="monospace">(1, ${nmFmt(-k)})</text>
-                  <!-- Bad top normal -->
                   <line x1="${X(topX)}" y1="${Y(topY)}" x2="${X(bx)}" y2="${Y(by)}" stroke="#f87171" stroke-width="2.4" stroke-dasharray="5 3" marker-end="url(#nmArBad3)"/>
                   <text x="${Math.max(12, X(bx)-96)}" y="${Math.max(18, Y(by)+4)}" fill="#f87171" font-size="11.5" font-family="monospace">只逆: ${badAng.toFixed(1)}°</text>
-                  <!-- Good top normal -->
                   <line x1="${X(topX)}" y1="${Y(topY)}" x2="${X(gx)}" y2="${Y(gy)}" stroke="#34d399" stroke-width="2.6" marker-end="url(#nmArOk3)"/>
                   <text x="${Math.min(350, X(gx)+10)}" y="${Math.max(18, Y(gy)+4)}" fill="#34d399" font-size="11.5" font-family="monospace">M⁻ᵀ: 90.0°</text>
                   <circle cx="${X(topX)}" cy="${Y(topY)}" r="4" fill="#eceff4"/>
@@ -2371,69 +765,39 @@
               </div>
               <div>
                 <div class="nm-mat-strip">
-                  <div class="nm-mat-box">
-                    <span class="nm-mat-title">原斜切 M</span>
-                    <div class="nm-mat-grid">
-                      <span class="nm-cell">1</span><span class="nm-cell hi-blue">${nmFmt(k)}</span>
-                      <span class="nm-cell">0</span><span class="nm-cell">1</span>
-                    </div>
-                  </div>
+                  <div class="nm-mat-box"><span class="nm-mat-title">原斜切 M</span><div class="nm-mat-grid"><span class="nm-cell">1</span><span class="nm-cell hi-blue">${nmFmt(k)}</span><span class="nm-cell">0</span><span class="nm-cell">1</span></div></div>
                   <span class="nm-arrow">→</span>
-                  <div class="nm-mat-box">
-                    <span class="nm-mat-title">只求逆 M⁻¹</span>
-                    <div class="nm-mat-grid">
-                      <span class="nm-cell">1</span><span class="nm-cell hi-danger">${nmFmt(-k)}</span>
-                      <span class="nm-cell">0</span><span class="nm-cell">1</span>
-                    </div>
-                  </div>
+                  <div class="nm-mat-box"><span class="nm-mat-title">只求逆 M⁻¹</span><div class="nm-mat-grid"><span class="nm-cell">1</span><span class="nm-cell hi-danger">${nmFmt(-k)}</span><span class="nm-cell">0</span><span class="nm-cell">1</span></div></div>
                   <span class="nm-arrow">→</span>
-                  <div class="nm-mat-box">
-                    <span class="nm-mat-title">再转置 M⁻ᵀ</span>
-                    <div class="nm-mat-grid">
-                      <span class="nm-cell">1</span><span class="nm-cell">0</span>
-                      <span class="nm-cell hi-ok">${nmFmt(-k)}</span><span class="nm-cell">1</span>
-                    </div>
-                  </div>
+                  <div class="nm-mat-box"><span class="nm-mat-title">再转置 M⁻ᵀ</span><div class="nm-mat-grid"><span class="nm-cell">1</span><span class="nm-cell">0</span><span class="nm-cell hi-ok">${nmFmt(-k)}</span><span class="nm-cell">1</span></div></div>
                 </div>
                 <div class="nm-eq-list">
-                  <div class="nm-eq-row is-bad">
-                    <span>✗ 只逆 M⁻¹ × (0, 1) = (${nmFmt(badNx)}, 1)</span>
-                    <span>· (1,0) = ${nmFmt(badDot)} ${Math.abs(badDot) < 0.01 ? '(未斜切)' : '≠ 0 歪了'}</span>
-                  </div>
-                  <div class="nm-eq-row is-good">
-                    <span>✓ 顶: M⁻ᵀ × (0, 1) = (0, 1)</span>
-                    <span>· (1,0) = 0</span>
-                  </div>
-                  <div class="nm-eq-row is-good">
-                    <span>✓ 右: M⁻ᵀ × (1, 0) = (1, ${nmFmt(-k)})</span>
-                    <span>· (${nmFmt(k)},1) = 0</span>
-                  </div>
+                  <div class="nm-eq-row is-bad"><span>✗ 只逆 M⁻¹ × (0,1) = (${nmFmt(badNx)}, 1)</span><span>· (1,0) = ${nmFmt(-k)}</span></div>
+                  <div class="nm-eq-row is-good"><span>✓ 顶: M⁻ᵀ × (0,1) = (0,1)</span><span>· (1,0) = 0</span></div>
+                  <div class="nm-eq-row is-good"><span>✓ 右: M⁻ᵀ × (1,0) = (1,${nmFmt(-k)})</span><span>· (${nmFmt(k)},1) = 0</span></div>
                 </div>
-                <div class="nm-summary">
-                  <strong>为什么还要“转置”？</strong>纯粹拉宽时对角矩阵翻转没变化，看不出转置；一旦发生斜切，<code>M⁻¹</code> 右上角的 <code>${nmFmt(-k)}</code> 会污染顶边法线。沿着左上→右下对角线翻转（<strong>转置</strong>）到左下角后，顶边法线稳稳指正上，右斜边法线也正好垂直！这就是 <code>L52</code> 里 <code>UNITY_MATRIX_IT_MV</code>（转到观察空间）的由来；URP 14 若转世界空间，常用 <code>TransformObjectToWorldNormal</code>（内部同样用逆转置矩阵）。
-                </div>
+                <div class="nm-summary"><strong>为什么还要“转置”？</strong>遇斜切时右上角的 <code>${nmFmt(-k)}</code> 会污染顶边法线；沿对角线翻到左下角后两边同时回到 90°。<code>UNITY_MATRIX_IT_MV</code> 转观察空间；URP 14 转世界空间常用 <code>TransformObjectToWorldNormal</code>（内部同样用逆转置）。</div>
               </div>
-            </div>
-          `;
+            </div>`;
           document.getElementById('slNmK').addEventListener('input', (e) => { nmK = Number(e.target.value); renderNmStep(); });
           document.getElementById('btnNmKReset').addEventListener('click', () => { nmK = 1.0; renderNmStep(); });
         }
       }
-
-      document.querySelectorAll('#nmTabs .btn').forEach(btn => {
-        btn.addEventListener('click', () => { nmStep = Number(btn.dataset.nmstep); renderNmStep(); });
-      });
+      document.querySelectorAll('#nmTabs .btn').forEach(b => b.addEventListener('click', () => { nmStep = Number(b.dataset.nmstep); renderNmStep(); }));
       document.getElementById('nmPrev').addEventListener('click', () => { if (nmStep > 1) { nmStep--; renderNmStep(); } });
       document.getElementById('nmNext').addEventListener('click', () => { if (nmStep < 3) { nmStep++; renderNmStep(); } });
 
-      // Initial render
-      drawTriptych();
+      // Scroll-spy
+      const navLinks = Array.from(document.querySelectorAll('.layer-nav a'));
+      const navTargets = navLinks.map(a => document.querySelector(a.getAttribute('href'))).filter(Boolean);
+      window.addEventListener('scroll', () => {
+        let cur = navTargets[0];
+        for (const el of navTargets) if (el.getBoundingClientRect().top <= 120) cur = el;
+        if (cur) navLinks.forEach(a => a.classList.toggle('is-active', a.getAttribute('href') === '#' + cur.id));
+      }, { passive: true });
+
       drawSlice();
       renderNmStep();
-      renderOlStep();
-      renderRmStep();
-      renderSpStep();
-      renderZpStep();
     })();
   </script>
 </body>

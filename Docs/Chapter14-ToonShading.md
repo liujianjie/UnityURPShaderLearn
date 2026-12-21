@@ -35,7 +35,7 @@ flowchart LR
 
 ![卡通渲染加之前、中间产物与加上后三联对比](assets/chapter14-toon-shading-compare.png)
 
-> 交互式教程页：[卡通风格渲染（Toon Shading）：原理与 URP 14 双 Pass 机制（HTML）](Chapter14-ToonShading.html)（零外链离线可开，含同构图三联实时对比、7 格色卡切片、观察空间俯视剖面、半兰伯特双刻度尺、`2×2` 像素 `fwidth` 实验与 `Z-Buffer` 深度账本模拟）。
+> 交互式 3D 教程页：[卡通风格渲染（Toon Shading）：3D 通关实验室（HTML）](Chapter14-ToonShading.html)（零外链离线可开，内置真实 WebGL 双 Pass 3D 视口：支持拖转环面结 / 凹槽薄壳 / 圆球 / 硬棱方块，按 **Why 坏现场 → What 一键修复 → How 代码压缩** 6 步演示穿模黑斑、背光死黑、高光锯齿、0.5 残点、URP 丢描边/全黑与硬棱裂口，并保留 7 格色卡切片与法线逆转置 3 步交互图解）。
 
 ### 1. 物理心智模型：把写实 3D 球拆成“三道手绘工序”
 
