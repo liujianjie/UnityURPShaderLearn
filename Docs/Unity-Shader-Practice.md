@@ -197,3 +197,30 @@ if (requiresDepthPrepass)
         EnqueuePass(m_DepthPrepass);       // 点名 LightMode = "DepthOnly"
 }
 ```
+
+<a id="sample-sh"></a>
+## `SampleSH(normalWS)` 是干什么的？和第 9 章直接读 `unity_SHAr.w` 有什么区别？
+
+`SampleSH(normalWS)` 是 URP 14 获取**环境光（天空盒 / 环境颜色 / 附近 Light Probe 漫反射）**的标准函数。Unity 在 CPU 端把四面八方的环境漫反射压成 7 组 `unity_SH*` 球谐系数（Spherical Harmonics，简称 SH）传给 GPU；`SampleSH` 按表面法线 `normalWS` 的朝向对 3 阶球谐（L0 + L1 + L2）完整求值并防负值，让朝上的面偏天色、朝下的面偏地色。
+
+相比之下，[第 9 章前向渲染示例](../Assets/Shaders/Chapter9/Chapter9-ForwardRendering.shader#L63) 里直接读 `half3(unity_SHAr.w, unity_SHAg.w, unity_SHAb.w)` 只取了球谐系数里的常数底色项（近似 L0），所有朝向拿到的是同一个平色，没有天光/地光的方向层次。
+
+```hlsl
+// URP 14.0.12 ShaderLibrary/GlobalIllumination.hlsl L21-L34
+half3 SampleSH(half3 normalWS)
+{
+    // LPPV is not supported in Ligthweight Pipeline
+    real4 SHCoefficients[7];
+    SHCoefficients[0] = unity_SHAr;
+    SHCoefficients[1] = unity_SHAg;
+    SHCoefficients[2] = unity_SHAb;
+    SHCoefficients[3] = unity_SHBr;
+    SHCoefficients[4] = unity_SHBg;
+    SHCoefficients[5] = unity_SHBb;
+    SHCoefficients[6] = unity_SHC;
+
+    return max(half3(0, 0, 0), SampleSH9(SHCoefficients, normalWS));
+}
+```
+
+使用时通常再乘以物体固有色 `albedo`（如 [Chapter14-ToonShading.shader](../Assets/Shaders/Chapter14/Chapter14-ToonShading.shader#L169) 的 `half3 ambient = SampleSH(normalWS) * albedo;`），把“照到表面的环境光色”滤成物体在该光照下的基础底亮，避免背光面变成死黑。
