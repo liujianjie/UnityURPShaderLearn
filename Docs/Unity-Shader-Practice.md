@@ -227,3 +227,40 @@ half3 SampleSH(half3 normalWS)
 ```
 
 使用时通常再乘以物体固有色 `albedo`（如 [Chapter14-ToonShading.shader](../Assets/Shaders/Chapter14/Chapter14-ToonShading.shader#L169) 的 `half3 ambient = SampleSH(normalWS) * albedo;`），把“照到表面的环境光色”滤成物体在该光照下的基础底亮，避免背光面变成死黑。
+
+<a id="pragma-multi-compile-shadows"></a>
+## `#pragma multi_compile` 主光阴影与软阴影这两行是干嘛的？为什么漏写就收不到阴影？
+
+```hlsl
+#pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
+#pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
+```
+
+1. **为什么要用 `#pragma multi_compile`**：GPU 不适合在每个像素里跑大量动态分支 `if`。`multi_compile` 让 Unity 在编译期把不同阴影开关提前编成多份 Shader 变体（这两行组合为 `4 × 5 = 20` 个片元变体），运行时按 URP Asset 和灯光设置直接选用对应变体执行。
+2. **开头单独的 `_` 是什么**：代表“关闭该组所有宏的默认档”。第 1 行的 `_` 表示无主光阴影，第 2 行的 `_` 表示硬阴影（单次采样、不做软阴影滤波）。
+3. **两行各管什么**：
+   - 第 1 行（主光阴影模式，4 档）：`_`（关）/ `_MAIN_LIGHT_SHADOWS`（普通阴影贴图）/ `_MAIN_LIGHT_SHADOWS_CASCADE`（级联阴影）/ `_MAIN_LIGHT_SHADOWS_SCREEN`（屏幕空间阴影），决定怎么算阴影坐标、怎么采样。
+   - 第 2 行（软阴影滤波，5 档）：`_`（硬阴影）/ `_SHADOWS_SOFT`（旧通用软阴影）/ `_LOW` / `_MEDIUM` / `_HIGH`（各质量档位 PCF 滤波）。因软阴影只影响片元采样、不影响顶点阶段，故加 `_fragment` 后缀避免重复编译顶点着色器。
+4. **为什么漏写第 1 行就完全收不到实时阴影（URP 14.0.12 `Shadows.hlsl` L13–L15、L335–L345）**：
+
+```hlsl
+// Shadows.hlsl L13-L15：必须命中第 1 行三个宏之一，才会定义 MAIN_LIGHT_CALCULATE_SHADOWS
+#if defined(_MAIN_LIGHT_SHADOWS) || defined(_MAIN_LIGHT_SHADOWS_CASCADE) || defined(_MAIN_LIGHT_SHADOWS_SCREEN)
+    #define MAIN_LIGHT_CALCULATE_SHADOWS
+#endif
+
+// Shadows.hlsl L335-L345：未定义时直接返回 1.0，不采样阴影贴图
+half MainLightRealtimeShadow(float4 shadowCoord)
+{
+    #if !defined(MAIN_LIGHT_CALCULATE_SHADOWS)
+        return half(1.0);
+    #elif defined(_MAIN_LIGHT_SHADOWS_SCREEN) && !defined(_SURFACE_TYPE_TRANSPARENT)
+        return SampleScreenSpaceShadowmap(shadowCoord);
+    #else
+        ...
+        return SampleShadowmap(...);
+    #endif
+}
+```
+
+如果漏写第 1 行，`GetMainLight(shadowCoord)` 调用的 `MainLightRealtimeShadow` 会永远返回 `1.0`（全亮），物体即使写了阴影采样代码也收不到任何实时阴影。

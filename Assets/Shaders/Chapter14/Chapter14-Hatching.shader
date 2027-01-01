@@ -127,6 +127,8 @@ Shader "Unity Shaders Book/Chapter 14/Hatching"
             #pragma target 2.0
             #pragma vertex ForwardVert
             #pragma fragment ForwardFrag
+            // 编译主光阴影与软阴影各档位变体（开头 _ 表示关/默认档：无阴影 / 普通 / 级联 / 屏幕空间阴影；第 2 行加 _fragment 只对片元裂变省顶点编译）。
+            // 漏写第 1 行时，URP 不会定义 MAIN_LIGHT_CALCULATE_SHADOWS，GetMainLight(shadowCoord) 里的 shadowAttenuation 恒为 1，物体收不到实时阴影。
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
 
@@ -238,12 +240,14 @@ Shader "Unity Shaders Book/Chapter 14/Hatching"
             Cull Back
             ZWrite On
             ZTest LEqual
+            // 阴影贴图只记录深度，关闭颜色写入省显存带宽。
             ColorMask 0
 
             HLSLPROGRAM
             #pragma target 2.0
             #pragma vertex ShadowVert
             #pragma fragment ShadowFrag
+            // 仅对顶点阶段裂变：_ 为平行光（用固定方向 _LightDirection），开启时为点光源/聚光灯（用 _LightPosition - positionWS 算光向）。
             #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Shadows.hlsl"
@@ -276,6 +280,7 @@ Shader "Unity Shaders Book/Chapter 14/Hatching"
                     float3 lightDirectionWS = _LightDirection;
                 #endif
 
+                // 沿光向与法线微调顶点位置（对应灯光 Depth/Normal Bias），防自遮挡产生条纹状阴影暗疮（Shadow Acne）。
                 float4 positionCS = TransformWorldToHClip(ApplyShadowBias(positionWS, normalWS, lightDirectionWS));
 
                 // 防止阴影偏移把顶点推过近裁剪面（UNITY_REVERSED_Z 下近平面对应大深度值）。
@@ -303,6 +308,7 @@ Shader "Unity Shaders Book/Chapter 14/Hatching"
             Tags { "LightMode" = "DepthOnly" }
             Cull Back
             ZWrite On
+            // 只把深度写进目标贴图 R 通道（同时 ZWrite On 写硬件深度缓冲），屏蔽 GBA 省带宽。
             ColorMask R
 
             HLSLPROGRAM
@@ -329,6 +335,7 @@ Shader "Unity Shaders Book/Chapter 14/Hatching"
 
             half DepthOnlyFrag(DepthOnlyVaryings input) : SV_Target
             {
+                // 片元阶段 SV_POSITION.z 已是光栅化插值后的硬件设备深度值。
                 return input.positionCS.z;
             }
             ENDHLSL
@@ -346,6 +353,7 @@ Shader "Unity Shaders Book/Chapter 14/Hatching"
             #pragma target 2.0
             #pragma vertex DepthNormalsVert
             #pragma fragment DepthNormalsFrag
+            // 仅对片元阶段裂变：_ 为常规 RGB 存法线；开启时对应延迟管线八面体压缩法线（下方 #if 分支会先编码再写入）。
             #pragma multi_compile_fragment _ _GBUFFER_NORMALS_OCT
 
             struct DepthNormalsAttributes
