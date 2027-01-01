@@ -31,6 +31,7 @@ Codex 在本仓库回答学习问题时，会依据 [自动整理规则](../.age
 - [Chapter 14.1：卡通风格的渲染（Toon Shading）原理与 URP 14 实现](Chapter14-ToonShading.md) · [原理与交互实验（HTML）](Chapter14-ToonShading.html)
 - [Chapter 14.2：素描风格的渲染（Hatching）原理与 URP 14 实现](Chapter14-Hatching.md) · [原理与交互实验（HTML）](Chapter14-Hatching.html)
 - [Chapter 14.2：素描风格的渲染（Hatching）原理与 URP 14 迁移](Chapter14-Hatching.md)
+- [Chapter 15.1：消融效果（Dissolve）原理与 URP 14 迁移](Chapter15-Dissolve.md) · [原理与 3D 交互实验（HTML）](Chapter15-Dissolve.html)
 
 ## 我的理解
 

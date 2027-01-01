@@ -1,0 +1,831 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>消融效果（Dissolve）：全貌直觉与顺代码逐行实验 · Ch 15.1</title>
+  <link rel="stylesheet" href="assets/tutorial-theme.css" />
+  <style>
+    :root {
+      --c-noise: #fbbf24;
+      --c-burn: #f97316;
+      --c-lit: #60a5fa;
+      --c-ok: #34d399;
+      --c-bad: #f87171;
+    }
+
+    body {
+      font-size: 15px;
+      line-height: 1.72;
+      color: var(--ink-2);
+      background: var(--bg);
+    }
+
+    .wrap { width: min(1240px, calc(100% - 32px)); margin: 0 auto; }
+
+    /* Topbar */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: var(--bg);
+      border-bottom: 1px solid var(--line);
+    }
+    .topbar .wrap {
+      min-height: 50px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px 16px;
+      padding: 6px 0;
+      flex-wrap: wrap;
+    }
+    .brand { font-size: 13.5px; font-weight: 700; color: var(--ink); white-space: nowrap; }
+    .back-links { display: flex; gap: 14px; font-size: 12.5px; flex-wrap: wrap; }
+    .back-links a { color: var(--muted); white-space: nowrap; }
+    .back-links a:hover { color: var(--ink); }
+
+    /* Top Overview Band */
+    .overview {
+      margin: 22px 0 16px;
+      padding: 18px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--r-lg);
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.95fr);
+      gap: 18px;
+      align-items: center;
+    }
+    .eyebrow {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      letter-spacing: 0.06em;
+      color: var(--accent-hi);
+      margin-bottom: 6px;
+    }
+    .overview h1 {
+      font-size: clamp(23px, 2.8vw, 31px);
+      line-height: 1.24;
+      color: var(--ink);
+      font-weight: 800;
+      margin-bottom: 10px;
+    }
+    .ov-block {
+      margin: 10px 0;
+      padding: 10px 12px;
+      border-radius: var(--r-md);
+      background: var(--surface-2);
+      border: 1px solid var(--line-soft);
+      font-size: 14px;
+      line-height: 1.65;
+      color: var(--ink-2);
+    }
+    .ov-block.is-metaphor { border-left: 3px solid var(--accent); }
+    .ov-block strong { color: var(--ink); }
+    .ov-tag {
+      display: inline-block;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--accent-hi);
+      margin-right: 6px;
+    }
+    .ov-slice {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: var(--r-sm);
+      background: var(--code-bg);
+      border: 1px solid var(--line-strong);
+      font-family: var(--mono);
+      font-size: 11.5px;
+      line-height: 1.58;
+      color: var(--ink);
+      overflow-x: auto;
+      white-space: pre;
+    }
+
+    /* Clean 3D Overview Card */
+    .ov-3d-col { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+    .ov-3d-frame {
+      position: relative;
+      width: 100%;
+      height: 296px;
+      border-radius: var(--r-md);
+      overflow: hidden;
+      border: 1px solid var(--line-strong);
+      background: var(--canvas);
+    }
+    #overviewThreeMount { width: 100%; height: 100%; cursor: grab; }
+    #overviewThreeMount:active { cursor: grabbing; }
+    .ov-3d-ctrl {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px 12px;
+      padding: 8px 10px;
+      border-radius: var(--r-sm);
+      background: var(--surface-2);
+      border: 1px solid var(--line-soft);
+      font-size: 12px;
+    }
+
+    /* Shared Buttons & Controls */
+    .btn-group { display: inline-flex; gap: 5px; flex-wrap: wrap; }
+    .btn {
+      font-size: 12px;
+      padding: 5px 10px;
+      border-radius: var(--r-sm);
+      border: 1px solid var(--line-strong);
+      background: var(--surface);
+      color: var(--ink-2);
+      transition: background 0.12s, border-color 0.12s, color 0.12s;
+    }
+    .btn:hover { background: var(--surface-hover); color: var(--ink); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn.is-active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+      font-weight: 600;
+    }
+    .btn-warn.is-active { background: var(--warn); border-color: var(--warn); color: #091315; }
+    .btn-ok.is-active { background: var(--ok); border-color: var(--ok); color: #091315; }
+    .ctrl-inline {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      color: var(--ink-2);
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .ctrl-inline input[type="range"] { width: 112px; accent-color: var(--accent); }
+    .ctrl-inline output {
+      min-width: 40px;
+      text-align: right;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--accent-hi);
+    }
+
+    /* Prerequisite Dict (#dict — open by default per learner-profile constraint) */
+    details.dict {
+      margin: 0 0 14px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--r-md);
+      padding: 10px 15px;
+    }
+    details.dict > summary {
+      cursor: pointer;
+      color: var(--ink);
+      font-weight: 700;
+      font-size: 13.5px;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    details.dict > summary::before { content: "▸ "; color: var(--accent-hi); font-family: var(--mono); margin-right: 4px; }
+    details.dict[open] > summary::before { content: "▾ "; }
+    .dict-sub { font-size: 12px; font-weight: 400; color: var(--muted); }
+    .dict-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .dict-card {
+      background: var(--surface-2);
+      border: 1px solid var(--line-soft);
+      border-radius: var(--r-md);
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 12.5px;
+      line-height: 1.55;
+      min-width: 0;
+    }
+    .dict-card h3 { margin: 0; font-size: 12.5px; font-weight: 700; color: var(--ink); }
+    .dict-card svg {
+      background: var(--canvas);
+      border: 1px solid var(--line-soft);
+      border-radius: var(--r-sm);
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+    .dict-card p { margin: 0; color: var(--ink-2); }
+    .dict-ex { font-family: var(--mono); font-size: 10.5px; color: var(--accent-hi); margin-top: auto; overflow-wrap: anywhere; }
+
+    /* Stepper Bar */
+    .steps-bar {
+      margin: 0 0 14px;
+      padding: 10px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--r-md);
+    }
+    .steps {
+      display: grid;
+      grid-template-columns: repeat(8, minmax(0, 1fr));
+      gap: 6px;
+    }
+    .steps button {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 2px;
+      padding: 7px 9px;
+      border-radius: var(--r-sm);
+      border: 1px solid var(--line-soft);
+      background: var(--surface-2);
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.3;
+      text-align: left;
+      transition: background 0.12s, border-color 0.12s, color 0.12s;
+    }
+    .steps button:hover { background: var(--surface-hover); color: var(--ink); }
+    .steps button.is-active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--ink);
+      font-weight: 700;
+    }
+    .steps .sn { font-family: var(--mono); font-size: 10.5px; color: var(--accent-hi); }
+
+    /* Main Card */
+    .card.stage-panel {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--r-lg);
+      padding: 18px;
+    }
+    .step-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px 16px;
+      padding-bottom: 12px;
+      margin-bottom: 14px;
+      border-bottom: 1px solid var(--line-soft);
+    }
+    .step-kicker {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--accent-hi);
+      letter-spacing: 0.04em;
+    }
+    .step-head h2 {
+      font-size: clamp(19px, 2.2vw, 23px);
+      color: var(--ink);
+      font-weight: 800;
+      margin-top: 2px;
+    }
+    .step-loc {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--accent-hi);
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-line);
+      padding: 2px 9px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    /* Per-Step Slider Bar */
+    .ctrl-bar {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 10px 12px;
+      margin-bottom: 14px;
+      border-radius: var(--r-md);
+      background: var(--surface-2);
+      border: 1px solid var(--line);
+    }
+    .ctrl-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+    .ctrl-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12.5px;
+      color: var(--ink);
+      font-weight: 600;
+      flex: 1 1 220px;
+      white-space: nowrap;
+    }
+    .ctrl-label input[type="range"] { flex: 1 1 120px; accent-color: var(--accent); min-width: 100px; }
+    .ctrl-label output {
+      font-family: var(--mono);
+      font-size: 12.5px;
+      color: var(--accent-hi);
+      min-width: 48px;
+      text-align: right;
+    }
+    .ctrl-hint { font-size: 11.5px; color: var(--muted); }
+
+    .lesson-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.06fr) minmax(0, 1fr);
+      gap: 18px;
+      align-items: start;
+    }
+    .col-left, .col-right { min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+
+    /* Prose */
+    .step-prose p { margin: 0 0 9px; color: var(--ink-2); font-size: 14.5px; line-height: 1.72; }
+    .step-prose p:last-child { margin-bottom: 0; }
+    .step-prose strong { color: var(--ink); }
+    .step-prose code {
+      background: var(--code-bg);
+      border: 1px solid var(--line-soft);
+      border-radius: 4px;
+      padding: 1px 5px;
+      font-size: 12.5px;
+      color: var(--ink);
+      overflow-wrap: anywhere;
+    }
+
+    /* Calculation Callout */
+    .calc-box {
+      padding: 11px 13px;
+      border-radius: var(--r-md);
+      background: var(--surface-2);
+      border: 1px solid var(--line);
+      border-left: 3px solid var(--accent);
+      font-size: 13px;
+      line-height: 1.65;
+    }
+    .calc-box.is-ok { border-left-color: var(--ok); }
+    .calc-box.is-warn { border-left-color: var(--warn); }
+    .calc-box.is-bad { border-left-color: var(--danger); }
+    .calc-title {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--accent-hi);
+      margin-bottom: 4px;
+      letter-spacing: 0.03em;
+    }
+    .calc-box.is-ok .calc-title { color: var(--ok); }
+    .calc-box.is-warn .calc-title { color: var(--warn-hi); }
+    .calc-box.is-bad .calc-title { color: var(--danger-hi); }
+    .calc-line { font-family: var(--mono); font-size: 12.2px; color: var(--ink); overflow-wrap: anywhere; }
+    .calc-note { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
+
+    /* Continuous Real Code Block */
+    .code-panel {
+      background: var(--code-bg);
+      border: 1px solid var(--line-strong);
+      border-radius: var(--r-md);
+      overflow-x: auto;
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 1.58;
+    }
+    .code-cap {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-bottom: 1px solid var(--line-soft);
+      background: var(--surface-2);
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+    .code-cap strong { color: var(--ink); font-weight: 600; }
+    .code-lines { padding: 6px 0; }
+    .cl {
+      display: grid;
+      grid-template-columns: 36px minmax(0, 1fr);
+      padding: 2px 10px 2px 6px;
+      border-left: 3px solid transparent;
+      color: var(--muted);
+      transition: background 0.12s, color 0.12s;
+    }
+    .cl.is-hi { background: rgba(59, 130, 246, 0.16); border-left-color: var(--accent); color: var(--ink); }
+    .cl.is-hi-ok { background: rgba(52, 211, 153, 0.13); border-left-color: var(--ok); color: var(--ink); }
+    .cl.is-hi-bad { background: rgba(239, 68, 68, 0.15); border-left-color: var(--danger); color: var(--ink); }
+    .cl.is-dim { opacity: 0.65; }
+    .cl-n { text-align: right; padding-right: 9px; color: var(--faint); user-select: none; font-size: 11px; line-height: 1.55; }
+    .cl.is-hi .cl-n { color: var(--accent-hi); }
+    .cl.is-hi-ok .cl-n { color: var(--ok); }
+    .cl.is-hi-bad .cl-n { color: var(--danger-hi); }
+    .cl-t { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; min-width: 0; font-size: 11.4px; line-height: 1.55; }
+    .cl-code { white-space: pre-wrap; overflow-wrap: anywhere; }
+    .cl-com { color: var(--syn-com); font-size: 10.6px; flex-basis: 100%; padding-left: 10px; white-space: normal; word-break: keep-all; overflow-wrap: break-word; }
+    .cl-val {
+      display: inline-block;
+      margin-left: 0;
+      padding: 0 6px;
+      border-radius: 4px;
+      background: rgba(59, 130, 246, 0.22);
+      border: 1px solid rgba(96, 165, 250, 0.42);
+      color: #ffffff;
+      font-size: 11px;
+    }
+    .cl-val:empty { display: none; }
+    .cl-val.is-ok { background: rgba(52, 211, 153, 0.18); border-color: rgba(52, 211, 153, 0.45); color: #d1fae5; }
+    .cl-val.is-warn { background: rgba(245, 158, 11, 0.18); border-color: rgba(251, 191, 36, 0.45); color: #fef3c7; }
+    .cl-val.is-bad { background: rgba(239, 68, 68, 0.22); border-color: rgba(248, 113, 113, 0.45); color: #fee2e2; }
+
+    /* Visual Box */
+    .vis-box {
+      background: var(--canvas);
+      border: 1px solid var(--line-strong);
+      border-radius: var(--r-md);
+      padding: 13px;
+      min-width: 0;
+    }
+    .vis-title {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--ink);
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .vis-title span { font-family: var(--mono); font-size: 11px; font-weight: 400; color: var(--muted); }
+    .vis-box svg { display: block; width: 100%; height: auto; max-width: 100%; }
+    .vis-cap { font-size: 12px; color: var(--muted); margin-top: 8px; line-height: 1.55; }
+
+    /* Step 1 Textures */
+    .tex-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
+    .tex-card {
+      background: var(--surface-2);
+      border: 1px solid var(--line);
+      border-radius: var(--r-sm);
+      padding: 7px;
+      text-align: center;
+      min-width: 0;
+    }
+    .tex-card img {
+      width: 100%;
+      aspect-ratio: 1;
+      display: block;
+      border-radius: 3px;
+      border: 1px solid var(--line-strong);
+      object-fit: cover;
+    }
+    .tex-card strong { display: block; margin-top: 5px; font-family: var(--mono); font-size: 11px; color: var(--ink); overflow-wrap: anywhere; }
+    .tex-card span { display: block; font-size: 10.5px; color: var(--muted); line-height: 1.4; margin-top: 2px; }
+    .tex-card small { display: block; font-family: var(--mono); font-size: 9.5px; color: var(--accent-hi); margin-top: 2px; }
+
+    .color-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 9px; }
+    .cp-card {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 7px 9px;
+      border-radius: var(--r-sm);
+      background: var(--surface-2);
+      border: 1px solid var(--line);
+      font-size: 11.5px;
+    }
+    .cp-dot { width: 28px; height: 28px; border-radius: 5px; border: 1px solid var(--line-strong); flex: 0 0 auto; }
+    .cp-card strong { display: block; color: var(--ink); font-family: var(--mono); font-size: 11px; }
+    .cp-card span { display: block; color: var(--muted); font-size: 10.5px; }
+
+    /* Swatches & Bars */
+    .swatch-trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; margin-top: 10px; }
+    .sw-card {
+      background: var(--surface-2);
+      border: 1px solid var(--line);
+      border-radius: var(--r-sm);
+      padding: 7px;
+      text-align: center;
+    }
+    .sw-card.is-out { border-color: var(--ok); }
+    .sw-box {
+      width: 100%;
+      height: 58px;
+      border-radius: 4px;
+      border: 1px solid var(--line-strong);
+      margin-bottom: 6px;
+    }
+    .sw-card strong { display: block; font-size: 11.5px; color: var(--ink); }
+    .sw-card span { display: block; font-family: var(--mono); font-size: 10.5px; color: var(--muted); margin-top: 2px; }
+
+    .swatch-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .sw-big {
+      width: 100%;
+      height: 76px;
+      border-radius: 5px;
+      border: 1px solid var(--line-strong);
+      margin-bottom: 6px;
+    }
+
+    .ch-bars { display: flex; flex-direction: column; gap: 7px; margin-top: 11px; }
+    .ch-row { display: grid; grid-template-columns: 22px minmax(0, 1fr) 108px; gap: 8px; align-items: center; font-family: var(--mono); font-size: 11px; }
+    .ch-track { position: relative; height: 18px; border-radius: 4px; background: var(--surface-2); border: 1px solid var(--line); overflow: hidden; }
+    .ch-fill-base { position: absolute; left: 0; top: 0; bottom: 0; opacity: 0.35; }
+    .ch-fill-pow { position: absolute; left: 0; top: 2px; bottom: 2px; border-radius: 2px; }
+    .ch-val { text-align: right; color: var(--ink-2); white-space: nowrap; }
+
+    .grad-strip {
+      height: 22px;
+      border-radius: 4px;
+      border: 1px solid var(--line-strong);
+      margin-top: 5px;
+    }
+    .grad-cap { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--muted); font-family: var(--mono); margin-top: 2px; }
+
+    .stack-bar { display: flex; height: 26px; border-radius: 5px; overflow: hidden; border: 1px solid var(--line-strong); background: var(--surface-2); margin-top: 8px; }
+    .seg { display: flex; align-items: center; justify-content: center; font-family: var(--mono); font-size: 11px; font-weight: 700; white-space: nowrap; overflow: hidden; }
+    .seg-lit { background: #3b82f6; color: #ffffff; }
+    .seg-burn { background: #f97316; color: #0c0e12; }
+
+    .mini-table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 8px; }
+    .mini-table th, .mini-table td { padding: 6px 8px; border-bottom: 1px solid var(--line-soft); text-align: left; vertical-align: top; }
+    .mini-table th { background: var(--surface-2); color: var(--ink); font-weight: 700; }
+    .mini-table tr:last-child td { border-bottom: none; }
+    .mini-table code { font-size: 11px; color: var(--ink); }
+
+    /* Shared Step Three.js Host */
+    #threeHost {
+      position: relative;
+      width: 100%;
+      height: 300px;
+      border-radius: var(--r-sm);
+      overflow: hidden;
+      border: 1px solid var(--line-strong);
+      background: var(--canvas);
+    }
+    #threeHost canvas { display: block; width: 100%; height: 100%; cursor: grab; }
+    #threeHost canvas:active { cursor: grabbing; }
+    .vp-badge {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+      background: rgba(12, 14, 18, 0.88);
+      border: 1px solid var(--line-strong);
+      color: var(--ink);
+      pointer-events: none;
+    }
+    .vp-badge.is-warn { border-color: var(--warn-line); color: var(--warn-hi); }
+    .vp-badge.is-ok { border-color: var(--ok-line); color: var(--ok); }
+    .vp-hint {
+      position: absolute;
+      bottom: 6px;
+      right: 8px;
+      font-size: 11px;
+      color: var(--muted);
+      background: rgba(12, 14, 18, 0.78);
+      padding: 2px 7px;
+      border-radius: 4px;
+      pointer-events: none;
+    }
+
+    /* Step Footer Navigation */
+    .step-nav {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 18px;
+      padding-top: 14px;
+      border-top: 1px solid var(--line-soft);
+    }
+    .step-status { font-family: var(--mono); font-size: 12.5px; color: var(--muted); }
+    .nav-btns { display: flex; gap: 8px; }
+
+    .footer-line {
+      margin: 18px 0 36px;
+      font-size: 13px;
+      color: var(--muted);
+      text-align: center;
+    }
+    .sr-hidden-pool { display: none; }
+
+    @media (max-width: 980px) {
+      .overview { grid-template-columns: minmax(0, 1fr); }
+      .steps { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .lesson-grid { grid-template-columns: minmax(0, 1fr); }
+    }
+    @media (max-width: 600px) {
+      .wrap { width: min(100% - 20px, 1240px); }
+      .overview { padding: 13px; }
+      .card.stage-panel { padding: 13px; }
+      .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .tex-grid-3 { grid-template-columns: minmax(0, 1fr); }
+      .color-pair { grid-template-columns: minmax(0, 1fr); }
+      .swatch-trio { grid-template-columns: minmax(0, 1fr); }
+      .swatch-pair { grid-template-columns: minmax(0, 1fr); }
+      .ch-row { grid-template-columns: 20px minmax(0, 1fr) 92px; }
+      #threeHost, .ov-3d-frame { height: 245px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap">
+      <div class="brand">Chapter 15.1 · 消融效果（Dissolve）</div>
+      <div class="back-links">
+        <a href="../Assets/Shaders/Chapter15/Chapter15-Dissolve.shader">源码 Chapter15-Dissolve.shader</a>
+        <a href="Chapter15-Dissolve.md">配套笔记</a>
+        <a href="README.md">学习索引</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <!-- ================================================================ -->
+    <!-- 上段：1 分钟全景区（解决什么问题 + 现实形象映射 + 干净 3D 全貌）       -->
+    <!-- ================================================================ -->
+    <section class="overview" aria-label="消融效果全貌">
+      <div>
+        <div class="eyebrow">UNITY SHADER · 1 分钟先看全貌</div>
+        <h1>消融效果：木板薄厚图与上涨的火焰水位线</h1>
+        <div class="ov-block">
+          <span class="ov-tag">解决什么问题</span>
+          如果只把整个木箱的透明度统一调低，它会像<strong>幽灵一样均匀变淡</strong>，既没有参差烧穿的破洞，也没有炽热的焦边。真正的消融要让木箱按随机纹理一块块烧穿成洞，洞口带一圈由焦黄过渡到暗炭红的火边，地上影子也跟着破洞。
+        </div>
+        <div class="ov-block is-metaphor">
+          <span class="ov-tag">现实形象映射</span>
+          把黑白噪声图 <code>burn_noise.png</code> 当成木箱表面的<strong>「木板薄厚 / 燃点海拔图」</strong>——越黑越薄越先烧着，越白越厚越耐烧。把滑块 <code>_BurnAmount</code> 当成<strong>匀速上涨的火焰水位线</strong>，<code>_LineWidth</code> 当成水线正上方紧贴岸边的一圈<strong>灼烧焦痕带</strong>。
+        </div>
+        <div class="ov-slice" role="img" aria-label="7 像素水位线与焦痕切片">燃点切片（水位线 = 0.30，焦痕带宽 = 0.20 → 焦带在 [0.30, 0.50)）：
+  0.10  0.28 | 0.30   0.35   0.40   0.45 | 0.65
+  [水下丢弃] | [100%  84%    50%    16%] | [安全干爽原木]
+   已烧成洞    洞口最焦 ← 平滑过渡 → 微焦    100% 木纹光照</div>
+      </div>
+
+      <div class="ov-3d-col">
+        <div class="ov-3d-frame">
+          <div id="overviewThreeMount"></div>
+          <div id="ovBadge" class="vp-badge is-ok">消融成品 · _BurnAmount = 0.38</div>
+          <div class="vp-hint">左键拖转视角 · 滚轮缩放</div>
+        </div>
+        <div class="ov-3d-ctrl">
+          <div class="btn-group" role="group" aria-label="对比模式">
+            <button type="button" class="btn is-active" id="ovBtnDissolve">消融成品</button>
+            <button type="button" class="btn" id="ovBtnSolid">完好木箱</button>
+          </div>
+          <label class="ctrl-inline">燃烧进度 <input id="ovBurnRange" type="range" min="0" max="0.92" step="0.01" value="0.38" /><output id="ovBurnOut">0.38</output></label>
+        </div>
+      </div>
+    </section>
+
+    <!-- 前置词典（默认展开满足 learner-profile.md 硬约束；支持 #dict 锚点） -->
+    <details id="dict" class="dict" open>
+      <summary><span>前置词典：读下方代码前用到的 5 个概念与数学约定</span><span class="dict-sub">色值默认 ÷255 变 0~1；三维坐标含垂直朝外 Z 轴；颜色相乘为红乘红/绿乘绿/蓝乘蓝</span></summary>
+      <div class="dict-grid">
+        <div class="dict-card">
+          <h3>1. dot(a, b)、cosθ 与 normalize(v)</h3>
+          <svg viewBox="0 0 240 100" aria-label="有符号投影与单位长度缩放">
+            <line x1="12" y1="68" x2="156" y2="68" stroke="#60a5fa" stroke-width="1.8"/>
+            <line x1="12" y1="68" x2="62" y2="68" stroke="#586274" stroke-width="1.3" stroke-dasharray="3 2"/>
+            <circle cx="62" cy="68" r="2.8" fill="#eceff4"/>
+            <line x1="62" y1="68" x2="112" y2="68" stroke="#34d399" stroke-width="2.4"/>
+            <line x1="62" y1="68" x2="88" y2="22" stroke="#34d399" stroke-width="1.8"/>
+            <line x1="88" y1="22" x2="88" y2="68" stroke="#34d399" stroke-width="1" stroke-dasharray="3 2"/>
+            <text x="92" y="25" fill="#34d399" font-size="8.6" font-family="monospace">60°:+0.50</text>
+            <line x1="62" y1="68" x2="35" y2="24" stroke="#f87171" stroke-width="1.8"/>
+            <line x1="35" y1="24" x2="35" y2="68" stroke="#f87171" stroke-width="1" stroke-dasharray="3 2"/>
+            <text x="8" y="16" fill="#f87171" font-size="8.6" font-family="monospace">120°:-0.50</text>
+            <text x="115" y="61" fill="#60a5fa" font-size="8.2" font-family="monospace">0°:+1.00</text>
+            <rect x="168" y="14" width="64" height="54" rx="5" fill="#13161c" stroke="#252b36"/>
+            <text x="200" y="30" text-anchor="middle" fill="#eceff4" font-size="8.5" font-family="monospace">ax·bx +</text>
+            <text x="200" y="44" text-anchor="middle" fill="#eceff4" font-size="8.5" font-family="monospace">ay·by +</text>
+            <text x="200" y="58" text-anchor="middle" fill="#eceff4" font-size="8.5" font-family="monospace">az·bz</text>
+            <text x="120" y="90" text-anchor="middle" fill="#828d9e" font-size="8.5">normalize：(3,0,4) ÷ 5 = (0.6,0,0.8)</text>
+          </svg>
+          <p><code>dot(a, b)</code> 等于单位箭头 <code>b</code> 落在 <code>a</code> 直线上的<strong>有符号投影</strong> <code>cosθ</code>：钝角落到反向延长线带负号。</p>
+          <div class="dict-ex">dot((0.5,0,0.866),(1,0,0)) = 0.500 = cos60°</div>
+        </div>
+
+        <div class="dict-card">
+          <h3>2. 切线空间与 UnpackNormal</h3>
+          <svg viewBox="0 0 240 100" aria-label="法线贴图颜色解码为箭头">
+            <rect x="10" y="20" width="42" height="42" rx="4" fill="rgb(191,128,238)" stroke="#353e4d"/>
+            <text x="31" y="74" text-anchor="middle" fill="#c2cad6" font-size="8.2" font-family="monospace">191,128,238</text>
+            <text x="76" y="36" text-anchor="middle" fill="#60a5fa" font-size="8.8" font-family="monospace">÷255</text>
+            <text x="76" y="51" text-anchor="middle" fill="#60a5fa" font-size="8.8" font-family="monospace">×2−1</text>
+            <line x1="58" y1="41" x2="94" y2="41" stroke="#60a5fa" stroke-width="1.8"/>
+            <line x1="108" y1="70" x2="226" y2="70" stroke="#353e4d" stroke-width="2"/>
+            <line x1="164" y1="70" x2="164" y2="16" stroke="#586274" stroke-width="1.2" stroke-dasharray="3 2"/>
+            <text x="158" y="21" text-anchor="end" fill="#828d9e" font-size="8.5" font-family="monospace">+Z(朝外)</text>
+            <text x="220" y="65" text-anchor="end" fill="#828d9e" font-size="8.5" font-family="monospace">+X</text>
+            <line x1="164" y1="70" x2="194" y2="20" stroke="#60a5fa" stroke-width="2.4"/>
+            <circle cx="194" cy="20" r="3" fill="#60a5fa"/>
+            <text x="120" y="91" text-anchor="middle" fill="#828d9e" font-size="8.2">(0.49804, 0.00392, 0.86667) 长 0.9996</text>
+          </svg>
+          <p>贴在木板上的 <code>X/Y/Z</code> 尺子；图片存不下负数，所以先压进 <code>0~1</code>，读出时 <code>×2−1</code> 还原朝向。</p>
+          <div class="dict-ex">(128,128,255)÷255 → ×2−1 ≈ (0,0,1)</div>
+        </div>
+
+        <div class="dict-card">
+          <h3>3. smoothstep 平滑 S 曲线</h3>
+          <svg viewBox="0 0 240 100" aria-label="smoothstep 与直线对比">
+            <line x1="30" y1="76" x2="210" y2="76" stroke="#353e4d" stroke-width="1.2"/>
+            <line x1="30" y1="76" x2="30" y2="14" stroke="#353e4d" stroke-width="1.2"/>
+            <line x1="30" y1="76" x2="202" y2="16" stroke="#586274" stroke-width="1.4" stroke-dasharray="4 3"/>
+            <path d="M 30 76 C 88 76, 144 16, 202 16" fill="none" stroke="#60a5fa" stroke-width="2.4"/>
+            <line x1="73" y1="76" x2="73" y2="61" stroke="#fbbf24" stroke-width="1.2" stroke-dasharray="2 2"/>
+            <circle cx="73" cy="61" r="3" fill="#828d9e"/>
+            <circle cx="73" cy="66.6" r="3.4" fill="#fbbf24"/>
+            <line x1="73" y1="61" x2="88" y2="30" stroke="#828d9e" stroke-width="0.9" stroke-dasharray="2 2"/>
+            <text x="42" y="26" fill="#828d9e" font-size="8.4" font-family="monospace">直线 0.250</text>
+            <line x1="73" y1="66.6" x2="122" y2="64" stroke="#fbbf24" stroke-width="0.9" stroke-dasharray="2 2"/>
+            <text x="125" y="67" fill="#fbbf24" font-size="8.4" font-family="monospace">S 线 0.156</text>
+            <text x="30" y="90" fill="#828d9e" font-size="8.5" font-family="monospace">u=0</text>
+            <text x="186" y="90" fill="#828d9e" font-size="8.5" font-family="monospace">u=1</text>
+          </svg>
+          <p><code>u²×(3−2u)</code> 把直线捏成“两头缓、中间快”的 S 形，避免边缘像刀切一样发硬。</p>
+          <div class="dict-ex">0.25² × (3 − 0.5) = 0.156</div>
+        </div>
+
+        <div class="dict-card">
+          <h3>4. clip(x) 丢弃像素</h3>
+          <svg viewBox="0 0 220 96" aria-label="clip 负数丢弃正数保留">
+            <rect x="14" y="24" width="96" height="36" rx="4" fill="rgba(239,68,68,0.14)" stroke="#f87171"/>
+            <rect x="110" y="24" width="96" height="36" rx="4" fill="rgba(52,211,153,0.14)" stroke="#34d399"/>
+            <line x1="110" y1="12" x2="110" y2="72" stroke="#eceff4" stroke-width="2"/>
+            <text x="62" y="46" text-anchor="middle" fill="#f87171" font-size="11" font-weight="700">× 丢弃</text>
+            <text x="158" y="46" text-anchor="middle" fill="#34d399" font-size="11" font-weight="700">✓ 保留</text>
+            <text x="110" y="85" text-anchor="middle" fill="#eceff4" font-size="9.5" font-family="monospace">分界 x = 0</text>
+          </svg>
+          <p>只要括号里的数小于 <code>0</code>，显卡立刻扔掉该像素不画；大于等于 <code>0</code> 才继续往下算颜色。</p>
+          <div class="dict-ex">0.28 − 0.30 = −0.02 → 丢弃</div>
+        </div>
+
+        <div class="dict-card">
+          <h3>5. ShadowCaster 与阴影深度图</h3>
+          <svg viewBox="0 0 220 96" aria-label="平行光穿透带洞木板生成破洞阴影">
+            <line x1="20" y1="22" x2="196" y2="22" stroke="#fbbf24" stroke-width="1.5" stroke-dasharray="4 3"/>
+            <line x1="20" y1="44" x2="196" y2="44" stroke="#34d399" stroke-width="1.8"/>
+            <line x1="20" y1="66" x2="196" y2="66" stroke="#fbbf24" stroke-width="1.5" stroke-dasharray="4 3"/>
+            <rect x="86" y="12" width="10" height="22" fill="#c2cad6"/>
+            <rect x="86" y="54" width="10" height="22" fill="#c2cad6"/>
+            <text x="91" y="47" text-anchor="middle" fill="#34d399" font-size="8.5" font-family="monospace">洞</text>
+            <line x1="186" y1="10" x2="186" y2="78" stroke="#353e4d" stroke-width="4"/>
+            <line x1="186" y1="12" x2="186" y2="34" stroke="#0c0e12" stroke-width="4"/>
+            <line x1="186" y1="54" x2="186" y2="76" stroke="#0c0e12" stroke-width="4"/>
+            <text x="110" y="90" text-anchor="middle" fill="#828d9e" font-size="8.5">深度 = 垂直于光源视平面的距离</text>
+          </svg>
+          <p>太阳视角先画一遍 <code>ShadowCaster</code> 记最近深度；同步 <code>clip()</code> 后阳光才能穿过破洞。</p>
+          <div class="dict-ex">主画面丢弃的像素，阴影也必须丢弃</div>
+        </div>
+      </div>
+    </details>
+
+    <!-- ================================================================ -->
+    <!-- 下段：顺代码 8 步单像素 Walkthrough（每步带可拖数值滑块）             -->
+    <!-- ================================================================ -->
+    <nav class="steps-bar" aria-label="顺代码八步阅读">
+      <div class="steps" id="stepTabs">
+        <button type="button" class="is-active" data-w3dstep="1"><span class="sn">01</span>贴图与双面</button>
+        <button type="button" data-w3dstep="2"><span class="sn">02</span>clip 挖洞</button>
+        <button type="button" data-w3dstep="3"><span class="sn">03</span>法线解码</button>
+        <button type="button" data-w3dstep="4"><span class="sn">04</span>漫反射光照</button>
+        <button type="button" data-w3dstep="5"><span class="sn">05</span>smoothstep 焦带</button>
+        <button type="button" data-w3dstep="6"><span class="sn">06</span>双色与 5 次方</button>
+        <button type="button" data-w3dstep="7"><span class="sn">07</span>混合与 0 保护</button>
+        <button type="button" data-w3dstep="8"><span class="sn">08</span>3D 与破洞阴影</button>
+      </div>
+    </nav>
+
+    <section class="card stage-panel" id="lessonCard">
+      <div id="stepContent"></div>
+      <div class="step-nav">
+        <span id="stepStatus" class="step-status">第 1 步 / 共 8 步</span>
+        <div class="nav-btns">
+          <button type="button" class="btn" id="btnPrev" disabled>← 上一步</button>
+          <button type="button" class="btn is-active" id="btnNext">下一步 →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Shared Step Three.js Host (moved into Step 8 when active) -->
+    <div class="sr-hidden-pool" aria-hidden="true">
+      <div id="threeHost">
+        <div id="threeMount" style="width:100%;height:100%;"></div>
+        <div id="threeBadge" class="vp-badge is-ok">正常破洞阴影 + 双面内壁</div>
+        <div class="vp-hint">左键拖动旋转 · 滚轮缩放</div>
+      </div>
+    </div>
+
+    <p class="footer-line">
+      只围绕当前仓库这一份 <a href="../Assets/Shaders/Chapter15/Chapter15-Dissolve.shader">Chapter15-Dissolve.shader</a> 逐步拆解；完整拓展内容与工程细节请看 <a href="Chapter15-Dissolve.md">Chapter15-Dissolve.md</a>。
+    </p>
+  </main>
+
+  <script src="assets/three-shadowlab.js"></script>
+  <script src="assets/chapter15-dissolve-3d.js?v=3"></script>
+</body>
+</html>
