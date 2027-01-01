@@ -7,6 +7,7 @@
 | 任务 | 必读 Skill |
 | --- | --- |
 | 讲解章节 / Shader / URP / 图形学原理，或新建/大改 `Docs/*.md` 与 `Docs/*.html` 交互教程 | [.agents/skills/shader-principle-explainer/SKILL.md](.agents/skills/shader-principle-explainer/SKILL.md) |
+| 落地/实现/迁移章节渲染效果（含参考链接），或编写/补注 Shader 与配套 URP C# | [.agents/skills/urp-effect-implementation/SKILL.md](.agents/skills/urp-effect-implementation/SKILL.md) |
 | 用户说“教我 / 带我学 / 考考我” | [.agents/skills/socratic-tutor/SKILL.md](.agents/skills/socratic-tutor/SKILL.md) |
 
 ## 按任务切片自动提交并推送

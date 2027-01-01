@@ -1,6 +1,6 @@
 ---
-trigger: model_decision
-description: "在本项目落地、实现或迁移章节渲染效果（含参考链接或口语需求如‘落地深度纹理雾效’），或新建、修改、补注 .shader / .hlsl 及配套 URP C#（VolumeComponent / RenderPass / RendererFeature）时启用：按学习者知识基线写透注释并执行交付自检。"
+name: urp-effect-implementation
+description: 在本项目落地/迁移章节渲染效果（Shader 与配套 URP C#：Volume/RenderPass/RendererFeature）或补注代码时必读：按学习者知识基线写透注释并过双轨自检。
 ---
 
 # URP 渲染效果落地与注释规范（Shader + 配套 C#）
@@ -9,7 +9,7 @@ description: "在本项目落地、实现或迁移章节渲染效果（含参考
 
 ## 1. 前置：读取学习者水平基线
 
-动手前先读取 `.agents/skills/shader-principle-explainer/references/learner-profile.md`：
+动手前先读取 [learner-profile.md](../shader-principle-explainer/references/learner-profile.md)：
 - 凡代码涉及 `❌ 默认易忘 / 需补足` 清单或 URP 生僻语法，必须在**当前文件首次出现时**用大白话写清“是什么 + 为什么 + 漏写会怎样”。
 - **每份独立 Shader / 效果脚本必须自包含可读**：禁止因为“上一章写过”而对 `#pragma multi_compile`、多 Pass 顺序、`ColorMask`、`ApplyShadowBias`、`Blitter.BlitCameraTexture` 等关键处直接裸贴留白。
 - 学习者把某项移入 `✅ 已掌握` 后，后续新章节即可自然省略对应展开。
