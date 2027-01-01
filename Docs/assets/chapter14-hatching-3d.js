@@ -469,7 +469,7 @@
         badgeText = '坏现场：_TileFactor = 1（线条粗大像斑马纹）';
         badgeCls = 'is-bad';
       } else {
-        badgeText = `修复：6 级嵌套排线 · _TileFactor = ${state.tile}`;
+        badgeText = `修复：6 块套娃印章 · _TileFactor = ${state.tile}`;
         badgeCls = 'is-ok';
       }
     } else if (state.step === 2) {
@@ -482,7 +482,7 @@
         badgeText = '坏现场：漏 max(0) 截断（背面负数越界炸色）';
         badgeCls = 'is-bad';
       } else {
-        badgeText = '修复：diff×7.0 相邻双图互补混合';
+        badgeText = '修复：7 格滑轨相邻两块印章接力交班';
         badgeCls = 'is-ok';
       }
     } else if (state.step === 3) {
@@ -762,7 +762,7 @@ return half4(half3(gray, gray, gray) * _Color.rgb, 1);</pre>
 
   function buildBugLineChartSVG(curMode) {
     const X = (hf) => 48 + ((hf - 4.0) / 3.0) * 378;
-    const Y = (lum) => 186 - ((lum - 0.80) / 0.22) * 140;
+    const Y = (lum) => 186 - ((lum - 0.72) / 0.30) * 144;
 
     let bugPts = '';
     let fixPts = '';
@@ -782,7 +782,7 @@ return half4(half3(gray, gray, gray) * _Color.rgb, 1);</pre>
     ];
 
     let yTicks = '';
-    [0.80, 0.85, 0.90, 0.95, 1.00].forEach(v => {
+    [0.75, 0.80, 0.85, 0.90, 0.95, 1.00].forEach(v => {
       yTicks += `<line x1="48" y1="${Y(v).toFixed(1)}" x2="426" y2="${Y(v).toFixed(1)}" stroke="#1c212a"/>`;
       yTicks += `<text x="42" y="${(Y(v) + 4).toFixed(1)}" text-anchor="end" fill="#828d9e" font-size="10.5" font-family="monospace">${v.toFixed(2)}</text>`;
     });
@@ -805,16 +805,23 @@ return half4(half3(gray, gray, gray) * _Color.rgb, 1);</pre>
         <polyline points="${bugPts.trim()}" fill="none" stroke="#f87171" stroke-width="${curMode === 'bug' ? '3' : '2'}" stroke-dasharray="6 4"/>
         <polyline points="${fixPts.trim()}" fill="none" stroke="#34d399" stroke-width="${curMode === 'fix' ? '3' : '2'}"/>
 
+        <circle cx="${X(4.90).toFixed(1)}" cy="${Y(pts[0].f).toFixed(1)}" r="3.5" fill="#eceff4"/>
+        <rect x="${(X(4.90) - 82).toFixed(1)}" y="${(Y(pts[0].f) - 22).toFixed(1)}" width="78" height="16" rx="3" fill="#090b0e" stroke="#586274" stroke-opacity="0.6"/>
+        <text x="${(X(4.90) - 43).toFixed(1)}" y="${(Y(pts[0].f) - 10).toFixed(1)}" text-anchor="middle" fill="#eceff4" font-size="10" font-family="monospace">4.90: 0.867</text>
+
         <circle cx="${X(5.10).toFixed(1)}" cy="${Y(pts[1].b).toFixed(1)}" r="4.5" fill="#f87171"/>
-        <rect x="${(X(5.10) - 46).toFixed(1)}" y="${(Y(pts[1].b) - 22).toFixed(1)}" width="92" height="17" rx="3" fill="#090b0e" stroke="#f87171" stroke-opacity="0.5"/>
-        <text x="${X(5.10).toFixed(1)}" y="${(Y(pts[1].b) - 10).toFixed(1)}" text-anchor="middle" fill="#f87171" font-size="10.5" font-family="monospace">5.10: 0.988↑</text>
+        <rect x="${(X(5.10) - 46).toFixed(1)}" y="${(Y(pts[1].b) - 21).toFixed(1)}" width="92" height="16" rx="3" fill="#090b0e" stroke="#f87171" stroke-opacity="0.5"/>
+        <text x="${X(5.10).toFixed(1)}" y="${(Y(pts[1].b) - 9).toFixed(1)}" text-anchor="middle" fill="#f87171" font-size="10.5" font-family="monospace">5.10: 0.988↑</text>
 
         <circle cx="${X(5.90).toFixed(1)}" cy="${Y(pts[2].b).toFixed(1)}" r="4.5" fill="#f87171"/>
-        <rect x="${(X(5.90) - 46).toFixed(1)}" y="${(Y(pts[2].b) + 8).toFixed(1)}" width="92" height="17" rx="3" fill="#090b0e" stroke="#f87171" stroke-opacity="0.5"/>
+        <rect x="${(X(5.90) - 46).toFixed(1)}" y="${(Y(pts[2].b) + 8).toFixed(1)}" width="92" height="16" rx="3" fill="#090b0e" stroke="#f87171" stroke-opacity="0.5"/>
         <text x="${X(5.90).toFixed(1)}" y="${(Y(pts[2].b) + 20).toFixed(1)}" text-anchor="middle" fill="#f87171" font-size="10.5" font-family="monospace">5.90: 0.894↓</text>
 
         <circle cx="${X(5.10).toFixed(1)}" cy="${Y(pts[1].f).toFixed(1)}" r="4" fill="#34d399"/>
         <circle cx="${X(5.90).toFixed(1)}" cy="${Y(pts[2].f).toFixed(1)}" r="4" fill="#34d399"/>
+        <circle cx="${X(6.01).toFixed(1)}" cy="${Y(pts[3].f).toFixed(1)}" r="3.5" fill="#eceff4"/>
+        <rect x="${(X(6.01) + 8).toFixed(1)}" y="${(Y(pts[3].f) + 8).toFixed(1)}" width="78" height="16" rx="3" fill="#090b0e" stroke="#586274" stroke-opacity="0.6"/>
+        <text x="${(X(6.01) + 47).toFixed(1)}" y="${(Y(pts[3].f) + 20).toFixed(1)}" text-anchor="middle" fill="#eceff4" font-size="10" font-family="monospace">6.01: 1.000</text>
       </svg>`;
   }
 
@@ -866,7 +873,7 @@ return half4(half3(gray, gray, gray) * _Color.rgb, 1);</pre>
       const uvFrac = ((0.28 * state.tile) % 1).toFixed(2);
       deepBody.innerHTML = `
         <div class="code-focus-bar">
-          <div class="cf-top"><span class="cf-loc">Chapter14-Hatching.shader · L76</span><code class="cf-code">o.uv = v.texcoord.xy * <mark>_TileFactor</mark>;</code></div>
+          <div class="cf-top"><span class="cf-loc">原书 Built-in · L76</span><code class="cf-code">o.uv = v.texcoord.xy * <mark>_TileFactor</mark>;</code></div>
           <div class="cf-map">当前 <code>_TileFactor = ${state.tile}</code>：输入 <code>(0.28, 0.28)</code> → 输出 <code>(${uvOut}, ${uvOut})</code> → <code>Repeat</code> 截掉整数后读 <code>(${uvFrac}, ${uvFrac})</code>。</div>
         </div>
         <p style="font-size:13px;color:var(--muted);margin-bottom:6px;">下面 6 张预览由本页离线程序生成，亮度阶梯贴合仓库 <code>hatch_0.jpg ~ hatch_5.jpg</code> 实测均值（灰度 <code>0~255 ÷ 255</code>）：</p>
@@ -902,29 +909,35 @@ return half4(half3(gray, gray, gray) * _Color.rgb, 1);</pre>
       ];
       deepBody.innerHTML = `
         <div class="code-focus-bar">
-          <div class="cf-top"><span class="cf-loc">Chapter14-Hatching.shader · L88-L110</span><code class="cf-code">float hatchFactor = <mark>diff * 7.0</mark>; // 降序 if / else if</code></div>
-          <div class="cf-map">拖动下方亮度滑块观察指针在 <code>0~7</code> 七格尺子上滑动，相邻两根权重柱始终此消彼长、总和恒为 <code>1.00</code>。</div>
+          <div class="cf-top"><span class="cf-loc">原书 Built-in · L88-L110</span><code class="cf-code">float hatchFactor = <mark>diff * 7.0</mark>; // 降序 if / else if</code></div>
+          <div class="cf-map">拖动下方亮度滑块观察指针在 <code>0~7</code> 七格滑轨上滑动，相邻两根权重柱始终此消彼长、总和恒为 <code>1.00</code>。</div>
         </div>
         <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px;">
-          <label class="ctrl">试算亮度 diff <input id="slProbeDiff" type="range" min="0" max="1" step="0.01" value="${state.probeDiff.toFixed(2)}" /><output>${state.probeDiff.toFixed(2)}</output></label>
-          <span class="val-pill val-ok">hf = ${r.hf.toFixed(2)}</span>
+          <label class="ctrl">试算亮度 diff <input id="slProbeDiff" type="range" min="0" max="1" step="0.01" value="${state.probeDiff.toFixed(2)}" /><output id="outProbeDiff">${state.probeDiff.toFixed(2)}</output></label>
+          <span class="val-pill val-ok" id="s2HfPill">hf = ${r.hf.toFixed(2)}</span>
           <span class="val-pill">常用口算：0.50→3.50 (w1=0.5, w2=0.5) · 0.10→0.70 (w4=0.7, w5=0.3)</span>
         </div>
         <div class="split-2">
-          <div class="svg-box">${buildRulerAndBarsSVG(state.probeDiff, false, false)}</div>
+          <div class="svg-box" id="s2SvgSlot">${buildRulerAndBarsSVG(state.probeDiff, false, false)}</div>
           <div>
             <table class="mini-table">
               <thead><tr><th>区间（从大到小）</th><th>赋值式</th><th>混合两档</th></tr></thead>
-              <tbody>
+              <tbody id="s2TableBody">
                 ${rows.map((rw, i) => `<tr class="${i === bandIdx ? 'is-cur' : ''}"><td><code>${rw[0]}</code></td><td><code>${rw[1]}</code></td><td>${rw[2]}</td></tr>`).join('')}
               </tbody>
             </table>
           </div>
         </div>
         <div class="note-box"><strong>为什么必须从大到小写 <code>else if</code>？</strong> 若用独立 <code>if</code> 或从小到大拦截，<code>hf = 4.5</code> 会同时满足 <code>&gt; 3.0 / &gt; 2.0 / &gt; 1.0</code>，权重会被后面分支覆盖；末尾用无条件 <code>else</code>，所以必须靠前面 <code>max(0, dot(N, L))</code> 拦住负数（否则 <code>-3.50</code> 掉进来算出 <code>w4=-3.5, w5=4.5</code>）。</div>`;
+      // Update only child readout/SVG/table so the range input never destroys itself while dragging
       document.getElementById('slProbeDiff').addEventListener('input', (e) => {
         state.probeDiff = Number(e.target.value);
-        renderDeepDive();
+        const nr = calcWeightsJS(state.probeDiff, false, false);
+        const nIdx = nr.hf > 6 ? 0 : nr.hf > 5 ? 1 : nr.hf > 4 ? 2 : nr.hf > 3 ? 3 : nr.hf > 2 ? 4 : nr.hf > 1 ? 5 : 6;
+        document.getElementById('outProbeDiff').textContent = state.probeDiff.toFixed(2);
+        document.getElementById('s2HfPill').textContent = `hf = ${nr.hf.toFixed(2)}`;
+        document.getElementById('s2SvgSlot').innerHTML = buildRulerAndBarsSVG(state.probeDiff, false, false);
+        document.getElementById('s2TableBody').innerHTML = rows.map((rw, i) => `<tr class="${i === nIdx ? 'is-cur' : ''}"><td><code>${rw[0]}</code></td><td><code>${rw[1]}</code></td><td>${rw[2]}</td></tr>`).join('');
       });
     } else if (s === 3) {
       const f546 = calcWeightsJS(0.78, false, false);
@@ -934,7 +947,7 @@ return half4(half3(gray, gray, gray) * _Color.rgb, 1);</pre>
       const f590 = calcWeightsJS(5.90 / 7, false, false);
       deepBody.innerHTML = `
         <div class="code-focus-bar">
-          <div class="cf-top"><span class="cf-loc">Chapter14-Hatching.shader · L93-L94 &amp; L128-L129</span><code class="cf-code">w0 = <mark>6.0 - hatchFactor</mark>; // 原书 L94 错写 hatchFactor - 5.0</code></div>
+          <div class="cf-top"><span class="cf-loc">原书 Built-in · L93-L94 &amp; L128-L129</span><code class="cf-code">w0 = <mark>6.0 - hatchFactor</mark>; // 原书 L94 错写 hatchFactor - 5.0</code></div>
           <div class="cf-map">右侧紧贴纯白纸底，故先定 <code>whiteWeight = hf - 5.0</code>，再反推 <code>w0 = 1 - (hf - 5.0) = 6.0 - hf</code>。试算 <code>diff=0.78 → hf=5.46</code>：修复后 <code>w0=${f546.w[0].toFixed(2)}, white=${f546.white.toFixed(2)}</code>。</div>
         </div>
         <div class="split-2">
@@ -954,7 +967,7 @@ return half4(half3(gray, gray, gray) * _Color.rgb, 1);</pre>
       const bookMean = 1.0 * state.atten;
       deepBody.innerHTML = `
         <div class="code-focus-bar">
-          <div class="cf-top"><span class="cf-loc">Chapter14-Hatching.shader · L135-L138 vs URP 14 片元</span><code class="cf-code">half diff = saturate(dot(N, L)) <mark>* atten</mark>;</code></div>
+          <div class="cf-top"><span class="cf-loc">原书 Built-in · L135-L138 vs URP 14 片元</span><code class="cf-code">half diff = saturate(dot(N, L)) <mark>* atten</mark>;</code></div>
           <div class="cf-map">同一观察点：迎光面 <code>dot(N, L) = 0.90</code>、<code>_Color = (1,1,1,1)</code>、落进阴影 <code>atten = ${state.atten.toFixed(2)}</code>。</div>
         </div>
         <div class="split-2">
@@ -1035,13 +1048,21 @@ return half4(half3(gray, gray, gray) * _Color.rgb, 1);</pre>
       const dotA = t012[0] * r.w[0] + t012[1] * r.w[1] + t012[2] * r.w[2];
       const dotB = t345[0] * r.w[3] + t345[1] * r.w[4] + t345[2] * r.w[5];
       const packSum = dotA + dotB + r.white;
+      const renderS6Inner = (diffVal) => {
+        const nr = calcWeightsJS(diffVal, false, false);
+        const sSum = t012[0] * nr.w[0] + t012[1] * nr.w[1] + t012[2] * nr.w[2] + t345[0] * nr.w[3] + t345[1] * nr.w[4] + t345[2] * nr.w[5] + nr.white;
+        const dA = t012[0] * nr.w[0] + t012[1] * nr.w[1] + t012[2] * nr.w[2];
+        const dB = t345[0] * nr.w[3] + t345[1] * nr.w[4] + t345[2] * nr.w[5];
+        const pSum = dA + dB + nr.white;
+        return { nr, sSum, dA, dB, pSum };
+      };
       deepBody.innerHTML = `
         <div class="code-focus-bar">
           <div class="cf-top"><span class="cf-loc">进阶优化 · 通道打包等价式</span><code class="cf-code">gray = <mark>dot(hatch012.rgb, hatchWeights0)</mark> + <mark>dot(hatch345.rgb, hatchWeights1)</mark> + whiteWeight;</code></div>
           <div class="cf-map">因纯白 <code>whiteColor = (1,1,1,1) * whiteWeight</code> 三通道都是 <code>1</code>，单亮度通道下退化为 <code>+ whiteWeight</code>。</div>
         </div>
         <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px;">
-          <label class="ctrl">试算亮度 diff <input id="slProbeDiff6" type="range" min="0" max="1" step="0.01" value="${state.probeDiff.toFixed(2)}" /><output>${state.probeDiff.toFixed(2)}</output></label>
+          <label class="ctrl">试算亮度 diff <input id="slProbeDiff6" type="range" min="0" max="1" step="0.01" value="${state.probeDiff.toFixed(2)}" /><output id="outProbeDiff6">${state.probeDiff.toFixed(2)}</output></label>
           <span class="val-pill">像素样例：hatch012=(1.0, 0.8, 0.4) · hatch345=(0.2, 0.1, 0.0)</span>
         </div>
         <div class="split-2">
@@ -1070,17 +1091,23 @@ return half4(half3(gray, gray, gray) * _Color.rgb, 1);</pre>
               <line x1="322" y1="107" x2="366" y2="78" stroke="#34d399" stroke-width="2"/>
               <rect x="366" y="48" width="82" height="50" rx="6" fill="rgba(52,211,153,0.14)" stroke="#34d399" stroke-width="1.5"/>
               <text x="407" y="70" text-anchor="middle" fill="#34d399" font-size="12" font-family="monospace">dot() +</text>
-              <text x="407" y="88" text-anchor="middle" fill="#eceff4" font-size="12" font-family="monospace">${packSum.toFixed(3)}</text>
+              <text x="407" y="88" id="s6SvgResult" text-anchor="middle" fill="#eceff4" font-size="12" font-family="monospace">${packSum.toFixed(3)}</text>
             </svg>
           </div>
-          <div class="code-trace">
+          <div class="code-trace" id="s6TraceBox">
             <div class="trace-row"><span class="trace-ln">6 次</span><code class="trace-code">t0*${r.w[0].toFixed(2)} + t1*${r.w[1].toFixed(2)} + t2*${r.w[2].toFixed(2)} + t3*${r.w[3].toFixed(2)} + t4*${r.w[4].toFixed(2)} + t5*${r.w[5].toFixed(2)} + ${r.white.toFixed(2)}</code><div class="trace-note">逐张采样总和 = <span class="val-pill">${sixSum.toFixed(3)}</span></div></div>
             <div class="trace-row"><span class="trace-ln">2 次</span><code class="trace-code">dot(hatch012, hatchWeights0) = ${dotA.toFixed(3)} · dot(hatch345, hatchWeights1) = ${dotB.toFixed(3)}</code><div class="trace-note">加 <code>whiteWeight=${r.white.toFixed(2)}</code> = <span class="val-pill val-ok">${packSum.toFixed(3)}（完全相等，采样 -67%）</span></div></div>
           </div>
         </div>`;
+      // Update only SVG readout & trace box so the range input stays focused during drag
       document.getElementById('slProbeDiff6').addEventListener('input', (e) => {
         state.probeDiff = Number(e.target.value);
-        renderDeepDive();
+        const { nr, sSum, dA, dB, pSum } = renderS6Inner(state.probeDiff);
+        document.getElementById('outProbeDiff6').textContent = state.probeDiff.toFixed(2);
+        document.getElementById('s6SvgResult').textContent = pSum.toFixed(3);
+        document.getElementById('s6TraceBox').innerHTML = `
+          <div class="trace-row"><span class="trace-ln">6 次</span><code class="trace-code">t0*${nr.w[0].toFixed(2)} + t1*${nr.w[1].toFixed(2)} + t2*${nr.w[2].toFixed(2)} + t3*${nr.w[3].toFixed(2)} + t4*${nr.w[4].toFixed(2)} + t5*${nr.w[5].toFixed(2)} + ${nr.white.toFixed(2)}</code><div class="trace-note">逐张采样总和 = <span class="val-pill">${sSum.toFixed(3)}</span></div></div>
+          <div class="trace-row"><span class="trace-ln">2 次</span><code class="trace-code">dot(hatch012, hatchWeights0) = ${dA.toFixed(3)} · dot(hatch345, hatchWeights1) = ${dB.toFixed(3)}</code><div class="trace-note">加 <code>whiteWeight=${nr.white.toFixed(2)}</code> = <span class="val-pill val-ok">${pSum.toFixed(3)}（完全相等，采样 -67%）</span></div></div>`;
       });
     }
   }

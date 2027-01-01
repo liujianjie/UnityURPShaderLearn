@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>素描风格渲染（Hatching）：3D 通关实验室 · Ch 14.2</title>
+  <title>素描风格渲染（Hatching）：原理精讲与 3D 实验室 · Ch 14.2</title>
   <link rel="stylesheet" href="assets/tutorial-theme.css" />
   <style>
     :root {
@@ -15,8 +15,8 @@
     }
 
     body {
-      font-size: 15px;
-      line-height: 1.72;
+      font-size: 15.5px;
+      line-height: 1.78;
       color: var(--ink-2);
     }
 
@@ -57,8 +57,8 @@
     .back-links a { color: var(--muted); white-space: nowrap; }
     .back-links a:hover { color: var(--ink); }
 
-    /* Compact Hero */
-    .hero { padding: 22px 0 12px; }
+    /* Hero */
+    .hero { padding: 26px 0 10px; }
     .eyebrow {
       font-size: 11.5px;
       font-family: var(--mono);
@@ -67,13 +67,102 @@
       margin-bottom: 6px;
     }
     .hero h1 {
-      font-size: clamp(23px, 3vw, 31px);
-      line-height: 1.25;
+      font-size: clamp(24px, 3.1vw, 33px);
+      line-height: 1.24;
       color: var(--ink);
       font-weight: 800;
+      margin-bottom: 10px;
+    }
+    .hero .lead { font-size: 15.5px; color: var(--ink-2); }
+
+    /* Narrative Story Sections (vivid prose, NOT card stubs) */
+    .story-sec { padding-top: 26px; margin-top: 26px; border-top: 1px solid var(--line); }
+    .story-sec h2 {
+      font-size: clamp(20px, 2.5vw, 25px);
+      color: var(--ink);
+      font-weight: 800;
+      line-height: 1.3;
+      margin-bottom: 12px;
+    }
+    .story-sec h3 {
+      font-size: 16.5px;
+      color: var(--ink);
+      font-weight: 700;
+      margin: 22px 0 8px;
+      padding-left: 10px;
+      border-left: 3px solid var(--accent);
+    }
+    .story-sec p { margin: 10px 0; color: var(--ink-2); }
+    .story-sec strong { color: var(--ink); }
+    .story-sec ul, .story-sec ol { margin: 8px 0 12px; padding-left: 22px; color: var(--ink-2); }
+    .story-sec li { margin: 5px 0; }
+    .ascii-track {
+      background: var(--code-bg);
+      border: 1px solid var(--line-strong);
+      border-radius: var(--r-md);
+      padding: 13px 15px;
+      margin: 14px 0;
+      font-family: var(--mono);
+      font-size: 12.5px;
+      line-height: 1.65;
+      color: var(--ink);
+      overflow-x: auto;
+      white-space: pre;
+    }
+    .story-table-wrap { overflow-x: auto; margin: 12px 0 16px; }
+    .story-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--r-md);
+      overflow: hidden;
+    }
+    .story-table th, .story-table td {
+      padding: 8px 11px;
+      border-bottom: 1px solid var(--line-soft);
+      text-align: left;
+      vertical-align: top;
+    }
+    .story-table th { background: var(--canvas); color: var(--ink); font-weight: 700; }
+    .story-table tr:last-child td { border-bottom: none; }
+    .story-callout {
+      margin: 14px 0;
+      padding: 12px 15px;
+      border-radius: var(--r-md);
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-left: 3px solid var(--ok);
+      font-size: 14px;
+      line-height: 1.68;
+      color: var(--ink-2);
+    }
+    .story-callout.is-warn { border-left-color: var(--warn); background: var(--warn-soft); }
+    .code-snippet {
+      margin: 12px 0 16px;
+      padding: 13px 15px;
+      border-radius: var(--r-md);
+      background: var(--code-bg);
+      border: 1px solid var(--line-strong);
+      font-family: var(--mono);
+      font-size: 12.5px;
+      line-height: 1.65;
+      color: var(--ink);
+      overflow-x: auto;
+      white-space: pre;
+    }
+    .layer-pill {
+      display: inline-block;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--accent-hi);
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-line);
+      padding: 2px 9px;
+      border-radius: 999px;
       margin-bottom: 8px;
     }
-    .hero .lead { font-size: 15px; color: var(--ink-2); }
 
     /* Shared Buttons & Controls */
     .btn-group { display: inline-flex; gap: 5px; flex-wrap: wrap; }
@@ -174,7 +263,7 @@
       pointer-events: none;
     }
 
-    /* Right Story Card (Why -> What -> How) */
+    /* Right Story Card (compact interaction guide beside 3D viewport) */
     .wwh-panel { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
     .wwh-block {
       border-radius: var(--r-md);
@@ -213,13 +302,7 @@
       white-space: pre-wrap;
       word-break: break-word;
     }
-    .wwh-ctrl-row {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 6px;
-      margin-top: 8px;
-    }
+    .wwh-ctrl-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
     .try-hint { font-size: 12.5px; color: var(--muted); margin: 6px 0 0; }
     .try-hint strong { color: var(--ink); }
 
@@ -288,12 +371,7 @@
     .svg-box { background: var(--canvas); border: 1px solid var(--line-soft); border-radius: var(--r-md); padding: 12px; overflow-x: auto; min-width: 0; }
     .svg-box svg { display: block; width: 100%; height: auto; max-width: 100%; }
 
-    .hatch-strip {
-      display: grid;
-      grid-template-columns: repeat(6, minmax(0, 1fr));
-      gap: 8px;
-      margin-top: 8px;
-    }
+    .hatch-strip { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
     .hatch-card {
       background: var(--canvas);
       border: 1px solid var(--line-strong);
@@ -341,7 +419,6 @@
     .mini-table th, .mini-table td { padding: 6px 8px; border-bottom: 1px solid var(--line-soft); text-align: left; }
     .mini-table th { color: var(--ink); font-weight: 600; background: var(--canvas); }
     .mini-table tr.is-cur td { background: var(--accent-soft); color: var(--ink); font-weight: 600; }
-    .mini-table tr.is-bug td { background: var(--danger-soft); color: var(--danger-hi); }
 
     .note-box {
       margin-top: 10px;
@@ -414,9 +491,9 @@
     <div class="nav-wrap">
       <div class="brand">Chapter 14.2 · 素描风格渲染（Hatching）</div>
       <nav class="layer-nav" aria-label="页面跳转">
-        <a href="#dict">前置配图词典</a>
-        <a href="#stage-3d">3D 通关实验室</a>
-        <a href="#deepDiveBox">同步原理展开区</a>
+        <a href="#layer-intuition">一、直觉与故事</a>
+        <a href="#stage-3d">二、3D 实验室</a>
+        <a href="#layer-math">三、数学与 URP 接线</a>
       </nav>
       <div class="back-links">
         <a href="Chapter14-Hatching.md">← 配套笔记与避坑表</a>
@@ -429,14 +506,127 @@
     <!-- Hero -->
     <section class="prose hero">
       <div class="eyebrow">UNITY URP 14 · NPR / REAL-TIME HATCHING</div>
-      <h1>素描风格的渲染：把连续明暗换成 7 档手绘排线</h1>
-      <p class="lead">素描渲染把 <code>0~1</code> 光照亮度拉成 <code>0~7</code> 七档刻度尺，用“1 份纯白纸底 + 6 张从疏到密的铅笔排线图”在相邻两档间此消彼长地接力混合，再套一层背面黑边壳；搬到 URP 14 时把描边和主体内联到白名单双 Pass、把光照权重与阴影衰减搬进片元着色器，才能既保留批处理加速，又让阴影自动画出密排线。</p>
+      <h1>素描风格的渲染：用 6 块铅笔印章画出明暗</h1>
+      <p class="lead">显卡手里没有灰色油漆，只有“往表面盖印章”的本事。先花 1 分钟看懂画师的 <strong>6 块套娃印章 + 7 格交班滑轨</strong> 是怎么被 4 个实际麻烦逼出来的，再去 3D 视口里亲手踩坑修复，最后用短平快 3 处接线搬进 URP 14。</p>
     </section>
 
-    <!-- Collapsible Pre-Dictionary (open by default per learner-profile.md rule) -->
-    <section id="dict" class="lab-wrap" style="margin-top: 4px; margin-bottom: 14px;">
+    <!-- ================================================================ -->
+    <!-- 第一层：生动原理精讲（零公式、零代码，顺着 4 个麻烦讲透全貌）            -->
+    <!-- ================================================================ -->
+    <section id="layer-intuition" class="prose story-sec" style="margin-top: 12px;">
+      <span class="layer-pill">第一层 · 零公式、零代码</span>
+      <h2>一、先从直觉懂全貌：显卡没有灰漆，怎么用铅笔印章画出明暗？</h2>
+      <p>普通 3D 渲染像拿一把<strong>灰色喷枪</strong>喷石膏球——迎光处喷白漆，侧面喷浅灰，背光处喷深灰，颜色是连续涂抹上去的。但真人拿一支 2B 铅笔画石膏球时<strong>手里没有灰色颜料</strong>，笔芯只有黑、画纸只有白，全靠<strong>线条的疏密</strong>让人看出深浅。</p>
+      <p>显卡不可能拿笔一根一根现场画线，它最拿手的是<strong>往物体表面“盖印章”</strong>（读贴图）。整个素描渲染算法，就是顺着下面 <strong>4 个实际麻烦</strong>一步步逼出来的：</p>
+
+      <h3>麻烦 1：硬挑 1 块印章盖上去——裂成一圈圈“拼布接缝”</h3>
+      <p>假设提前刻好 6 块从疏到密的铅笔排线印章（0 号最疏，5 号最密），再加上“啥也不盖留白纸”，一共 <strong>7 个明暗档位</strong>。如果硬挑 1 块盖上去，亮度从 <code>0.51</code> 滑到 <code>0.49</code> 的那一瞬间，1 号疏线突然“啪”切成 2 号密线，球面上会出现一圈圈像地图等高线一样生硬的断层。</p>
+      <p><strong>逼出的解法：把 0 到 1 的亮度拉成一条 7 格滑轨，让相邻两块印章“接力交班”。</strong>每走过 1 格，上一块印章逐渐淡出、下一块逐渐淡入，两块印章的总墨水量永远凑满 100%：</p>
+      <div class="ascii-track" role="img" aria-label="7 格滑轨印章接力示意图">滑轨刻度：  0 -------- 1 -------- 2 -------- 3 -------- 4 -------- 5 -------- 6 -------- 7
+对应印章：  [5号最密]  [4号]      [3号]      [2号]      [1号]      [0号最疏]  [纯白纸]   [纯白纸]
+
+滑块停在 3.5（3 和 4 正中间）：
+  → 2 号印章出 50% 的力 + 1 号印章出 50% 的力（其余 4 块印章全歇着，出 0%）
+滑块往亮推到 3.8：
+  → 2 号印章退到 20%   + 1 号印章加到 80%
+滑块刚跨过 4.0 来到 4.1：
+  → 2 号印章下班（0%），1 号印章占 90%，把接力棒交给刚上场的 0 号印章（10%）</div>
+
+      <p>沿石膏球从最暗背光走到最亮迎光，取 7 个代表亮度点排成表，接力交班一眼看穿：</p>
+      <div class="story-table-wrap">
+        <table class="story-table">
+          <thead><tr><th>球面亮度</th><th>落到哪一格？</th><th>左邻（较密）占比</th><th>右邻（较疏/白纸）占比</th><th>肉眼效果</th></tr></thead>
+          <tbody>
+            <tr><td>最暗 <code>0.00</code></td><td>第 1 格</td><td>5 号 <code>100%</code></td><td>4 号 <code>0%</code></td><td>交叉密排线</td></tr>
+            <tr><td>暗部 <code>0.10</code></td><td>第 1 格</td><td>5 号 <code>30%</code></td><td>4 号 <code>70%</code></td><td>密排线微微透气</td></tr>
+            <tr><td>灰暗 <code>0.27</code></td><td>第 2 格</td><td>4 号 <code>11%</code></td><td>3 号 <code>89%</code></td><td>清晰交叉排线阴影</td></tr>
+            <tr><td>中灰 <code>0.50</code></td><td>第 4 格</td><td>2 号 <code>50%</code></td><td>1 号 <code>50%</code></td><td>中等排线柔和交班</td></tr>
+            <tr><td>偏亮 <code>0.78</code></td><td>第 6 格</td><td>0 号 <code>54%</code></td><td>纯白纸 <code>46%</code></td><td>疏线逐渐让位白纸</td></tr>
+            <tr><td>亮面 <code>0.90</code></td><td>第 7 格</td><td>全部印章 <code>0%</code></td><td>纯白纸 <code>100%</code></td><td>干净留白</td></tr>
+            <tr><td>最亮 <code>1.00</code></td><td>第 7 格</td><td>全部印章 <code>0%</code></td><td>纯白纸 <code>100%</code></td><td>干净留白</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>麻烦 2：两块印章混着盖——为什么线条没有发虚重影？</h3>
+      <p>如果 0 号印章画左斜线、1 号印章画全新一批右斜线，混到 50% + 50% 时两拨线都变半透明灰影，球面就像印花重影一样软绵绵的。</p>
+      <p><strong>逼出的解法：“套娃底稿”。</strong>每一张更暗的印章，都<strong>原封不动保留上一张的全部旧线</strong>，再往空隙里添新线：旧线在两张图上都是纯黑，混起来还是 <strong>100% 实打实的纯黑实线</strong>；新线在浅图上是白纸、在深图上是黑线，往暗处推时会从无到有浮现出来。仓库 6 张 256×256 排线图的实测平均亮度均匀递减：<code>0.882 → 0.735 → 0.588 → 0.436 → 0.284 → 0.132</code>。</p>
+
+      <h3>麻烦 3：最亮处“啥印章也不盖”——为什么反而塌成大黑洞？</h3>
+      <p>滑块冲过刻度 6 时，6 块印章全部休息（占比全给 0%）。但显卡不是在白纸上盖黑章，而是在<strong>纯黑的屏幕</strong>上累加亮度：<code>0 + 0 + 0 + 0 + 0 + 0 = 0</code>——在显卡眼里 0 不是留白，而是<strong>纯黑</strong>！</p>
+      <p><strong>逼出的解法：“补白纸”。</strong>6 块印章用掉的份额加起来离 100% 还差多少，就用纯白纸把剩下的份额补齐。刻度 0 到 5 差额是 0%；5 到 6 补掉剩下的份额；超过 6 直接补满 100% 纯白纸。</p>
+
+      <h3>麻烦 4：光有内部排线——外圈会融进白纸里</h3>
+      <p><strong>逼出的解法：“套大一号的黑气球壳”。</strong>把同一个模型悄悄画两遍：第一遍只留背对你的背面，沿法线往外稍微撑大一丁点涂纯黑；第二遍只画朝向你的正面排线。因为正面离眼睛更近挡住中间黑底，外圈就稳稳镶上了一圈干脆的铅笔轮廓线。</p>
+
+      <div class="story-callout">
+        <strong>看透后的天然局限：</strong>老做法在顶点阶段算印章占比，低模三角形会把不相邻的印章硬混成脏块，阴影也只是把白纸刷成深灰；搬进下面 URP 14 时我们顺手搬进片元解决。另外，模型 UV 拉伸会造成笔触粗细不均，进阶可改屏幕空间 UV 或自定义多级贴图；6 张灰度图也能 3 张一组塞进 2 张彩色图的 R/G/B 通道，省掉三分之二的读取开销。
+      </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- 第二层交互：3D 素描实验室（亲眼验证刚才的 4 个麻烦与 URP 升级）          -->
+    <!-- ================================================================ -->
+    <section id="stage-3d" class="lab-wrap" style="margin-top: 28px;">
+      <div class="prose" style="margin-bottom: 12px;">
+        <span class="layer-pill">交互验证 · 亲手踩坑与一键修复</span>
+        <h2 style="font-size: clamp(20px, 2.5vw, 24px); color: var(--ink); font-weight: 800;">二、3D 素描实验室（6 步坏现场 ↔ 修复）</h2>
+        <p style="font-size: 14px; color: var(--muted); margin-top: 4px;">上面看懂了印章和滑轨，这里把 6 个关键环节逐一搬进可拖转 3D 视口：每步先看坏成什么样，再点修复，下方展开区同步跟着变数字和图。</p>
+      </div>
+      <div class="stage-shell">
+        <div class="nm-stepper">
+          <div class="nm-tabs" id="w3dTabs" role="tablist" aria-label="素描渲染六步通关">
+            <button class="btn is-active" data-w3dstep="1" role="tab" aria-selected="true">1/6 · 6 块印章平铺</button>
+            <button class="btn" data-w3dstep="2" role="tab" aria-selected="false">2/6 · 7 格滑轨交班</button>
+            <button class="btn" data-w3dstep="3" role="tab" aria-selected="false">3/6 · 补白纸与白环 Bug</button>
+            <button class="btn" data-w3dstep="4" role="tab" aria-selected="false">4/6 · 阴影进滑轨</button>
+            <button class="btn" data-w3dstep="5" role="tab" aria-selected="false">5/6 · URP 双 Pass 黑壳</button>
+            <button class="btn" data-w3dstep="6" role="tab" aria-selected="false">6/6 · 2 图打包省采样</button>
+          </div>
+          <div class="nm-nav">
+            <button class="btn" id="w3dPrev" disabled>← 上一步</button>
+            <button class="btn is-active" id="w3dNext">下一步 →</button>
+          </div>
+        </div>
+
+        <div class="stage-grid">
+          <div class="vp-col">
+            <div class="vp-toolbar">
+              <div class="btn-group" role="group" aria-label="切换 3D 模型">
+                <button class="btn is-active" data-model="sphere">圆球</button>
+                <button class="btn" data-model="knot">环面结</button>
+                <button class="btn" data-model="box">低模立方体</button>
+              </div>
+              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                <label class="ctrl">光源方位 <input id="sl3dLightAz" type="range" min="-120" max="120" value="36" /><output id="out3dLightAz">36°</output></label>
+                <label class="ctrl">平铺密度 <input id="sl3dTile" type="range" min="1" max="16" value="8" /><output id="out3dTile">8</output></label>
+              </div>
+            </div>
+            <div class="vp-frame">
+              <div id="hatch3dViewport"></div>
+              <div id="w3dStatusBadge" class="vp-badge is-ok">当前：6 块印章 · _TileFactor = 8</div>
+              <div class="vp-hint">左键拖动旋转 · 滚轮缩放 · 观察黄箭头光源</div>
+            </div>
+          </div>
+          <div id="hatch3dPanel" class="wwh-panel"></div>
+        </div>
+
+        <details class="deep-dive" id="deepDiveBox" open>
+          <summary><span id="ddTitle">本步底层原理与逐行推导（随上方 3D 步骤与控件实时更新）</span><span class="dd-sub" id="ddSub">1/6</span></summary>
+          <div id="hatch3dDeepBody"></div>
+        </details>
+      </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- 第三层：前置配图词典 + 数学原理与 URP 14 短平快三处接线                -->
+    <!-- ================================================================ -->
+    <section id="layer-math" class="prose story-sec">
+      <span class="layer-pill">第二 / 三层 · 数学原理 + 短平快源码收口</span>
+      <h2>三、数学原理、原书小乌龙与 URP 14 核心接线</h2>
+
       <details class="dict" open>
-        <summary>前置配图词典（7 个核心图形学符号与空间概念 · 看熟可折起）</summary>
+        <summary>读公式前先认全：7 个常用 3D 符号配图词典（看熟可折起）</summary>
         <div class="dict-grid">
           <div class="dict-card">
             <h4>1. 模型 / 世界 / 观察空间</h4>
@@ -446,21 +636,19 @@
               <line x1="39" y1="48" x2="55" y2="48" stroke="#f87171" stroke-width="1.5"/>
               <line x1="39" y1="48" x2="39" y2="30" stroke="#34d399" stroke-width="1.5"/>
               <text x="39" y="90" text-anchor="middle" fill="#c2cad6" font-size="11">模型自身</text>
-
               <rect x="81" y="16" width="58" height="62" rx="6" fill="none" stroke="#353e4d"/>
               <circle cx="114" cy="52" r="11" fill="rgba(56,189,248,0.18)" stroke="#38bdf8" stroke-width="1.5"/>
               <circle cx="128" cy="28" r="5" fill="#fbbf24"/>
               <line x1="88" y1="70" x2="132" y2="70" stroke="#828d9e" stroke-width="1.4"/>
               <line x1="88" y1="70" x2="88" y2="24" stroke="#828d9e" stroke-width="1.4"/>
               <text x="110" y="90" text-anchor="middle" fill="#c2cad6" font-size="11">世界大房间</text>
-
               <rect x="152" y="16" width="58" height="62" rx="6" fill="none" stroke="#353e4d"/>
               <polygon points="164,48 176,38 176,58" fill="#60a5fa"/>
               <line x1="176" y1="48" x2="202" y2="48" stroke="#60a5fa" stroke-width="1.4" stroke-dasharray="3 2"/>
               <circle cx="196" cy="48" r="8" fill="rgba(56,189,248,0.18)" stroke="#38bdf8" stroke-width="1.5"/>
               <text x="181" y="90" text-anchor="middle" fill="#c2cad6" font-size="11">相机观察</text>
             </svg>
-            <p>同一个点在“自己手机、大房间、对面朋友视线”里坐标数字不同，但站的是同一处。</p>
+            <p>同一个点在“自己手机、大房间、对面朋友视线”里数字不同，但站的是同一处。</p>
             <div class="dict-ex">posWS = 大房间里的 (x, y, z)</div>
           </div>
 
@@ -478,7 +666,7 @@
               <line x1="152" y1="86" x2="110" y2="86" stroke="#f87171" stroke-width="1.2" stroke-dasharray="3 2"/>
               <text x="154" y="88" fill="#f87171" font-size="11" font-family="monospace">120°:-0.5</text>
             </svg>
-            <p>直角三角形里 <code>cosθ = 邻边÷斜边</code>；超 <code>90°</code> 垂足落 <code>N</code> 反向延长线故为负。</p>
+            <p>直角三角形里 <code>cosθ = 邻边÷斜边</code>；超 <code>90°</code> 垂足落反向延长线故为负。</p>
             <div class="dict-ex">0°→1.0 · 60°→0.5 · 90°→0 · 120°→-0.5</div>
           </div>
 
@@ -531,7 +719,7 @@
               <text x="66" y="71" text-anchor="middle" fill="#ffffff" font-size="11" font-family="monospace">w0 = 0.54</text>
               <text x="163" y="71" text-anchor="middle" fill="#0c0e12" font-size="11" font-family="monospace">白底 0.46</text>
             </svg>
-            <p>整杯饮料总容量永远是 <code>1.0</code>，排线倒了 <code>0.54</code> 就补 <code>0.46</code> 白底。</p>
+            <p>整杯饮料总容量永远是 <code>1.0</code>，印章倒了 <code>0.54</code> 就补 <code>0.46</code> 白纸。</p>
             <div class="dict-ex">hf = 5.46 → 0.54 + 0.46 = 1.00</div>
           </div>
 
@@ -561,70 +749,36 @@
               <text x="134" y="78" fill="#828d9e" font-size="10">留小正球正面</text>
               <text x="94" y="88" text-anchor="middle" fill="#c2cad6" font-size="10">对调 Cull → 外扩黑正面更近盖死</text>
             </svg>
-            <p>大黑壳扔掉正面、正球扔掉背面；正中重叠区被正球挡住，外圈露一圈黑边。</p>
+            <p>大黑壳扔正面、正球扔背面；中间被正球挡住，外圈露一圈黑边。</p>
             <div class="dict-ex">_Outline = 0.005（沿法线外扩）</div>
           </div>
         </div>
       </details>
-    </section>
 
-    <!-- Main 3D Stage -->
-    <section id="stage-3d" class="lab-wrap" style="margin-top: 8px;">
-      <div class="stage-shell">
-        <div class="nm-stepper">
-          <div class="nm-tabs" id="w3dTabs" role="tablist" aria-label="素描渲染六步通关">
-            <button class="btn is-active" data-w3dstep="1" role="tab" aria-selected="true">1/6 · 6 级排线平铺</button>
-            <button class="btn" data-w3dstep="2" role="tab" aria-selected="false">2/6 · 7 档接力混合</button>
-            <button class="btn" data-w3dstep="3" role="tab" aria-selected="false">3/6 · 纯白与原书 Bug</button>
-            <button class="btn" data-w3dstep="4" role="tab" aria-selected="false">4/6 · 阴影乘入位置</button>
-            <button class="btn" data-w3dstep="5" role="tab" aria-selected="false">5/6 · URP 双 Pass 描边</button>
-            <button class="btn" data-w3dstep="6" role="tab" aria-selected="false">6/6 · 2 图 RGB 打包</button>
-          </div>
-          <div class="nm-nav">
-            <button class="btn" id="w3dPrev" disabled>← 上一步</button>
-            <button class="btn is-active" id="w3dNext">下一步 →</button>
-          </div>
-        </div>
+      <h3>原书 <code>L93-L94</code> 反转小乌龙（改 1 个式子就修好）</h3>
+      <p>滑轨 <code>5 ~ 6</code> 这格左边是 <strong>0 号印章</strong>、右边是<strong>纯白纸</strong>，越靠近 6（越亮）应该印章越少、白纸越多。原书顺手照搬下方惯性写成了 <code>hatchFactor - 5.0</code>——结果 <code>5.90</code> 时印章飙到 <code>90%</code>（均亮掉到 <code>0.894</code>），退到 <code>5.10</code> 时印章反跌到 <code>10%</code>（均亮飙到 <code>0.988</code>），高光外圈多出一圈白环。正确做法是先定纯白 <code>white = hf - 5.0</code>，再反推出 <strong><code>w0 = 6.0 - hf</code></strong>。</p>
 
-        <div class="stage-grid">
-          <!-- Left: Live Three.js WebGL Viewport -->
-          <div class="vp-col">
-            <div class="vp-toolbar">
-              <div class="btn-group" role="group" aria-label="切换 3D 模型">
-                <button class="btn is-active" data-model="sphere">圆球</button>
-                <button class="btn" data-model="knot">环面结</button>
-                <button class="btn" data-model="box">低模立方体</button>
-              </div>
-              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-                <label class="ctrl">光源方位 <input id="sl3dLightAz" type="range" min="-120" max="120" value="36" /><output id="out3dLightAz">36°</output></label>
-                <label class="ctrl">平铺密度 <input id="sl3dTile" type="range" min="1" max="16" value="8" /><output id="out3dTile">8</output></label>
-              </div>
-            </div>
-            <div class="vp-frame">
-              <div id="hatch3dViewport"></div>
-              <div id="w3dStatusBadge" class="vp-badge is-ok">当前：6 级排线 · _TileFactor = 8</div>
-              <div class="vp-hint">左键拖动旋转 · 滚轮缩放 · 观察黄箭头光源</div>
-            </div>
-          </div>
+      <h3>搬进 URP 14 的 3 处短平快接线</h3>
+      <ol>
+        <li><strong>换新工牌，不然只剩黑剪影：</strong>把 <code>ForwardBase</code> 换成描边 <code>SRPDefaultUnlit</code> + 主体 <code>UniversalForward</code>。</li>
+        <li><strong>别借隔壁描边，自己内联：</strong>同一份 Shader 的所有 Pass 须共享 <code>CBUFFER_START(UnityPerMaterial)</code>，避免 <code>UsePass</code> 退出 SRP Batcher。</li>
+        <li><strong>先乘阴影再查 7 格滑轨：</strong>片元用 <code>GetMainLight</code> 算 <code>diff = saturate(dot(N, L)) * atten</code>，阴影里自动长出密排线（如 <code>0.90×0.30=0.27 → hf=1.89</code>）。</li>
+      </ol>
+      <pre class="code-snippet">// 原书（顶点算、5~6 写反、阴影乘在最后变死灰）
+o.hatchWeights0.x = hatchFactor - 5.0;                       // L94：写反了
+return fixed4(hatchColor.rgb * _Color.rgb * atten, 1.0);     // L138：白纸变灰块
 
-          <!-- Right: Dynamic Why -> What -> How Card -->
-          <div id="hatch3dPanel" class="wwh-panel"></div>
-        </div>
-
-        <!-- Synced Deep-Dive Principle Drawer -->
-        <details class="deep-dive" id="deepDiveBox" open>
-          <summary><span id="ddTitle">本步底层原理与逐行推导（随上方 3D 步骤与控件实时更新）</span><span class="dd-sub" id="ddSub">1/6</span></summary>
-          <div id="hatch3dDeepBody"></div>
-        </details>
-      </div>
+// URP 14（片元算、阴影先压亮度、5~6 改顺、共享 UnityPerMaterial）
+half diff = saturate(dot(normalWS, normalize(mainLight.direction))) * atten;
+// else if (hatchFactor &gt; 5.0) { w0.x = 6.0 - hatchFactor; }</pre>
     </section>
 
     <div class="prose footer-note">
-      需要查看完整的 URP 14 Shader 源码（含共享 <code>UnityPerMaterial</code> 与额外阴影/深度 Pass）以及 7 条迁移避坑清单，请直接阅读配套笔记：<a href="Chapter14-Hatching.md">Chapter14-Hatching.md</a>。
+      需要查看完整的 URP 14 内联 Pass 模板（含阴影/深度通道）与 7 条迁移避坑清单，请直接阅读配套笔记：<a href="Chapter14-Hatching.md">Chapter14-Hatching.md</a>。
     </div>
   </main>
 
   <script src="assets/three-shadowlab.js"></script>
-  <script src="assets/chapter14-hatching-3d.js?v=2"></script>
+  <script src="assets/chapter14-hatching-3d.js?v=6"></script>
 </body>
 </html>
