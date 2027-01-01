@@ -642,6 +642,178 @@
       .rt-grid { grid-template-columns: 1fr; }
       .steps { grid-template-columns: 1fr; }
     }
+
+    /* Sand-pile intuition & 7-cell interactive slice */
+    .sand-section {
+      padding: 28px 0 48px;
+      border-top: 2px solid var(--line);
+    }
+    .sand-eyebrow {
+      color: var(--accent);
+      font: 700 12px var(--mono);
+      letter-spacing: .06em;
+      margin-bottom: 6px;
+    }
+    .sand-section h2 {
+      font-family: var(--serif);
+      font-size: clamp(22px, 2.7vw, 30px);
+      line-height: 1.25;
+      color: var(--ink);
+      margin-bottom: 10px;
+    }
+    .sand-story {
+      max-width: 72em;
+      font-size: 14.5px;
+      line-height: 1.72;
+      color: var(--ink);
+      margin-bottom: 14px;
+    }
+    .sand-story p { margin: 8px 0; }
+    .sand-lab {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 18px;
+      box-shadow: 0 8px 22px rgba(15, 46, 42, .07);
+    }
+    .sand-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-bottom: 12px;
+      margin-bottom: 14px;
+      border-bottom: 1px solid var(--line);
+    }
+    .sand-presets { display: flex; flex-wrap: wrap; gap: 6px; }
+    .sand-btn {
+      padding: 6px 11px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: var(--paper);
+      color: var(--ink);
+      font-size: 12.5px;
+      font-weight: 600;
+    }
+    .sand-btn:hover { background: #e3e7d8; }
+    .sand-btn[aria-pressed="true"] {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .sand-hint { font-size: 12.5px; color: var(--muted); }
+    .sand-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+      gap: 16px;
+      align-items: start;
+    }
+    .sand-grid > *, .sand-origin > * { min-width: 0; }
+    .sand-svg-wrap {
+      background: var(--sea);
+      border-radius: 8px;
+      padding: 12px;
+      color: #eaf5ee;
+      overflow-x: auto;
+      min-width: 0;
+    }
+    .sand-svg-wrap svg { display: block; width: 100%; height: auto; }
+    .sand-table-wrap { overflow-x: auto; }
+    .sand-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: var(--mono);
+      font-size: 12.5px;
+      background: #fffdf7;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      overflow: hidden;
+    }
+    .sand-table th, .sand-table td {
+      padding: 7px 6px;
+      text-align: center;
+      border-bottom: 1px solid #e3e1d6;
+      border-right: 1px solid #edeae0;
+      font-variant-numeric: tabular-nums;
+    }
+    .sand-table th:first-child, .sand-table td:first-child {
+      text-align: left;
+      padding-left: 10px;
+      font-family: var(--sans);
+      font-weight: 700;
+      color: var(--ink);
+      white-space: nowrap;
+    }
+    .sand-table th button {
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--ink);
+      font-family: var(--mono);
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+    .sand-table th button:hover { background: #e3e7d8; }
+    .sand-table th button.is-sel {
+      background: var(--accent);
+      color: #fff;
+    }
+    .sand-table td.in-win { background: rgba(33, 97, 80, .10); }
+    .sand-table td.is-sel {
+      background: rgba(255, 208, 122, .38);
+      font-weight: 700;
+      color: var(--ink);
+    }
+    .sand-calc {
+      margin-top: 12px;
+      padding: 11px 13px;
+      border-radius: 6px;
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-left: 3px solid var(--accent);
+      font-size: 13px;
+      line-height: 1.65;
+    }
+    .sand-calc code { font-size: 12.5px; color: var(--ink); }
+    .sand-origin {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 16px;
+      margin-top: 18px;
+    }
+    .sand-card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 15px 16px;
+      font-size: 13.5px;
+      line-height: 1.68;
+    }
+    .sand-card h3 { font-size: 14.5px; color: var(--ink); margin-bottom: 8px; }
+    .sand-card pre {
+      margin-top: 8px;
+      padding: 10px 12px;
+      border-radius: 6px;
+      background: var(--sea);
+      color: #eaf5ee;
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 1.55;
+      overflow-x: auto;
+    }
+    .sand-limit {
+      margin-top: 14px;
+      padding: 10px 14px;
+      border-radius: 6px;
+      background: #efeade;
+      border-left: 3px solid #b45b24;
+      font-size: 13.5px;
+      color: var(--ink);
+    }
+    @media (max-width: 980px) {
+      .sand-grid, .sand-origin { grid-template-columns: 1fr; }
+    }
   </style>
 </head>
 <body>
@@ -649,6 +821,7 @@
     <div class="frame">
       <a href="README.md">← Shader 学习笔记索引</a>
       <nav class="top-links">
+        <a href="#sand-principle">沙堆摊平原理</a>
         <a href="Chapter12-GaussianBlur.md">12.4 文字笔记</a>
         <a href="Chapter12-PostProcessingFramework.md">URP 后处理框架</a>
       </nav>
@@ -1023,6 +1196,62 @@
       </div>
     </aside>
   </main>
+
+  <section class="frame sand-section" id="sand-principle">
+    <div class="sand-eyebrow">第一层直觉 → 7 格切片实算 → 常数身世与核心源码</div>
+    <h2>五次采样为什么能让硬边变柔？把亮度想成一排“沙堆”</h2>
+    <div class="sand-story">
+      <p>12.3 的 Sobel 边缘检测是在找地形里哪里有<strong>陡崖</strong>；高斯模糊做的恰好相反——<strong>把每一格像素想成一堆沙子的高度</strong>，让每一堆沙子按远近距离往两边分摊高度：<strong>自己留最多（40.26%），紧挨的左右邻居各分 24.42%，再外一格各分 5.45%</strong>。</p>
+      <p>关键在于五份比例加起来正好等于 <strong>100%</strong>（<code>0.0545 + 0.2442 + 0.4026 + 0.2442 + 0.0545 = 1</code>）：一整片同色平地摊完还是原来的高度，不会变亮也不会变暗；唯独左边 <code>0</code>（黑）、右边 <code>1</code>（白）一刀切的陡坎，高沙堆的沙子滚向低处后，硬邦邦的边界就会被抹成温柔斜坡。</p>
+    </div>
+
+    <div class="sand-lab">
+      <div class="sand-toolbar">
+        <div class="sand-presets" role="group" aria-label="沙堆切片预设">
+          <button type="button" class="sand-btn" data-sand-preset="vertical" aria-pressed="true">竖直黑白边 [0,0,0,1,1,1,1]</button>
+          <button type="button" class="sand-btn" data-sand-preset="horizontal" aria-pressed="false">水平黑白边（竖切 7 格）</button>
+          <button type="button" class="sand-btn" data-sand-preset="impulse" aria-pressed="false">孤立竖线沙丘 [0,0,0,1,0,0,0]</button>
+        </div>
+        <span class="sand-hint">试试切换预设，再点击表格表头 <strong>1~7</strong> 查看那一格的 5 邻居摊平算式</span>
+      </div>
+
+      <div class="sand-grid">
+        <div class="sand-svg-wrap" id="sand-svg-box"></div>
+        <div>
+          <div class="sand-table-wrap">
+            <table class="sand-table" id="sand-table">
+              <thead id="sand-thead"></thead>
+              <tbody id="sand-tbody"></tbody>
+            </table>
+          </div>
+          <div class="sand-calc" id="sand-calc"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="sand-origin">
+      <div class="sand-card">
+        <h3>三个神秘小数（0.4026 / 0.2442 / 0.0545）怎么来的？</h3>
+        <p>先在宽度参数 <code>σ = 1</code> 的高斯钟形曲线上取距离中心 <code>0、1、2</code> 格的高度 <code>1、0.6065、0.1353</code>，再除以 5 份总和 <code>2.4836</code>（归一化），得到 <code>0.4026、0.2442、0.0545</code>（相加恒为 <strong>1</strong>）。</p>
+        <p style="margin-top:8px;"><strong>为什么先竖后横拆两遍？</strong> 一次直接扫 <code>5×5</code> 要读 <strong>25 个邻居</strong>；先上下读 5 格、再左右读 5 格，只需 <strong>10 次采样</strong>，而横向读到的 5 个点各自已经混进了上下 5 个样本，覆盖范围完全一样。</p>
+      </div>
+      <div class="sand-card">
+        <h3>核心源码（Chapter12-GaussianBlur.shader · L23-L43）</h3>
+        <pre>half4 Blur5(float2 uv, float2 delta) {
+    half4 color = ReadColor(uv) * 0.4026h;
+    color += (ReadColor(uv - delta) + ReadColor(uv + delta)) * 0.2442h;
+    color += (ReadColor(uv - 2 * delta) + ReadColor(uv + 2 * delta)) * 0.0545h;
+    return color;
+}
+// Pass 0 (上下): delta = float2(0, _BlitTexture_TexelSize.y * _Chapter12BlurSize)
+// Pass 1 (左右): delta = float2(_BlitTexture_TexelSize.x * _Chapter12BlurSize, 0)</pre>
+      </div>
+    </div>
+
+    <div class="sand-limit">
+      <strong>看透本质后的天然局限：</strong>这堆“沙子”只管远近距离，不管前后景——清晰前景和远处背景会被一起摊糊，产生边缘渗色。想只虚化背景不糊人物，进阶需结合深度或法线改用<strong>双边滤波</strong>或<strong>景深散景</strong>。
+    </div>
+  </section>
 
   <script>
     (function () {
@@ -1897,6 +2126,139 @@ ${key === 'pass0' ? '<span class="code-hi">// Pass 0: d = float2(0, _BlitTexture
 
       // Initial render
       render();
+    })();
+
+    // Sand-pile 7-cell interactive slice (exact numbers matching Docs/Chapter12-GaussianBlur.md)
+    (function () {
+      const W = [0.0545, 0.2442, 0.4026, 0.2442, 0.0545];
+      const PRESETS = {
+        vertical: {
+          label: '竖直边界（从左往右横切 7 格）',
+          input: [0, 0, 0, 1, 1, 1, 1],
+          pass0: [0, 0, 0, 1, 1, 1, 1],
+          pass1: [0, 0.0545, 0.2987, 0.7013, 0.9455, 1, 1],
+          activePass: 1,
+          defaultCell: 2, // 1-based #3
+          note: '竖直边界上每列上下全是同色，只跑 <strong>Pass 0 上下取样</strong>纹丝不动；必须再跑 <strong>Pass 1 左右取样</strong>，硬边才摊出灰坡。'
+        },
+        horizontal: {
+          label: '水平边界（从上往下竖切 7 格）',
+          input: [0, 0, 0, 1, 1, 1, 1],
+          pass0: [0, 0.0545, 0.2987, 0.7013, 0.9455, 1, 1],
+          pass1: [0, 0.0545, 0.2987, 0.7013, 0.9455, 1, 1],
+          activePass: 0,
+          defaultCell: 2,
+          note: '换成水平边界，<strong>Pass 0 上下取样</strong>这一遍就直接把陡坎摊柔了；随后的 <strong>Pass 1 左右取样</strong>沿同色行滑动，数值保持不变。'
+        },
+        impulse: {
+          label: '孤立竖线沙丘（整列同色，单遍左右摊平）',
+          input: [0, 0, 0, 1, 0, 0, 0],
+          pass0: [0, 0, 0, 1, 0, 0, 0],
+          pass1: [0, 0.0545, 0.2442, 0.4026, 0.2442, 0.0545, 0],
+          activePass: 1,
+          defaultCell: 3, // 1-based #4
+          note: '设想画面中有一条整列同色的<strong>竖直细亮线</strong>（故 Pass 0 上下取样不变），经过 Pass 1 左右一摊正好铺成标准钟形小丘 <code>[0.0545, 0.2442, 0.4026, 0.2442, 0.0545]</code>（若是孤立二维单点，Pass 0 后中心已先降为 0.4026）。'
+        }
+      };
+
+      const svgBox = document.getElementById('sand-svg-box');
+      const thead = document.getElementById('sand-thead');
+      const tbody = document.getElementById('sand-tbody');
+      const calcBox = document.getElementById('sand-calc');
+      const presetBtns = Array.from(document.querySelectorAll('[data-sand-preset]'));
+      if (!svgBox || !thead || !tbody || !calcBox) return;
+
+      let curKey = 'vertical';
+      let selIdx = PRESETS.vertical.defaultCell;
+
+      const fmt = (v) => (v === 0 ? '0' : v === 1 ? '1' : v.toFixed(4));
+      const padSample = (arr, i) => (i < 0 ? arr[0] : i >= arr.length ? arr[arr.length - 1] : arr[i]);
+
+      function renderSand() {
+        const p = PRESETS[curKey];
+        const srcForActive = p.activePass === 0 ? p.input : p.pass0;
+        const dstForActive = p.activePass === 0 ? p.pass0 : p.pass1;
+        const winStart = selIdx - 2;
+        const winEnd = selIdx + 2;
+
+        // 1. SVG bar chart
+        const bw = 46, gap = 14, ox = 48, baseY = 180, maxH = 114;
+        let bars = '';
+        for (let i = 0; i < 7; i++) {
+          const x = ox + i * (bw + gap);
+          const inH = p.input[i] * maxH;
+          const outH = p.pass1[i] * maxH;
+          const inWin = i >= winStart && i <= winEnd;
+          const isSel = i === selIdx;
+
+          if (inWin) {
+            bars += `<rect x="${x - 4}" y="38" width="${bw + 8}" height="162" rx="5" fill="${isSel ? 'rgba(255,208,122,0.16)' : 'rgba(102,203,255,0.08)'}" stroke="${isSel ? '#ffd07a' : 'rgba(102,203,255,0.32)'}" stroke-width="${isSel ? '1.6' : '1'}"/>`;
+          }
+          // Input A dashed ghost bar
+          if (inH > 0) {
+            bars += `<rect x="${x}" y="${(baseY - inH).toFixed(1)}" width="${bw}" height="${inH.toFixed(1)}" rx="3" fill="none" stroke="#9fb8b0" stroke-width="1.4" stroke-dasharray="4 3"/>`;
+          }
+          // Final A solid sand bar
+          if (outH > 0.5) {
+            bars += `<rect x="${x + 4}" y="${(baseY - outH).toFixed(1)}" width="${bw - 8}" height="${outH.toFixed(1)}" rx="3" fill="${isSel ? '#ffd07a' : '#63e6b8'}" fill-opacity="0.9"/>`;
+          }
+          const lblY = (baseY - Math.max(outH, inH) - 8).toFixed(1);
+          bars += `<text x="${x + bw / 2}" y="195" text-anchor="middle" fill="${isSel ? '#ffd07a' : '#cfe2dc'}" font-size="11" font-family="monospace">#${i + 1}</text>`;
+          bars += `<text x="${x + bw / 2}" y="${lblY}" text-anchor="middle" fill="${isSel ? '#ffd07a' : '#eaf5ee'}" font-size="10.5" font-family="monospace">${fmt(p.pass1[i])}</text>`;
+        }
+
+        svgBox.innerHTML = `
+          <svg viewBox="0 0 490 212" aria-label="7 格沙堆摊平高度对比图">
+            <text x="16" y="20" fill="#eaf5ee" font-size="12" font-weight="700">${p.label}</text>
+            <text x="304" y="20" fill="#9fb8b0" font-size="10.5" font-family="monospace">- - 输入 A</text>
+            <text x="380" y="20" fill="#63e6b8" font-size="10.5" font-family="monospace">■ 摊平后 A</text>
+            <line x1="36" y1="${baseY}" x2="468" y2="${baseY}" stroke="#4e756c" stroke-width="1.5"/>
+            <text x="28" y="${baseY + 4}" text-anchor="end" fill="#9fb8b0" font-size="10.5" font-family="monospace">0</text>
+            <line x1="36" y1="${baseY - maxH}" x2="468" y2="${baseY - maxH}" stroke="#274f48" stroke-dasharray="3 3"/>
+            <text x="28" y="${baseY - maxH + 4}" text-anchor="end" fill="#9fb8b0" font-size="10.5" font-family="monospace">1</text>
+            ${bars}
+          </svg>`;
+
+        // 2. Clickable 3-row 7-col table
+        thead.innerHTML = `<tr><th>从左数 / 行</th>${[0,1,2,3,4,5,6].map(i =>
+          `<th><button type="button" data-sand-cell="${i}" class="${i === selIdx ? 'is-sel' : ''}">${i + 1}</button></th>`
+        ).join('')}</tr>`;
+        thead.querySelectorAll('[data-sand-cell]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            selIdx = Number(btn.dataset.sandCell);
+            renderSand();
+          });
+        });
+
+        const rowHtml = (label, arr, highlightWin) => `<tr><td>${label}</td>${arr.map((v, i) => {
+          const cls = i === selIdx ? 'is-sel' : (highlightWin && i >= winStart && i <= winEnd ? 'in-win' : '');
+          return `<td class="${cls}">${fmt(v)}</td>`;
+        }).join('')}</tr>`;
+
+        tbody.innerHTML =
+          rowHtml('输入 A', p.input, p.activePass === 0) +
+          rowHtml('上下取样后 B', p.pass0, p.activePass === 1) +
+          rowHtml('左右取样后 A', p.pass1, false);
+
+        // 3. Live weighted sum breakdown
+        const samples = [-2, -1, 0, 1, 2].map(d => padSample(srcForActive, selIdx + d));
+        const terms = samples.map((sv, idx) => `${fmt(sv)}×${W[idx]}`).join(' + ');
+        calcBox.innerHTML = `
+          <div><strong>当前选中第 ${selIdx + 1} 格</strong>（${p.activePass === 0 ? 'Pass 0 上下取样' : 'Pass 1 左右取样'}，5 格窗口 = <code>[${samples.map(fmt).join(', ')}]</code>）：</div>
+          <div style="margin-top:4px;"><code>${terms} = <strong>${fmt(dstForActive[selIdx])}</strong></code></div>
+          <div style="margin-top:6px;color:var(--muted);">${p.note}</div>`;
+      }
+
+      presetBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          curKey = btn.dataset.sandPreset;
+          selIdx = PRESETS[curKey].defaultCell;
+          presetBtns.forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+          renderSand();
+        });
+      });
+
+      renderSand();
     })();
   </script>
 </body>
