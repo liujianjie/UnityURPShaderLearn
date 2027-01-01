@@ -11,7 +11,8 @@ description: 三端同源讲透 Shader/URP/图形学底层原理（对话回答�
 
 - **双向禁令**：
   - 严禁把网页实验台的“3 行卡片提纲 + 术语摘要”反向传染进对话回答或 `.md`；
-  - 严禁让 `.html` 退化成只剩几张摘要卡片和词典、丢掉生动的原理精讲段落与具体数字举例表。
+  - 严禁让 `.html` 走向两个极端——既不做“满屏破坏反例 + 截碎代码 + 3 个 3D 塞爆”，也不砍掉“现实形象映射 + 干净 3D/2D 成品全貌 + 步内可调数值滑块”。
+- **零原书信息不对称（硬红线）**：默认读者**不看《Unity Shader 入门精要》原书或 Built-in 原文**。对话讲解与 `Docs/*.html` 一律只围绕当前仓库这一份真实可运行的 URP Shader/C# 源码展开，**严禁**穿插“原书 Lxx 写反 / 相比原文 Built-in 改了…… / UsePass 退出 SRP Batcher”等默认读者有原文上下文的对比（仅当用户主动追问原书时才回答）；当前源码的关键写法直接从正面讲清原因，与核心算法无关的工程杂项不塞进 HTML（连一笔带过的半截折叠条也不要），统一留在配套 `Docs/*.md`。
 - **知识基线单源**：学习者已掌握与易忘清单统一复用 [references/learner-profile.md](references/learner-profile.md)。
 
 ## 三端按需路由（单入口分派）
@@ -20,7 +21,7 @@ description: 三端同源讲透 Shader/URP/图形学底层原理（对话回答�
 | --- | --- |
 | 对话讲解原理（回答“为什么有此效果 / 中间过程是什么”） | 直接按下方「由浅入深三层法」作答（前半段生动讲透，后半段短平快） |
 | 沉淀或更新 `Docs/*.md` 笔记 | 按 [references/study-notes-archiving.md](references/study-notes-archiving.md) 归档，完整保留生动类比、举例表格、数学推导、源码与 URP 避坑表 |
-| 新建或大改 `Docs/*.html` 交互教程 | 按 [references/html-workflow.md](references/html-workflow.md) 执行零人工 3 阶段闭环（分镜 → 闭卷考 → 编码 + 审计 + 独立打分），确保正文同样完整落地生动类比与数字举例表 |
+| 新建或大改 `Docs/*.html` 交互教程 | 按 [references/html-workflow.md](references/html-workflow.md) 执行「黄金平衡双段骨架」：顶部全景区（解决什么问题 + 现实形象映射 + 干净 3D/2D 全貌）+ 下方顺真实代码 Walkthrough（连续代码高亮 + 步内可拖数值滑块 + 本步图示） |
 | 用户说“教我 / 带我学 / 考考我” | 转读 [../socratic-tutor/SKILL.md](../socratic-tutor/SKILL.md) |
 
 ## 由浅入深三层法（难度单调递增、严禁穿插）

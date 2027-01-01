@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>素描风格渲染（Hatching）：顺代码单像素 walkthrough · Ch 14.2</title>
+  <title>素描风格渲染（Hatching）：全貌直觉与顺代码逐行实验 · Ch 14.2</title>
   <link rel="stylesheet" href="assets/tutorial-theme.css" />
   <style>
     :root {
@@ -45,8 +45,18 @@
     .back-links a { color: var(--muted); white-space: nowrap; }
     .back-links a:hover { color: var(--ink); }
 
-    /* Hero */
-    .hero { padding: 24px 0 14px; }
+    /* Top Overview Band (Problem + Real-World Metaphor + Clean 3D Whole Picture) */
+    .overview {
+      margin: 22px 0 16px;
+      padding: 18px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--r-lg);
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.95fr);
+      gap: 18px;
+      align-items: center;
+    }
     .eyebrow {
       font-family: var(--mono);
       font-size: 11.5px;
@@ -54,46 +64,124 @@
       color: var(--accent-hi);
       margin-bottom: 6px;
     }
-    .hero h1 {
-      font-size: clamp(24px, 3.1vw, 34px);
+    .overview h1 {
+      font-size: clamp(23px, 2.8vw, 31px);
       line-height: 1.24;
       color: var(--ink);
       font-weight: 800;
       margin-bottom: 10px;
     }
-    .hero .lead {
-      max-width: 78ch;
-      font-size: 15px;
+    .ov-block {
+      margin: 10px 0;
+      padding: 10px 12px;
+      border-radius: var(--r-md);
+      background: var(--surface-2);
+      border: 1px solid var(--line-soft);
+      font-size: 14px;
+      line-height: 1.65;
       color: var(--ink-2);
     }
-    .hero .lead strong { color: var(--ink); }
-    .anchor-strip {
+    .ov-block.is-metaphor { border-left: 3px solid var(--accent); }
+    .ov-block strong { color: var(--ink); }
+    .ov-tag {
+      display: inline-block;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--accent-hi);
+      margin-right: 6px;
+    }
+    .ov-slice {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: var(--r-sm);
+      background: var(--code-bg);
+      border: 1px solid var(--line-strong);
+      font-family: var(--mono);
+      font-size: 11.5px;
+      line-height: 1.55;
+      color: var(--ink);
+      overflow-x: auto;
+      white-space: pre;
+    }
+
+    /* Clean 3D Overview Card */
+    .ov-3d-col { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+    .ov-3d-frame {
+      position: relative;
+      width: 100%;
+      height: 290px;
+      border-radius: var(--r-md);
+      overflow: hidden;
+      border: 1px solid var(--line-strong);
+      background: var(--canvas);
+    }
+    #overviewThreeMount { width: 100%; height: 100%; cursor: grab; }
+    #overviewThreeMount:active { cursor: grabbing; }
+    .ov-3d-ctrl {
       display: flex;
       flex-wrap: wrap;
-      gap: 8px 16px;
-      margin-top: 12px;
-      padding: 9px 13px;
-      border: 1px solid var(--line);
-      border-radius: var(--r-md);
-      background: var(--surface);
-      font-size: 12.5px;
-      color: var(--muted);
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px 12px;
+      padding: 8px 10px;
+      border-radius: var(--r-sm);
+      background: var(--surface-2);
+      border: 1px solid var(--line-soft);
+      font-size: 12px;
     }
-    .anchor-strip code { color: var(--ink); font-size: 12px; }
 
-    /* Prerequisite Dict (#dict) */
+    /* Shared Buttons & Controls */
+    .btn-group { display: inline-flex; gap: 5px; flex-wrap: wrap; }
+    .btn {
+      font-size: 12px;
+      padding: 5px 10px;
+      border-radius: var(--r-sm);
+      border: 1px solid var(--line-strong);
+      background: var(--surface);
+      color: var(--ink-2);
+      transition: background 0.12s, border-color 0.12s, color 0.12s;
+    }
+    .btn:hover { background: var(--surface-hover); color: var(--ink); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn.is-active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+      font-weight: 600;
+    }
+    .btn-warn.is-active { background: var(--warn); border-color: var(--warn); color: #091315; }
+    .btn-ok.is-active { background: var(--ok); border-color: var(--ok); color: #091315; }
+    .ctrl-inline {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      color: var(--ink-2);
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .ctrl-inline input[type="range"] { width: 112px; accent-color: var(--accent); }
+    .ctrl-inline output {
+      min-width: 40px;
+      text-align: right;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--accent-hi);
+    }
+
+    /* Prerequisite Dict (#dict — collapsed by default, auto-opens on #dict hash) */
     details.dict {
-      margin: 14px 0 18px;
+      margin: 0 0 14px;
       background: var(--surface);
       border: 1px solid var(--line);
       border-radius: var(--r-md);
-      padding: 12px 16px;
+      padding: 10px 15px;
     }
     details.dict > summary {
       cursor: pointer;
       color: var(--ink);
       font-weight: 700;
-      font-size: 14px;
+      font-size: 13.5px;
       list-style: none;
       display: flex;
       align-items: center;
@@ -169,12 +257,7 @@
       color: var(--ink);
       font-weight: 700;
     }
-    .steps .sn {
-      font-family: var(--mono);
-      font-size: 10.5px;
-      color: var(--accent-hi);
-      opacity: 0.9;
-    }
+    .steps .sn { font-family: var(--mono); font-size: 10.5px; color: var(--accent-hi); }
 
     /* Main Card */
     .card.stage-panel {
@@ -190,7 +273,7 @@
       justify-content: space-between;
       gap: 8px 16px;
       padding-bottom: 12px;
-      margin-bottom: 16px;
+      margin-bottom: 14px;
       border-bottom: 1px solid var(--line-soft);
     }
     .step-kicker {
@@ -216,6 +299,38 @@
       white-space: nowrap;
     }
 
+    /* Per-Step Slider Bar */
+    .ctrl-bar {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 10px 12px;
+      margin-bottom: 14px;
+      border-radius: var(--r-md);
+      background: var(--surface-2);
+      border: 1px solid var(--line);
+    }
+    .ctrl-row { display: flex; flex-wrap: wrap; align-items: center; gap: 7px 10px; }
+    .ctrl-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12.5px;
+      color: var(--ink);
+      font-weight: 600;
+      flex: 1 1 220px;
+      white-space: nowrap;
+    }
+    .ctrl-label input[type="range"] { flex: 1 1 120px; accent-color: var(--accent); min-width: 100px; }
+    .ctrl-label output {
+      font-family: var(--mono);
+      font-size: 12.5px;
+      color: var(--accent-hi);
+      min-width: 44px;
+      text-align: right;
+    }
+    .ctrl-hint { font-size: 11.5px; color: var(--muted); }
+
     .lesson-grid {
       display: grid;
       grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
@@ -224,7 +339,7 @@
     }
     .col-left, .col-right { min-width: 0; display: flex; flex-direction: column; gap: 12px; }
 
-    /* Prose inside Step */
+    /* Prose */
     .step-prose p { margin: 0 0 9px; color: var(--ink-2); font-size: 14.5px; line-height: 1.72; }
     .step-prose p:last-child { margin-bottom: 0; }
     .step-prose strong { color: var(--ink); }
@@ -258,12 +373,7 @@
       letter-spacing: 0.03em;
     }
     .calc-box.is-ok .calc-title { color: var(--ok); }
-    .calc-line {
-      font-family: var(--mono);
-      font-size: 12.5px;
-      color: var(--ink);
-      overflow-wrap: anywhere;
-    }
+    .calc-line { font-family: var(--mono); font-size: 12.5px; color: var(--ink); overflow-wrap: anywhere; }
     .calc-note { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
 
     /* Continuous Real Code Block */
@@ -297,25 +407,11 @@
       color: var(--muted);
       transition: background 0.12s, color 0.12s;
     }
-    .cl.is-hi {
-      background: rgba(59, 130, 246, 0.16);
-      border-left-color: var(--accent);
-      color: var(--ink);
-    }
-    .cl.is-hi-ok {
-      background: rgba(52, 211, 153, 0.13);
-      border-left-color: var(--ok);
-      color: var(--ink);
-    }
+    .cl.is-hi { background: rgba(59, 130, 246, 0.16); border-left-color: var(--accent); color: var(--ink); }
+    .cl.is-hi-ok { background: rgba(52, 211, 153, 0.13); border-left-color: var(--ok); color: var(--ink); }
     .cl.is-dim { opacity: 0.62; }
-    .cl-n {
-      text-align: right;
-      padding-right: 10px;
-      color: var(--faint);
-      user-select: none;
-      font-size: 11px;
-    }
-    .cl.is-hi .cl-n, .cl.is-hi-ok .cl-n { color: var(--accent-hi); }
+    .cl-n { text-align: right; padding-right: 10px; color: var(--faint); user-select: none; font-size: 11px; }
+    .cl.is-hi .cl-n { color: var(--accent-hi); }
     .cl.is-hi-ok .cl-n { color: var(--ok); }
     .cl-t { white-space: pre-wrap; overflow-wrap: anywhere; }
     .cl-val {
@@ -328,16 +424,9 @@
       color: #ffffff;
       font-size: 11px;
     }
-    .cl-val.is-ok {
-      background: rgba(52, 211, 153, 0.18);
-      border-color: rgba(52, 211, 153, 0.45);
-      color: #d1fae5;
-    }
-    .cl-val.is-warn {
-      background: rgba(245, 158, 11, 0.18);
-      border-color: rgba(251, 191, 36, 0.45);
-      color: #fef3c7;
-    }
+    .cl-val:empty { display: none; }
+    .cl-val.is-ok { background: rgba(52, 211, 153, 0.18); border-color: rgba(52, 211, 153, 0.45); color: #d1fae5; }
+    .cl-val.is-warn { background: rgba(245, 158, 11, 0.18); border-color: rgba(251, 191, 36, 0.45); color: #fef3c7; }
 
     /* Visual Box */
     .vis-box {
@@ -362,11 +451,7 @@
     .vis-cap { font-size: 12px; color: var(--muted); margin-top: 8px; line-height: 1.55; }
 
     /* Real Textures Gallery (Step 1) */
-    .tex-grid-7 {
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 8px;
-    }
+    .tex-grid-7 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
     .tex-card {
       background: var(--surface-2);
       border: 1px solid var(--line);
@@ -384,16 +469,10 @@
       object-fit: cover;
       background: #ffffff;
     }
-    .tex-white-swatch {
-      display: grid;
-      place-items: center;
-      color: #111827;
-      font-size: 11.5px;
-      font-weight: 700;
-    }
+    .tex-white-swatch { display: grid; place-items: center; color: #111827; font-size: 11.5px; font-weight: 700; }
     .tex-card strong { display: block; margin-top: 5px; font-family: var(--mono); font-size: 11.5px; color: var(--ink); }
     .tex-card span { display: block; font-size: 10.5px; color: var(--muted); line-height: 1.35; }
-    .tex-card small { display: block; font-family: var(--mono); font-size: 10px; color: var(--accent-hi); }
+    .tex-card small { display: block; font-family: var(--mono); font-size: 9.5px; color: var(--accent-hi); white-space: nowrap; }
 
     /* Tiling Preview (Step 2) */
     .tile-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; align-items: start; }
@@ -408,7 +487,6 @@
       overflow: hidden;
     }
     .tile-sample.is-1x { background-size: 100% 100%; }
-    .tile-sample.is-8x { background-size: 12.5% 12.5%; }
     .tile-dot {
       position: absolute;
       width: 10px;
@@ -426,7 +504,7 @@
     .ruler-bar {
       position: relative;
       height: 12px;
-      margin: 22px 10px 6px;
+      margin: 24px 10px 6px;
       border-radius: 999px;
       background: linear-gradient(to right, #1f2937 0%, #64748b 50%, #e5e7eb 86%, #ffffff 100%);
       border: 1px solid var(--line-strong);
@@ -440,13 +518,7 @@
       align-items: center;
     }
     .ruler-tick i { width: 1.5px; height: 20px; background: var(--line-strong); display: block; }
-    .ruler-tick em {
-      font-style: normal;
-      font-family: var(--mono);
-      font-size: 10.5px;
-      color: var(--muted);
-      margin-top: 1px;
-    }
+    .ruler-tick em { font-style: normal; font-family: var(--mono); font-size: 10.5px; color: var(--muted); margin-top: 1px; }
     .ruler-pin {
       position: absolute;
       top: -28px;
@@ -466,23 +538,10 @@
       color: #ffffff;
       white-space: nowrap;
     }
-    .ruler-pin.is-q span { background: var(--ok); color: #091315; }
-    .ruler-pin.is-r span { background: var(--ink); color: #0c0e12; }
-    .ruler-pin::after {
-      content: "";
-      width: 2px;
-      height: 24px;
-      background: var(--accent-hi);
-      margin-top: 1px;
-    }
-    .ruler-pin.is-q::after { background: var(--ok); }
-    .ruler-pin.is-r::after { background: var(--ink); }
-    .ruler-thumbs {
-      display: grid;
-      grid-template-columns: repeat(7, minmax(0, 1fr));
-      gap: 4px;
-      margin-top: 22px;
-    }
+    .ruler-pin.is-ok span { background: var(--ok); color: #091315; }
+    .ruler-pin::after { content: ""; width: 2px; height: 24px; background: var(--accent-hi); margin-top: 1px; }
+    .ruler-pin.is-ok::after { background: var(--ok); }
+    .ruler-thumbs { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-top: 22px; }
     .r-th {
       background: var(--surface-2);
       border: 1px solid var(--line-soft);
@@ -493,54 +552,24 @@
     }
     .r-th.is-hi { border-color: var(--accent); background: var(--accent-soft); }
     .r-th.is-hi-ok { border-color: var(--ok); background: var(--ok-soft); }
-    .r-th img, .r-th .rw {
-      width: 100%;
-      aspect-ratio: 1;
-      display: block;
-      border-radius: 2px;
-      object-fit: cover;
-      background: #ffffff;
-    }
+    .r-th img, .r-th .rw { width: 100%; aspect-ratio: 1; display: block; border-radius: 2px; object-fit: cover; background: #ffffff; }
     .r-th .rw { display: grid; place-items: center; color: #111827; font-size: 10px; font-weight: 700; }
     .r-th b { display: block; font-family: var(--mono); font-size: 9.5px; color: var(--ink); margin-top: 2px; }
     .r-th small { display: block; font-family: var(--mono); font-size: 9px; color: var(--muted); }
 
     /* Weight Boxes */
     .wboxes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
-    .wbox {
-      background: var(--surface-2);
-      border: 1px solid var(--line);
-      border-radius: var(--r-sm);
-      padding: 8px 10px;
-    }
+    .wbox { background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 8px 10px; }
     .wbox-name { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-bottom: 6px; }
     .wbox-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
-    .wslot {
-      background: var(--canvas);
-      border: 1px solid var(--line-soft);
-      border-radius: 4px;
-      padding: 5px 4px;
-      text-align: center;
-      font-family: var(--mono);
-    }
+    .wslot { background: var(--canvas); border: 1px solid var(--line-soft); border-radius: 4px; padding: 5px 4px; text-align: center; font-family: var(--mono); }
     .wslot.is-on { border-color: var(--accent); background: var(--accent-soft); }
     .wslot small { display: block; font-size: 9.5px; color: var(--muted); }
     .wslot strong { display: block; font-size: 12.5px; color: var(--ink); }
 
     /* Blend Swatch Row (Step 5) */
-    .blend-trio {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 10px;
-      align-items: start;
-    }
-    .swatch-card {
-      background: var(--surface-2);
-      border: 1px solid var(--line);
-      border-radius: var(--r-sm);
-      padding: 7px;
-      text-align: center;
-    }
+    .blend-trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; align-items: start; }
+    .swatch-card { background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 7px; text-align: center; }
     .swatch-card.is-out { border-color: var(--ok); }
     .blend-stage {
       position: relative;
@@ -551,62 +580,36 @@
       border: 1px solid var(--line-strong);
       background: #ffffff;
     }
-    .blend-stage img {
+    .blend-stage img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+    .blend-stage .white-card {
       position: absolute;
       inset: 0;
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      display: block;
+      display: grid;
+      place-items: center;
+      background: #ffffff;
+      color: #111827;
+      font-size: 11.5px;
+      font-weight: 700;
     }
     .swatch-card strong { display: block; margin-top: 6px; font-size: 12px; color: var(--ink); }
     .swatch-card span { display: block; font-family: var(--mono); font-size: 11px; color: var(--muted); }
 
     /* Compact Table */
     .mini-table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 8px; }
-    .mini-table th, .mini-table td {
-      padding: 6px 8px;
-      border-bottom: 1px solid var(--line-soft);
-      text-align: left;
-      vertical-align: top;
-    }
+    .mini-table th, .mini-table td { padding: 6px 8px; border-bottom: 1px solid var(--line-soft); text-align: left; vertical-align: top; }
     .mini-table th { background: var(--surface-2); color: var(--ink); font-weight: 700; }
     .mini-table tr:last-child td { border-bottom: none; }
     .mini-table code { font-size: 11.5px; color: var(--ink); }
 
-    /* Stacked 100% Bars (Step 6) */
+    /* Stacked 100% Bars */
     .stack-list { display: flex; flex-direction: column; gap: 11px; }
-    .stack-item-head {
-      display: flex;
-      justify-content: space-between;
-      font-size: 12px;
-      margin-bottom: 4px;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
+    .stack-item-head { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 4px; gap: 8px; flex-wrap: wrap; }
     .stack-item-head strong { color: var(--ink); }
     .stack-item-head span { font-family: var(--mono); color: var(--muted); font-size: 11.5px; }
-    .stack-bar {
-      display: flex;
-      height: 26px;
-      border-radius: 5px;
-      overflow: hidden;
-      border: 1px solid var(--line-strong);
-      background: var(--surface-2);
-    }
-    .seg {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-family: var(--mono);
-      font-size: 11px;
-      font-weight: 700;
-      white-space: nowrap;
-      overflow: hidden;
-    }
-    .seg-h1 { background: #3b82f6; color: #ffffff; }
-    .seg-h2 { background: #1d4ed8; color: #ffffff; }
-    .seg-h0 { background: #93c5fd; color: #0c0e12; }
+    .stack-bar { display: flex; height: 26px; border-radius: 5px; overflow: hidden; border: 1px solid var(--line-strong); background: var(--surface-2); }
+    .seg { display: flex; align-items: center; justify-content: center; font-family: var(--mono); font-size: 11px; font-weight: 700; white-space: nowrap; overflow: hidden; }
+    .seg-a { background: #3b82f6; color: #ffffff; }
+    .seg-b { background: #1d4ed8; color: #ffffff; }
     .seg-w { background: #eceff4; color: #0c0e12; }
     .q-preview-row {
       display: grid;
@@ -621,75 +624,17 @@
       font-size: 12.5px;
     }
 
-    /* Controls (Steps 7 & 8) */
-    .ctrl-bar {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      padding: 11px 13px;
-      border-radius: var(--r-md);
-      background: var(--surface-2);
-      border: 1px solid var(--line);
-    }
-    .ctrl-row {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 7px 10px;
-    }
-    .ctrl-label {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 12.5px;
-      color: var(--ink);
-      font-weight: 600;
-      flex: 1 1 240px;
-    }
-    .ctrl-label input[type="range"] { flex: 1 1 140px; accent-color: var(--accent); min-width: 110px; }
-    .ctrl-label output {
-      font-family: var(--mono);
-      font-size: 13px;
-      color: var(--accent-hi);
-      min-width: 42px;
-      text-align: right;
-    }
-    .btn {
-      font-size: 12px;
-      padding: 5px 10px;
-      border-radius: var(--r-sm);
-      border: 1px solid var(--line-strong);
-      background: var(--surface);
-      color: var(--ink-2);
-      transition: background 0.12s, border-color 0.12s, color 0.12s;
-    }
-    .btn:hover { background: var(--surface-hover); color: var(--ink); }
-    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
-    .btn.is-active {
-      background: var(--accent);
-      border-color: var(--accent);
-      color: #ffffff;
-      font-weight: 600;
-    }
-    .btn-warn.is-active { background: var(--warn); border-color: var(--warn); color: #091315; }
-    .btn-ok.is-active { background: var(--ok); border-color: var(--ok); color: #091315; }
-
     /* Live Mix Preview (Step 7) */
-    .live-mix-row {
-      display: grid;
-      grid-template-columns: 118px minmax(0, 1fr);
-      gap: 12px;
-      align-items: center;
-    }
+    .live-mix-row { display: grid; grid-template-columns: 118px minmax(0, 1fr); gap: 12px; align-items: center; }
     .live-meta { font-size: 12.5px; line-height: 1.6; }
     .live-meta strong { color: var(--ink); }
     .live-meta code { font-size: 11.5px; color: var(--accent-hi); }
 
-    /* Shared Three.js Host */
+    /* Shared Step Three.js Host */
     #threeHost {
       position: relative;
       width: 100%;
-      height: 300px;
+      height: 290px;
       border-radius: var(--r-sm);
       overflow: hidden;
       border: 1px solid var(--line-strong);
@@ -724,20 +669,6 @@
       pointer-events: none;
     }
 
-    /* Folded Extra Notes */
-    details.sub-fold {
-      margin-top: 8px;
-      padding: 10px 13px;
-      border-radius: var(--r-md);
-      background: var(--surface-2);
-      border: 1px solid var(--line);
-      font-size: 13px;
-    }
-    details.sub-fold > summary { cursor: pointer; color: var(--ink); font-weight: 600; list-style: none; }
-    details.sub-fold > summary::before { content: "▸ "; color: var(--accent-hi); font-family: var(--mono); }
-    details.sub-fold[open] > summary::before { content: "▾ "; }
-    details.sub-fold[open] > summary { margin-bottom: 8px; }
-
     /* Step Footer Navigation */
     .step-nav {
       display: flex;
@@ -752,34 +683,22 @@
     .step-status { font-family: var(--mono); font-size: 12.5px; color: var(--muted); }
     .nav-btns { display: flex; gap: 8px; }
 
-    /* Bottom Further Reading */
-    details.further {
-      margin: 20px 0 42px;
-      padding: 14px 18px;
-      background: var(--surface);
-      border: 1px solid var(--line);
-      border-radius: var(--r-md);
+    .footer-line {
+      margin: 18px 0 36px;
+      font-size: 13px;
+      color: var(--muted);
+      text-align: center;
     }
-    details.further > summary {
-      cursor: pointer;
-      color: var(--ink);
-      font-weight: 700;
-      font-size: 14px;
-      list-style: none;
-    }
-    details.further > summary::before { content: "▸ "; color: var(--accent-hi); font-family: var(--mono); }
-    details.further[open] > summary::before { content: "▾ "; }
-    details.further ul { margin: 10px 0 0; padding-left: 20px; color: var(--ink-2); font-size: 13.5px; }
-    details.further li { margin: 6px 0; }
-
     .sr-hidden-pool { display: none; }
 
     @media (max-width: 980px) {
+      .overview { grid-template-columns: minmax(0, 1fr); }
       .steps { grid-template-columns: repeat(4, minmax(0, 1fr)); }
       .lesson-grid { grid-template-columns: minmax(0, 1fr); }
     }
     @media (max-width: 600px) {
       .wrap { width: min(100% - 20px, 1240px); }
+      .overview { padding: 13px; }
       .card.stage-panel { padding: 13px; }
       .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .tex-grid-7 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -787,7 +706,7 @@
       .wboxes { grid-template-columns: minmax(0, 1fr); }
       .ruler-thumbs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
       .live-mix-row, .q-preview-row { grid-template-columns: minmax(0, 1fr); }
-      #threeHost { height: 250px; }
+      #threeHost, .ov-3d-frame { height: 245px; }
     }
   </style>
 </head>
@@ -796,7 +715,7 @@
     <div class="wrap">
       <div class="brand">Chapter 14.2 · 素描风格渲染（Hatching）</div>
       <div class="back-links">
-        <a href="../Assets/Shaders/Chapter14/Chapter14-Hatching.shader">唯一源码 Chapter14-Hatching.shader</a>
+        <a href="../Assets/Shaders/Chapter14/Chapter14-Hatching.shader">源码 Chapter14-Hatching.shader</a>
         <a href="Chapter14-Hatching.md">配套笔记</a>
         <a href="README.md">学习索引</a>
       </div>
@@ -804,23 +723,45 @@
   </header>
 
   <main class="wrap">
-    <!-- Hero -->
-    <section class="hero">
-      <div class="eyebrow">UNITY URP 14 · 顺着真实代码，一步步算出 1 个像素</div>
-      <h1>素描风格渲染：7 张照片按百分比加权平均</h1>
-      <p class="lead">本页只锁住仓库里同一份 <strong>Chapter14-Hatching.shader</strong>。美术提前准备了 <strong>6 张白底黑线图</strong>，再加上 <strong>1 份纯白纸</strong>，共 <strong>7 档</strong>。显卡画某个像素时，先算亮度 <code>diff</code>，再只挑相邻两档按百分比混合（总占比恒为 <code>100%</code>）。</p>
-      <div class="anchor-strip" aria-label="全程固定观察点">
-        <span>全程固定观察点：</span>
-        <span>中灰点 <code>P</code>（<code>diff = 0.50</code>，<code>uv = (0.28, 0.28)</code>）</span>
-        <span>亮部点 <code>Q</code>（<code>diff = 0.80</code>）</span>
-        <span>高光点 <code>R</code>（<code>diff = 0.95</code>）</span>
-        <span>材质：<code>_TileFactor = 8</code> · <code>_Outline = 0.005</code> · <code>_Color = (1,1,1,1)</code></span>
+    <!-- ================================================================ -->
+    <!-- 上段：1 分钟全景区（解决什么问题 + 现实形象映射 + 干净 3D 全貌）       -->
+    <!-- ================================================================ -->
+    <section class="overview" aria-label="素描渲染全貌">
+      <div>
+        <div class="eyebrow">UNITY URP 14 · 1 分钟先看全貌</div>
+        <h1>素描风格渲染：灯箱上 7 张半透明描图纸</h1>
+        <div class="ov-block">
+          <span class="ov-tag">解决什么问题</span>
+          普通 3D 光照像一把<strong>灰色喷枪</strong>，把球面涂成平滑的塑料灰；但铅笔素描手里没有灰漆，要靠<strong>“暗部密交叉线、灰部疏线、亮部留白纸”</strong>来表现立体明暗，而显卡没法一根根现场画线。
+        </div>
+        <div class="ov-block is-metaphor">
+          <span class="ov-tag">现实形象映射</span>
+          想象灯箱上叠着 <strong>7 张从密到疏的描图纸</strong>（<code>hatch_5</code> 最密 → <code>hatch_0</code> 最疏 → 最顶层空白白纸），配 <strong>1 个 7 档调光推子</strong>。画每个像素时，显卡按亮度拨动推子，只在<strong>相邻两张纸之间淡入淡出</strong>（总份额恒为 <code>100%</code>）。
+        </div>
+        <div class="ov-slice" role="img" aria-label="0到7调光推子切片">推子刻度:  0 ------- 1 ------- 2 ------- 3 ------- 4 ------- 5 ------- 6 ------- 7
+对应纸张:  [h5最密]  [h4]      [h3]      [h2]      [h1]      [h0最疏]  [纯白纸]  [纯白纸]
+示例 P=0.50 → 刻度 3.50（h2 50% + h1 50%）  ·  Q=0.80 → 刻度 5.60（h0 40% + 白纸 60%）</div>
+      </div>
+
+      <div class="ov-3d-col">
+        <div class="ov-3d-frame">
+          <div id="overviewThreeMount"></div>
+          <div id="ovBadge" class="vp-badge is-ok">素描成品 · 蓝环 = 当前试算亮度</div>
+          <div class="vp-hint">左键拖转视角 · 滚轮缩放</div>
+        </div>
+        <div class="ov-3d-ctrl">
+          <div class="btn-group" role="group" aria-label="对比模式">
+            <button type="button" class="btn is-active" id="ovBtnHatch">素描成品</button>
+            <button type="button" class="btn" id="ovBtnGray">普通灰球对比</button>
+          </div>
+          <label class="ctrl-inline">光源方向 <input id="ovLightAz" type="range" min="-120" max="120" value="36" /><output id="ovLightOut">36°</output></label>
+        </div>
       </div>
     </section>
 
-    <!-- Prerequisite Glossary (#dict) -->
-    <details id="dict" class="dict" open>
-      <summary><span>前置词典：读代码前先认这 5 个符号（看熟可折起）</span><span class="dict-sub">点此折叠 / 展开</span></summary>
+    <!-- Prerequisite Dict (#dict — collapsed by default, auto-opens on #dict hash) -->
+    <details id="dict" class="dict">
+      <summary><span>前置词典：读下方代码前用到的 5 个符号</span><span class="dict-sub">点此展开 / 折叠</span></summary>
       <div class="dict-grid">
         <div class="dict-card">
           <h3>1. dot(a, b) 与 cosθ（两种面孔）</h3>
@@ -924,21 +865,22 @@
       </div>
     </details>
 
-    <!-- 8-Step Horizontal Navigation -->
-    <nav class="steps-bar" aria-label="素描渲染八步代码流">
+    <!-- ================================================================ -->
+    <!-- 下段：顺代码 8 步单像素 Walkthrough（核心步骤全部带可拖动数值滑块）   -->
+    <!-- ================================================================ -->
+    <nav class="steps-bar" aria-label="顺代码八步阅读">
       <div class="steps" id="stepTabs">
-        <button type="button" class="is-active" data-w3dstep="1"><span class="sn">01</span>认 6 张真贴图</button>
+        <button type="button" class="is-active" data-w3dstep="1"><span class="sn">01</span>认 7 张描图纸</button>
         <button type="button" data-w3dstep="2"><span class="sn">02</span>算 uv 与 diff</button>
-        <button type="button" data-w3dstep="3"><span class="sn">03</span>乘 7 分占比 (P)</button>
-        <button type="button" data-w3dstep="4"><span class="sn">04</span>看 5~6 留白 (Q)</button>
+        <button type="button" data-w3dstep="3"><span class="sn">03</span>乘 7 分占比</button>
+        <button type="button" data-w3dstep="4"><span class="sn">04</span>亮部 5~6 留白</button>
         <button type="button" data-w3dstep="5"><span class="sn">05</span>片元采样混合</button>
-        <button type="button" data-w3dstep="6"><span class="sn">06</span>补白纸与输出</button>
-        <button type="button" data-w3dstep="7"><span class="sn">07</span>拖滑块全联动</button>
-        <button type="button" data-w3dstep="8"><span class="sn">08</span>Pass 1 黑描边</button>
+        <button type="button" data-w3dstep="6"><span class="sn">06</span>补白与阴影输出</button>
+        <button type="button" data-w3dstep="7"><span class="sn">07</span>全链路联动</button>
+        <button type="button" data-w3dstep="8"><span class="sn">08</span>Outline 黑描边</button>
       </div>
     </nav>
 
-    <!-- Main Single-Focus Lesson Card -->
     <section class="card stage-panel" id="lessonCard">
       <div id="stepContent"></div>
       <div class="step-nav">
@@ -950,7 +892,7 @@
       </div>
     </section>
 
-    <!-- Shared Offline Three.js Host (moved into Step 7 or Step 8 when active) -->
+    <!-- Shared Step Three.js Host (moved into Step 7 or Step 8 when active) -->
     <div class="sr-hidden-pool" aria-hidden="true">
       <div id="threeHost">
         <div id="threeMount" style="width:100%;height:100%;"></div>
@@ -959,18 +901,12 @@
       </div>
     </div>
 
-    <!-- Bottom Further Reading (collapsed by default) -->
-    <details class="further">
-      <summary>想再深挖？进阶读法与配套笔记（点此展开）</summary>
-      <ul>
-        <li><strong>为何同一个文件写了 5 个 Pass？</strong>除了描边与主体，其余 3 个 Pass 给阴影/深度/法线供料；全部内联可共用同一份材质参数表，避免跨文件借用导致无法合并提交绘制加速（详见 <a href="Chapter14-Hatching.md">Chapter14-Hatching.md</a>）。</li>
-        <li><strong>想让阴影里也长出密排线？</strong>把权重计算和阴影查询搬到片元里，让亮度先乘 <code>atten</code> 再查 7 档标尺（如 <code>0.95×0.30=0.285 → 1.995</code> 落入 <code>hatch_3/4</code>）；具体改法见笔记。</li>
-        <li><strong>怎么减少贴图读取次数？</strong>6 张排线都是黑白灰度，把 3 张装进 1 张彩色图的 R/G/B 通道，用点乘 <code>ax·bx + ay·by + az·bz</code> 一次算完 3 路乘加，读取从 6 次降到 2 次。</li>
-      </ul>
-    </details>
+    <p class="footer-line">
+      只看当前仓库这一份 <a href="../Assets/Shaders/Chapter14/Chapter14-Hatching.shader">Chapter14-Hatching.shader</a>；如需完整工程细节或拓展笔记，请看 <a href="Chapter14-Hatching.md">Chapter14-Hatching.md</a>。
+    </p>
   </main>
 
   <script src="assets/three-shadowlab.js"></script>
-  <script src="assets/chapter14-hatching-3d.js?v=9"></script>
+  <script src="assets/chapter14-hatching-3d.js?v=13"></script>
 </body>
 </html>
