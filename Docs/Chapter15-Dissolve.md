@@ -2,12 +2,19 @@
 
 一句话先给结论：**消融不是把物体变透明，而是拿一张黑白噪声图当“木板薄厚 / 燃点海拔图”，用上涨的水位线 `_BurnAmount` 配合 `clip()` 把水下像素直接丢弃成洞，再在水线正上方宽度为 `_LineWidth` 的岸边用 `1 - smoothstep` 算出平滑焦化度，经双色 `lerp` 与 `pow(..., 5)` 压出深沉炭火边，最后开启 `Cull Off` 看见内壁，并在 `ShadowCaster` 里同步写同一句 `clip()` 让地上影子跟着破洞。**
 
-> 参考说明：本笔记基于 **URP 14.0.12** 正面实现讲解消融效果底层原理，并引用本仓库材质实测参数 [DissolveMat.mat](../Assets/Materials/Chapter15/DissolveMat.mat)（`_BurnAmount = 0.301`、`_LineWidth = 0.2`、`_BurnFirstColor = (0.839, 0.847, 0.431)`、`_BurnSecondColor = (0.624, 0.310, 0.310)`）与贴图 `Crate_Diffuse.jpg`（512×512）、`Crate_Normal.jpg`（512×512）、`burn_noise.png`（1024×1024，实测范围 `0.094 ~ 0.929`，均值 `0.509`）。
+> 参考说明：本笔记对应本仓库已原地落地为 **Unity 2022.3 + URP 14.0.12**（`Packages/manifest.json` L8）的 [Chapter15-Dissolve.shader](../Assets/Shaders/Chapter15/Chapter15-Dissolve.shader)（396 行）、运行时驱动脚本 [BurnHelper.cs](../Assets/Scripts/Chapter15/BurnHelper.cs)（63 行）、材质 [DissolveMat.mat](../Assets/Materials/Chapter15/DissolveMat.mat)（实测参数 `_BurnAmount = 0.301`、`_LineWidth = 0.2`、`_BurnFirstColor = (0.839, 0.847, 0.431)`、`_BurnSecondColor = (0.624, 0.310, 0.310)`）、场景 [Scene_15_1消融.unity](../Assets/Scenes/Chapter15/Scene_15_1消融.unity) 与贴图 `Crate_Diffuse.jpg`（512×512）、`Crate_Normal.jpg`（512×512）、`burn_noise.png`（1024×1024，实测范围 `0.094 ~ 0.929`，均值 `0.509`）。
 
 ```mermaid
 flowchart LR
-    P1["阶段 1 · ShadowCaster<br/>ColorMask 0 · 同步 clip 挖破洞阴影"] --> P2["阶段 2 · DepthOnly / DepthNormals<br/>互斥二选一 · 同步 clip"]
-    P2 --> P3["阶段 3 · UniversalForward + Cull Off<br/>clip + 法线光照 + 1-smoothstep<br/>+ 双色 lerp + pow(c,5) + step 保护"]
+    CB["共享 HLSLINCLUDE<br/>UnityPerMaterial（保 SRP Batcher）<br/>7 个材质参数 + 3 张贴图"]
+    P1["阶段 1 · ShadowCaster<br/>BeforeRenderingShadows<br/>Cull Off + ColorMask 0 + 同步 clip"]
+    P2["阶段 2 · DepthNormals / DepthOnly 互斥<br/>BeforeRenderingPrePasses<br/>Cull Off + 同步 clip"]
+    P3["阶段 3 · ForwardLit (UniversalForward)<br/>BeforeRenderingOpaques<br/>clip + 切线法线 + 主光/点光 + 焦边"]
+
+    CB -.-> P1
+    CB -.-> P2
+    CB -.-> P3
+    P1 --> P2 --> P3
 ```
 
 ---
@@ -109,12 +116,23 @@ $$s(u) = u^2(3 - 2u)$$
 
 ---
 
-## 第三层：URP 14 核心源码与常见坑
+## 第三层：URP 14 落地结构、核心代码与避坑清单
 
-以下为标准 **URP 14.0.12** 消融 Shader 核心实现片段（`CBUFFER` 放在 `HLSLINCLUDE` 内供全部 Pass 共享，保住 SRP Batcher 合批）：
+### 1. 4 个内联 Pass 的职责与真实执行序（书写序 ≠ 执行序）
+
+核对 [Chapter15-Dissolve.shader](../Assets/Shaders/Chapter15/Chapter15-Dissolve.shader)：
+
+| 实际阶段 | Pass 名称（`LightMode`） | 行号 | 核心职责 |
+| :---: | --- | --- | --- |
+| 阶段 1 | `ShadowCaster`（`ShadowCaster`） | [L209-L284](../Assets/Shaders/Chapter15/Chapter15-Dissolve.shader#L209-L284) | 最先运行，`Cull Off` + `ColorMask 0` + 同步 `clip()`（[L280](../Assets/Shaders/Chapter15/Chapter15-Dissolve.shader#L280)），让地上影子同步破洞 |
+| 阶段 2（互斥） | `DepthOnly`（`DepthOnly`） | [L287-L330](../Assets/Shaders/Chapter15/Chapter15-Dissolve.shader#L287-L330) | 仅需 `_CameraDepthTexture` 时运行，`ColorMask R` + 同步 `clip()`（[L325](../Assets/Shaders/Chapter15/Chapter15-Dissolve.shader#L325)），防深度雾残留旧深度 |
+| 阶段 2（互斥） | `DepthNormals`（`DepthNormals`） | [L333-L391](../Assets/Shaders/Chapter15/Chapter15-Dissolve.shader#L333-L391) | 开启 SSAO/法线边缘检测时运行并跳过 `DepthOnly`；含 `_GBUFFER_NORMALS_OCT` 八面体编码与同步 `clip()`（[L374](../Assets/Shaders/Chapter15/Chapter15-Dissolve.shader#L374)） |
+| 阶段 3 | `ForwardLit`（`UniversalForward`） | [L66-L206](../Assets/Shaders/Chapter15/Chapter15-Dissolve.shader#L66-L206) | 画前台画面：`Cull Off`、切线空间法线转世界空间、主光阴影 + 附加点光源、双色炭火焦边 |
+
+### 2. 核心 HLSL 片段（[L35-L44](../Assets/Shaders/Chapter15/Chapter15-Dissolve.shader#L35-L44) · [L140-L204](../Assets/Shaders/Chapter15/Chapter15-Dissolve.shader#L140-L204) · [L276-L283](../Assets/Shaders/Chapter15/Chapter15-Dissolve.shader#L276-L283)）
 
 ```hlsl
-// 共享材质常量块（所有 Pass 布局必须完全一致，否则退出 SRP Batcher）
+// 共享材质常量块（4 个 Pass 布局完全一致，否则退出 SRP Batcher）
 CBUFFER_START(UnityPerMaterial)
     half _BurnAmount;
     half _LineWidth;
@@ -126,33 +144,39 @@ CBUFFER_START(UnityPerMaterial)
 CBUFFER_END
 
 // [阶段 3 · 前台画面] ForwardLit (Tags { "LightMode" = "UniversalForward" }, Cull Off)
-half4 ForwardFrag(Varyings input) : SV_Target
-{
-    half burnVal = SAMPLE_TEXTURE2D(_BurnMap, sampler_BurnMap, input.uvBurnMap).r;
-    clip(burnVal - _BurnAmount);
+half burnVal = SAMPLE_TEXTURE2D(_BurnMap, sampler_BurnMap, input.uvBurnMap).r;
+clip(burnVal - _BurnAmount);
 
-    half3 normalTS = UnpackNormal(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, input.uvBumpMap));
-    half3x3 tbn = half3x3(input.tangentWS.xyz, input.bitangentWS.xyz, input.normalWS.xyz);
-    half3 normalWS = SafeNormalize(TransformTangentToWorld(normalTS, tbn));
+half3 normalTS = UnpackNormal(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, input.uvBumpMap));
+half3x3 tbn = half3x3(input.tangentWS, input.bitangentWS, input.normalWS);
+half3 normalWS = TransformTangentToWorld(normalTS, tbn, true);
 
-    float4 shadowCoord = TransformWorldToShadowCoord(input.positionWS);
-    Light mainLight = GetMainLight(shadowCoord);
-    half atten = mainLight.distanceAttenuation * mainLight.shadowAttenuation;
+half3 albedo = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uvMainTex).rgb;
+half3 ambient = SampleSH(normalWS) * albedo;
 
-    half3 albedo = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uvMainTex).rgb;
-    half3 ambient = SampleSH(normalWS) * albedo;
-    half3 diffuse = mainLight.color * albedo * saturate(dot(normalWS, mainLight.direction));
+float4 shadowCoord = TransformWorldToShadowCoord(input.positionWS);
+Light mainLight = GetMainLight(shadowCoord);
+half atten = mainLight.distanceAttenuation * mainLight.shadowAttenuation;
+half3 diffuse = mainLight.color * albedo * saturate(dot(normalWS, mainLight.direction)) * atten;
 
-    half diff = burnVal - _BurnAmount;
-    half burnLine = 1.0h - smoothstep(0.0h, max(0.001h, _LineWidth), diff);
-    half3 burnColor = pow(max(lerp(_BurnFirstColor.rgb, _BurnSecondColor.rgb, burnLine), 0.0h), 5.0h);
+#if defined(_ADDITIONAL_LIGHTS)
+    uint pixelLightCount = GetAdditionalLightsCount();
+    for (uint lightIndex = 0u; lightIndex < pixelLightCount; ++lightIndex)
+    {
+        Light addLight = GetAdditionalLight(lightIndex, input.positionWS, half4(1.0h, 1.0h, 1.0h, 1.0h));
+        half addAtten = addLight.distanceAttenuation * addLight.shadowAttenuation;
+        diffuse += addLight.color * albedo * saturate(dot(normalWS, addLight.direction)) * addAtten;
+    }
+#endif
 
-    half activeMask = step(0.0001h, _BurnAmount);
-    half3 finalColor = lerp(ambient + diffuse * atten, burnColor, burnLine * activeMask);
-    return half4(finalColor, 1.0h);
-}
+half burnLine = 1.0h - smoothstep(0.0h, max(0.001h, _LineWidth), burnVal - _BurnAmount);
+half3 burnColor = lerp(_BurnFirstColor.rgb, _BurnSecondColor.rgb, burnLine);
+burnColor = pow(max(burnColor, 0.0h), 5.0h);
+half burnFactor = burnLine * step(0.0001h, _BurnAmount);
+half3 finalColor = lerp(ambient + diffuse, burnColor, burnFactor);
+return half4(finalColor, 1.0h);
 
-// [阶段 1 · 后台阴影] ShadowCaster (Tags { "LightMode" = "ShadowCaster" }, ColorMask 0)
+// [阶段 1 · 后台阴影] ShadowCaster (Tags { "LightMode" = "ShadowCaster" }, Cull Off, ColorMask 0)
 half4 ShadowFrag(ShadowVaryings input) : SV_Target
 {
     half burnVal = SAMPLE_TEXTURE2D(_BurnMap, sampler_BurnMap, input.uvBurnMap).r;
@@ -161,12 +185,20 @@ half4 ShadowFrag(ShadowVaryings input) : SV_Target
 }
 ```
 
-### URP 14 常见坑清单（7 条）
+### 3. 运行时驱动脚本：[BurnHelper.cs](../Assets/Scripts/Chapter15/BurnHelper.cs)
 
-1. **漏写主光阴影变体宏**：`ForwardLit` 须声明 `#pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN` 与 `#pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH`，否则 `shadowAttenuation` 恒为 `1`，物体收不到实时阴影。
-2. **退出 SRP Batcher**：所有材质标量、颜色与 `*_ST` 必须放进 `HLSLINCLUDE` 的 `CBUFFER_START(UnityPerMaterial)`，确保主 Pass 与内联的 `ShadowCaster / DepthOnly / DepthNormals` 看到完全一致的布局。
-3. **阴影不同步成幽灵方影**：`ShadowCaster` 须同步采样 `_BurnMap` 并执行 `clip(burnVal - _BurnAmount)`；单面薄片（布料、树叶）还需在 `ShadowCaster` 同步加 `Cull Off`。
-4. **SSAO / 深度雾 / 边缘检测出幽灵轮廓**：`DepthOnly` 与 `DepthNormals`（二者互斥二选一）里也须同步 `clip(burnVal - _BurnAmount)`，否则被烧穿的洞口仍会向预处理贴图写入旧深度与旧法线。
-5. **`_BurnAmount = 0` 漏焦斑**：混合权重必须乘 `step(0.0001h, _BurnAmount)`（切忌写 `step(0, ...)`，因为 `step(0, 0) = 1`）。
-6. **`_LineWidth = 0` 除零**：用 `max(0.001h, _LineWidth)` 包住带宽参数。
-7. **`pow(c, 5)` 负底数安全**：部分移动端编译器下对可能接近 `0` 的值做 `pow` 须先 `max(x, 0.0h)`，防止生成 `NaN` 黑块。
+`Scene_15_1消融.unity` 中的 `Cube` 原本挂有已丢失的驱动脚本（字段为 `material` 与 `burnSpeed = 0.3`）。现补齐 `BurnHelper.cs`：
+
+- 通过 `Shader.PropertyToID("_BurnAmount")` 预哈希属性 ID，在 `Update()` 中用 `Mathf.Repeat(Time.time * burnSpeed, 1.0f)` 循环推进燃烧进度。
+- 当面板留空 `material` 时，通过 `GetComponent<Renderer>().material` 获取运行时副本（而非 `.sharedMaterial`），避免 Play 模式改脏磁盘上的 `DissolveMat.mat`，并在 `OnDestroy()` 中仅销毁自己创建的运行时副本。
+
+### 4. URP 14 工程避坑清单（8 条）
+
+1. **队列放到 `AlphaTest`（2450）**：仍在 URP 不透明阶段（`0~2500`）内，但晚于普通 `Geometry`（2000）渲染；让前面实心墙体先写完深度，减少 `clip()` 打断 Early-Z 带来的无效计算。
+2. **保 SRP Batcher**：7 个材质属性（含 `*_ST`）统一放进 `HLSLINCLUDE` 的 `CBUFFER_START(UnityPerMaterial)`，4 个 Pass 全部内联共享；`_LightDirection` / `_LightPosition` 放在 CBUFFER 外（[L232-L233](../Assets/Shaders/Chapter15/Chapter15-Dissolve.shader#L232-L233)）。
+3. **补全变体宏**：`ForwardLit` 须声明主光阴影（`_MAIN_LIGHT_SHADOWS*`）、软阴影（`_SHADOWS_SOFT*`）、附加光（`_ADDITIONAL_LIGHTS*`）与附加光阴影（`_ADDITIONAL_LIGHT_SHADOWS`），否则收不到阴影或场景里的 `Point light` 不生效。
+4. **`ShadowCaster` 同步 `Cull Off` 与 `clip()`**：正面烧穿后背面剩余木板仍需投射真实中空阴影。
+5. **同步 `DepthOnly / DepthNormals` 的 `clip()`**：二者互斥二选一；开启 SSAO、深度雾或法线边缘检测（如 Chapter 13.4）时，漏写会让烧穿洞口残留旧深度/旧法线幽灵轮廓。
+6. **`_BurnAmount = 0` 漏焦斑**：混合权重必须乘 `step(0.0001h, _BurnAmount)`（切忌写 `step(0, ...)`，因为 `step(0, 0) = 1`）。
+7. **`_LineWidth = 0` 除零**：用 `max(0.001h, _LineWidth)` 包住带宽参数。
+8. **`pow(c, 5)` 负底数安全**：部分移动端编译器下对可能接近 `0` 的值做 `pow` 须先 `max(x, 0.0h)`，防止生成 `NaN` 黑块。
