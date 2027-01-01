@@ -67,7 +67,7 @@ progress (use solid/light block characters U+2588 / U+2591):
   check the user's actual output rather than their description of it.
 - When a spatial/visual bottleneck arises (e.g. frustum, shadow bias, depth
   reconstruction), offer to generate a focused interactive HTML diagram using
-  `interactive-html-tutorial` once the user wants to inspect it visually.
+  `shader-principle-explainer` once the user wants to inspect it visually.
 
 ## Evaluation rules — be strict
 

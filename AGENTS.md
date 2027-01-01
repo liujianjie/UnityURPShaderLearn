@@ -6,8 +6,7 @@
 
 | 任务 | 必读 Skill |
 | --- | --- |
-| 讲解章节 / Shader / URP / 图形学底层原理，回答“为什么有此效果 / 中间过程是什么” | [.agents/skills/shader-principle-explainer/SKILL.md](.agents/skills/shader-principle-explainer/SKILL.md) |
-| 新建或大改 `Docs/*.html` 交互教程（含 `Docs/assets/tutorial-theme.css` 与闭环验收） | [.agents/skills/interactive-html-tutorial/SKILL.md](.agents/skills/interactive-html-tutorial/SKILL.md) |
+| 讲解章节 / Shader / URP / 图形学原理，或新建/大改 `Docs/*.md` 与 `Docs/*.html` 交互教程 | [.agents/skills/shader-principle-explainer/SKILL.md](.agents/skills/shader-principle-explainer/SKILL.md) |
 | 用户说“教我 / 带我学 / 考考我” | [.agents/skills/socratic-tutor/SKILL.md](.agents/skills/socratic-tutor/SKILL.md) |
 
 ## 按任务切片自动提交并推送
