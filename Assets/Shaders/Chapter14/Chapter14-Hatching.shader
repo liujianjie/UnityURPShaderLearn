@@ -48,7 +48,19 @@ Shader "Unity Shaders Book/Chapter 14/Hatching"
         TEXTURE2D(_Hatch5); SAMPLER(sampler_Hatch5);
         ENDHLSL
 
-        // Pass 1：背面法线外扩轮廓线
+        // =========================================================================
+        // 5 个 Pass 总览（书写序 ≠ 执行序：把核心画面放前面方便阅读，URP 按 LightMode 分阶段点名）
+        // - 为什么是 5 个：前台 2 个画最终画面（黑描边需 Cull Front，素描正面需 Cull Back，无法合并）
+        //                  + 后台 3 个给管线供料（阴影图 / 纯深度图 / 深度+法线图，内联共用 UnityPerMaterial 保 SRP Batcher）。
+        // - 一帧真实执行顺序：
+        //   阶段 1 (BeforeRenderingShadows)   -> ShadowCaster（最先跑，先算阴影贴图供阶段 3 采样）
+        //   阶段 2 (BeforeRenderingPrePasses) -> DepthNormals 与 DepthOnly 互斥二选一
+        //                                        （开 SSAO/法线边缘检测跑 DepthNormals 并跳过 DepthOnly；只要深度才跑 DepthOnly；都不要则全跳过）
+        //   阶段 3 (BeforeRenderingOpaques)   -> Outline (SRPDefaultUnlit) & ForwardLit (UniversalForward)
+        //                                        （均开 ZWrite On + ZTest LEqual，谁先画都会由更近的正面挡住中间黑壳、只露外圈黑边）
+        // =========================================================================
+
+        // [阶段 3 · 前台画面 1/2] 背面法线外扩轮廓线
         // URP 14 的 DrawObjectsPass 白名单只执行 SRPDefaultUnlit / UniversalForward / UniversalForwardOnly；
         // 不能与下方主体 Pass 同写 UniversalForward，否则第二个会被忽略，故描边挂在 SRPDefaultUnlit 上免写 RendererFeature。
         Pass
@@ -102,7 +114,7 @@ Shader "Unity Shaders Book/Chapter 14/Hatching"
             ENDHLSL
         }
 
-        // Pass 2：素描风格主体渲染（顶点阶段按漫反射分配 6 张 TAM 权重，片元阶段混合并叠加实时阴影）
+        // [阶段 3 · 前台画面 2/2] 素描风格主体渲染（顶点阶段按漫反射分配 6 张 TAM 权重，片元阶段混合并叠加实时阴影）
         Pass
         {
             Name "ForwardLit"
@@ -218,7 +230,7 @@ Shader "Unity Shaders Book/Chapter 14/Hatching"
             ENDHLSL
         }
 
-        // Pass 3：主光/附加光实时阴影投射（内联实现以共享上方 UnityPerMaterial，保 SRP Batcher）
+        // [阶段 1 · 后台阴影] 主光/附加光实时阴影投射（每帧最先执行，为阶段 3 准备阴影贴图；内联以保 SRP Batcher）
         Pass
         {
             Name "ShadowCaster"
@@ -284,7 +296,7 @@ Shader "Unity Shaders Book/Chapter 14/Hatching"
             ENDHLSL
         }
 
-        // Pass 4：深度预写 Pass（供 _CameraDepthTexture 与依赖深度的后处理使用）
+        // [阶段 2 · 后台预处理 · 与 DepthNormals 互斥] 深度预写 Pass（仅需 _CameraDepthTexture 时执行；开启 SSAO 等法线需求时被跳过）
         Pass
         {
             Name "DepthOnly"
@@ -322,7 +334,7 @@ Shader "Unity Shaders Book/Chapter 14/Hatching"
             ENDHLSL
         }
 
-        // Pass 5：法线与深度 Pass（供项目 SSAO 及 Chapter 13.4 屏幕边缘检测读取 _CameraNormalsTexture）
+        // [阶段 2 · 后台预处理 · 与 DepthOnly 互斥] 法线与深度 Pass（一次同时写 _CameraDepthTexture 与 _CameraNormalsTexture，供 SSAO 与 Chapter 13.4 边缘检测）
         Pass
         {
             Name "DepthNormals"
