@@ -467,6 +467,36 @@
 
     .footer-note { width: min(760px, calc(100% - 32px)); margin: 38px auto 56px; padding-top: 18px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
 
+    /* First-layer vivid principle narrative */
+    .story-sec { padding: 18px 0 10px; margin-bottom: 14px; border-top: 1px solid var(--line); }
+    .layer-pill {
+      display: inline-block;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--accent-hi);
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-line);
+      padding: 2px 9px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+    }
+    .story-sec h2 { font-size: clamp(19px, 2.4vw, 23px); color: var(--ink); font-weight: 800; line-height: 1.3; margin-bottom: 10px; }
+    .story-sec p { margin: 8px 0; font-size: 14.5px; line-height: 1.74; color: var(--ink-2); }
+    .story-sec ol { margin: 8px 0 12px; padding-left: 22px; font-size: 14.5px; line-height: 1.72; color: var(--ink-2); }
+    .story-sec li { margin: 6px 0; }
+    .story-sec strong { color: var(--ink); }
+    .story-callout {
+      margin: 12px 0 4px;
+      padding: 11px 14px;
+      border-radius: var(--r-md);
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-left: 3px solid var(--ok);
+      font-size: 13.5px;
+      line-height: 1.66;
+      color: var(--ink-2);
+    }
+
     @media (max-width: 960px) {
       .stage-grid { grid-template-columns: 1fr; }
       .vp-frame { height: 340px; }
@@ -483,7 +513,8 @@
     <div class="nav-wrap">
       <div class="brand">Chapter 14.1 · 卡通风格渲染 (3D)</div>
       <nav class="layer-nav" aria-label="章节导航">
-        <a href="#stage-3d" class="is-active">3D 通关实验</a>
+        <a href="#layer-intuition" class="is-active">直觉故事</a>
+        <a href="#stage-3d">3D 通关实验</a>
         <a href="#step-slice">7 格色卡</a>
         <a href="#dict">前置词典</a>
         <a href="#step-normal-matrix">法线逆转置</a>
@@ -502,6 +533,22 @@
     <p class="lead">
       每一步都先让你<strong>在真实 3D 模型上亲眼看见坏画面</strong>（凹槽黑斑穿模、背光死黑、高光锯齿、丢描边/全黑），再点一下修复开关看它变好，最后只压缩出那 1–2 行代码。
     </p>
+  </section>
+
+  <!-- 第一层：零公式零代码生动原理精讲 -->
+  <section id="layer-intuition" class="prose story-sec">
+    <span class="layer-pill">第一层 · 零公式、零代码</span>
+    <h2>先从直觉懂全貌：把写实 3D 球拆成“三道手绘工序”</h2>
+    <p>传统写实球像用喷枪喷出的——明暗从亮一路丝滑渐变到暗，高光是一团发虚的光晕，边缘直接贴着背景。漫画师画球刚好相反：<strong>拿勾线笔收黑边、拿马克笔涂硬色块、再剪一片干脆的高光小白片</strong>。</p>
+    <p>显卡并不会真的拿笔沿轮廓勾线，而是把同一个模型悄悄拆成三道工序画出来：</p>
+    <ol>
+      <li><strong>套黑气球壳（轮廓线）：</strong>多画一遍模型，扔掉正面、只留背面，像吹气球一样撑大一圈涂纯黑；正面挡住中间黑底，只在最外圈露出一圈黑框（凹槽里背面若翘向镜头，就会冲破正面长黑斑）。</li>
+      <li><strong>按调色卡切硬明暗（色阶）：</strong>不让亮度丝滑滑坡，拿分好“暗 / 中灰 / 亮”3 格的马克笔调色卡，落进哪格就涂哪格（若背光面直接砍成 0，整片背面会挤成死黑）。</li>
+      <li><strong>剪锐利高光片（高光）：</strong>把模糊反光晕剪成一个边缘干脆的小白片，只在最外缘留极窄柔边抗锯齿（拉到 0 不加归零保护时，正中会留一颗关不掉的半亮残点）。</li>
+    </ol>
+    <div class="story-callout">
+      <strong>顺手看清天然局限：</strong>立方体硬棱角拆出的顶点法线朝向不同，吹气球壳时会往不同方向扯开导致断线裂口（工程里常提前烘烤平均平滑法线）；外扩黑壳也画不出内部折棱，常搭配 <a href="Chapter13-EdgeDetectNormalsAndDepth.md">13.4 深度法线描边</a>；角色脸部复杂起伏易出碎阴影，商业游戏多改用 SDF（符号距离场）面部阴影图与条状头发天使环。
+    </div>
   </section>
 
   <!-- ================================================================ -->
