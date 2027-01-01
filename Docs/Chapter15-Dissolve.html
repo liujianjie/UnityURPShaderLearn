@@ -414,7 +414,7 @@
     .cl.is-hi { background: rgba(59, 130, 246, 0.16); border-left-color: var(--accent); color: var(--ink); }
     .cl.is-hi-ok { background: rgba(52, 211, 153, 0.13); border-left-color: var(--ok); color: var(--ink); }
     .cl.is-hi-bad { background: rgba(239, 68, 68, 0.15); border-left-color: var(--danger); color: var(--ink); }
-    .cl.is-dim { opacity: 0.65; }
+    .cl.is-dim { opacity: 0.80; }
     .cl-n { text-align: right; padding-right: 9px; color: var(--faint); user-select: none; font-size: 11px; line-height: 1.55; }
     .cl.is-hi .cl-n { color: var(--accent-hi); }
     .cl.is-hi-ok .cl-n { color: var(--ok); }
@@ -636,7 +636,6 @@
     <div class="wrap">
       <div class="brand">Chapter 15.1 · 消融效果（Dissolve）</div>
       <div class="back-links">
-        <a href="../Assets/Shaders/Chapter15/Chapter15-Dissolve.shader">源码 Chapter15-Dissolve.shader</a>
         <a href="Chapter15-Dissolve.md">配套笔记</a>
         <a href="README.md">学习索引</a>
       </div>
@@ -649,7 +648,7 @@
     <!-- ================================================================ -->
     <section class="overview" aria-label="消融效果全貌">
       <div>
-        <div class="eyebrow">UNITY SHADER · 1 分钟先看全貌</div>
+        <div class="eyebrow">UNITY URP 14 · 1 分钟先看全貌</div>
         <h1>消融效果：木板薄厚图与上涨的火焰水位线</h1>
         <div class="ov-block">
           <span class="ov-tag">解决什么问题</span>
@@ -821,11 +820,11 @@
     </div>
 
     <p class="footer-line">
-      只围绕当前仓库这一份 <a href="../Assets/Shaders/Chapter15/Chapter15-Dissolve.shader">Chapter15-Dissolve.shader</a> 逐步拆解；完整拓展内容与工程细节请看 <a href="Chapter15-Dissolve.md">Chapter15-Dissolve.md</a>。
+      本页按标准 URP 14.0.12 HLSL 写法逐步拆解核心算法；完整全量 Pass 模板与避坑清单请看 <a href="Chapter15-Dissolve.md">Chapter15-Dissolve.md</a>。
     </p>
   </main>
 
   <script src="assets/three-shadowlab.js"></script>
-  <script src="assets/chapter15-dissolve-3d.js?v=3"></script>
+  <script src="assets/chapter15-dissolve-3d.js?v=6"></script>
 </body>
 </html>

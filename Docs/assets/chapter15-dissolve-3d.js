@@ -51,7 +51,7 @@
     s6UsePow5: true,
     s7BurnAmt: 0.30,
     s7BurnR: 0.35,
-    s7UseStep: false,
+    s7UseStep: true,
     s8BurnAmt: 0.42,
     s8Mode: 'normal' // 'normal' | 'noshadowclip' | 'noculloff'
   };
@@ -117,9 +117,8 @@
     };
   }
 
-  // Exact lines from Assets/Shaders/Chapter15/Chapter15-Dissolve.shader
-  // Automatically dedents common leading spaces and puts trailing // comments on a clean sub-line
-  // so narrow columns never break Chinese words or clip code on the right.
+  // Pure URP 14 HLSL reference code renderer (dedents common leading spaces,
+  // splits trailing // comments onto a clean sub-line to avoid mid-word wraps).
   function renderCodePanel(title, meta, rows) {
     const indents = rows
       .filter((r) => r.code.trim().length > 0)
@@ -141,7 +140,7 @@
       const comHtml = comPart ? `<span class="cl-com">${esc(comPart)}</span>` : '';
       return `<div class="cl ${cls}" data-ln="${r.ln}"><span class="cl-n">${r.ln}</span><span class="cl-t"><span class="cl-code">${esc(codePart)}</span>${valHtml}${comHtml}</span></div>`;
     }).join('');
-    return `<div class="code-panel"><div class="code-cap"><strong>${esc(title)}</strong><span>${esc(meta)}</span></div><div class="code-lines">${body}</div></div>`;
+    return `<div class="code-panel code-trace"><div class="code-cap"><strong>${esc(title)}</strong><span>${esc(meta)}</span></div><div class="code-lines">${body}</div></div>`;
   }
 
   function setLineVal(ln, text, cls) {
@@ -576,7 +575,7 @@
           <div class="step-kicker">第 1 步 · 直觉与素材</div>
           <h2>认 3 张贴图与双面开关（Cull Off）</h2>
         </div>
-        <span class="step-loc">Chapter15-Dissolve.shader · L4–L10, L21</span>
+        <span class="step-loc">URP 14 · CBUFFER 与 Cull Off</span>
       </div>
       <div class="ctrl-bar">
         <div class="ctrl-row">
@@ -590,18 +589,18 @@
       <div class="lesson-grid">
         <div class="col-left">
           <div class="step-prose">
-            <p>要做一只带凹凸木纹、随机破洞和灼烧焦边的木箱，Shader 只需从材质面板接进 <strong>3 张贴图 + 2 个焦边颜色 + 2 个滑块</strong>。每张贴图在面板里都能单独设置缩放和偏移，所以下方代码会分别准备 <code>uvMainTex</code>、<code>uvBumpMap</code>、<code>uvBurnMap</code> 三套独立坐标。</p>
-            <p>还有一个容易漏掉的开关在 <code>L21</code>：显卡默认只画朝向相机的面（<code>Cull Back</code>）。一旦木箱正面烧出洞，视线穿透洞口看向对面箱壁的内侧，默认会被直接扔掉而变空心。写上 <strong><code>Cull Off</code></strong>，正反两面都画，洞里就能看见阴暗的木箱内壁。</p>
+            <p>要做一只带凹凸木纹、随机破洞和灼烧焦边的木箱，URP 14 材质面板接进 <strong>3 张贴图 + 2 个焦边颜色 + 2 个滑块</strong>，并把标量/颜色/<code>*_ST</code> 统一放进 <code>CBUFFER_START(UnityPerMaterial)</code>。每张贴图都能单独缩放偏移，所以下方会分别准备 <code>uvMainTex</code>、<code>uvBumpMap</code>、<code>uvBurnMap</code>。</p>
+            <p>主绘制 Pass 还需打开 <strong><code>Cull Off</code></strong>：显卡默认只画朝向相机的面（<code>Cull Back</code>）。一旦木箱正面烧出洞，视线穿透洞口看向对面箱壁内侧，默认会被直接扔掉而变空心；写上 <code>Cull Off</code> 正反两面都画，洞里就能看见阴暗内壁。</p>
           </div>
-          ${renderCodePanel('Chapter15-Dissolve.shader', '属性区与剔除开关 · L4–L10, L21', [
-            { ln: 4, cls: 'is-hi', code: '        _BurnAmount("Burn Amount", Range(0.0, 1.0)) = 0.0   // 控制燃烧程度', val: '演示 0.30' },
-            { ln: 5, cls: 'is-hi', code: '        _LineWidth("Burn Line Width", Range(0.0, 0.2)) = 0.1 // 控制燃烧边缘宽度', val: '演示 0.20' },
-            { ln: 6, cls: 'is-dim', code: '        _MainTex("Base(RGB)", 2D) = "white"{}                // 主纹理' },
-            { ln: 7, cls: 'is-dim', code: '        _BumpMap("Normal Map", 2D) = "bump"{}                // 法线贴图' },
-            { ln: 8, cls: 'is-dim', code: '        _BurnFirstColor("Burn First Color", Color) = (1, 0, 0, 1) // 燃烧的第一种颜色', val: '材质实值 (0.84,0.85,0.43)' },
-            { ln: 9, cls: 'is-dim', code: '        _BurnSecondColor("Burn Second Color", Color) = (1, 1, 0, 1) // 燃烧的第二种颜色', val: '材质实值 (0.62,0.31,0.31)' },
-            { ln: 10, cls: 'is-dim', code: '        _BurnMap("Burn Map", 2D) = "white"{}                 // 燃烧效果的贴图' },
-            { ln: 21, cls: 'is-hi-ok', code: '            Cull Off // 关闭背面剔除', val: '正反都画', valCls: 'is-ok' }
+          ${renderCodePanel('URP 14 参考写法 · Dissolve.shader', '属性区、CBUFFER 与剔除开关', [
+            { ln: 1, cls: 'is-hi', code: 'CBUFFER_START(UnityPerMaterial)' },
+            { ln: 2, cls: 'is-hi', code: '    half _BurnAmount;          // 燃烧进度 0~1', val: '演示 0.30' },
+            { ln: 3, cls: 'is-hi', code: '    half _LineWidth;           // 焦痕带宽 0~0.2', val: '演示 0.20' },
+            { ln: 4, cls: 'is-dim', code: '    half4 _BurnFirstColor;     // 外侧淡黄焦色', val: '实值 (0.84,0.85,0.43)' },
+            { ln: 5, cls: 'is-dim', code: '    half4 _BurnSecondColor;    // 内侧暗炭红', val: '实值 (0.62,0.31,0.31)' },
+            { ln: 6, cls: 'is-dim', code: '    float4 _MainTex_ST, _BumpMap_ST, _BurnMap_ST;' },
+            { ln: 7, cls: 'is-hi', code: 'CBUFFER_END' },
+            { ln: 8, cls: 'is-hi-ok', code: 'Cull Off // Pass 块内 ShaderLab 状态（HLSL 外），避免破洞后看不到内壁', val: '正反都画', valCls: 'is-ok' }
           ])}
         </div>
         <div class="col-right">
@@ -657,8 +656,8 @@
   function updateStep1() {
     const on = state.s1CullOff;
     setActiveBtn('s1ModeBtns', (b) => (b.dataset.cull === 'off') === on);
-    setLineState(21, on ? 'is-hi-ok' : 'is-hi-bad');
-    setLineVal(21, on ? '正反都画（可见内壁）' : 'Cull Back（剔除内壁）', on ? 'is-ok' : 'is-bad');
+    setLineState(8, on ? 'is-hi-ok' : 'is-hi-bad');
+    setLineVal(8, on ? '正反都画（可见内壁）' : 'Cull Back（剔除内壁）', on ? 'is-ok' : 'is-bad');
     document.getElementById('s1SvgMeta').textContent = on ? 'Cull Off · 看到内壁' : 'Cull Back · 穿透变空心';
     document.getElementById('s1SvgHost').innerHTML = `
       <svg viewBox="0 0 380 140" aria-label="木箱剖面与背面剔除示意">
@@ -688,7 +687,7 @@
       </svg>`;
   }
 
-  // ---- Step 2: clip(burn.r - _BurnAmount) ----
+  // ---- Step 2: clip(burnVal - _BurnAmount) ----
   function renderStep2() {
     stepContent.innerHTML = `
       <div class="step-head">
@@ -696,12 +695,12 @@
           <div class="step-kicker">第 2 步 · 挖洞判据</div>
           <h2>采样燃点海拔图与 clip() 丢弃</h2>
         </div>
-        <span class="step-loc">Chapter15-Dissolve.shader · L86–L90</span>
+        <span class="step-loc">URP 14 · ForwardFrag 采样与裁剪</span>
       </div>
       <div class="ctrl-bar">
         <div class="ctrl-row">
           <label class="ctrl-label">水位线 _BurnAmount <input id="s2Amt" type="range" min="0" max="1" step="0.01" value="${state.s2BurnAmt}" /><output id="s2AmtOut">${state.s2BurnAmt.toFixed(2)}</output></label>
-          <label class="ctrl-label">像素燃点 burn.r <input id="s2R" type="range" min="0.05" max="0.95" step="0.01" value="${state.s2BurnR}" /><output id="s2ROut">${state.s2BurnR.toFixed(2)}</output></label>
+          <label class="ctrl-label">像素燃点 burnVal <input id="s2R" type="range" min="0.05" max="0.95" step="0.01" value="${state.s2BurnR}" /><output id="s2ROut">${state.s2BurnR.toFixed(2)}</output></label>
         </div>
         <div class="ctrl-row">
           <div class="btn-group" id="s2Presets">
@@ -716,22 +715,21 @@
         <div class="col-left">
           <div class="step-prose">
             <p>先用数字走一遍：假设当前木板像素的燃点海拔是 <code>0.35</code>，火焰水位线在 <code>0.30</code>，两者相减得 <code>+0.05</code>——还在岸上，保留继续画；如果另一像素的燃点只有 <code>0.28</code>，相减得 <code>−0.02</code>——淹在水底，直接扔掉变成破洞。</p>
-            <p>代码里，<code>tex2D(_BurnMap, i.uvBurnMap).rgb</code> 读出的是顶点数据包 <code>i</code> 传来的燃点图颜色；因为黑白灰图红绿蓝三通道相等，取 <code>.r</code> 就代表海拔高度。接着把 <code>burn.r - _BurnAmount</code> 交给 <code>clip()</code>，<strong>负数立刻丢弃，零或正数保留</strong>。</p>
+            <p>URP 14 代码用 <code>SAMPLE_TEXTURE2D(_BurnMap, sampler_BurnMap, input.uvBurnMap).r</code> 读出燃点图红通道 <code>burnVal</code>（黑白灰图三通道相等，取 <code>.r</code> 就代表海拔高度）。接着把 <code>burnVal - _BurnAmount</code> 交给 <code>clip()</code>，<strong>负数立刻丢弃，零或正数保留</strong>。</p>
           </div>
-          ${renderCodePanel('Chapter15-Dissolve.shader', '片元采样与裁剪 · L86–L90', [
-            { ln: 86, cls: 'is-dim', code: '            float4 frag(v2f i) : SV_Target{' },
-            { ln: 87, cls: 'is-hi', code: '                float3 burn = tex2D(_BurnMap, i.uvBurnMap).rgb; // 采样燃烧贴图' },
-            { ln: 88, cls: 'is-dim', code: '' },
-            { ln: 89, cls: 'is-dim', code: '                // 根据燃烧值和阙值进行裁剪' },
-            { ln: 90, cls: 'is-hi', code: '                clip(burn.r - _BurnAmount); // 小于0被丢弃，采样的燃烧贴图灰白色靠近1，黑色靠近0，所以黑色先消失' }
+          ${renderCodePanel('URP 14 参考写法 · ForwardFrag', '噪声采样与 clip 裁剪', [
+            { ln: 1, cls: 'is-dim', code: 'half4 ForwardFrag(Varyings input) : SV_Target' },
+            { ln: 2, cls: 'is-dim', code: '{' },
+            { ln: 3, cls: 'is-hi', code: '    half burnVal = SAMPLE_TEXTURE2D(_BurnMap, sampler_BurnMap, input.uvBurnMap).r; // 读取燃点海拔' },
+            { ln: 4, cls: 'is-hi', code: '    clip(burnVal - _BurnAmount); // 小于 0 立即丢弃，黑处先烧穿成洞' }
           ])}
           <div class="calc-box" id="s2Calc"></div>
         </div>
         <div class="col-right">
           <div class="vis-box">
-            <div class="vis-title">7 像素燃点海拔剖面图<span>虚线 = 水位线 _BurnAmount</span></div>
+            <div class="vis-title">7 个代表像素 + 当前滑块海拔剖面<span>虚线 = 水位线 _BurnAmount</span></div>
             <div id="s2SvgHost"></div>
-            <div class="vis-cap">越黑海拔越低（如 <code>0.10</code>），水位线一涨最先被淹没丢弃；越白海拔越高（如 <code>0.65</code>），撑到最后才消失。</div>
+            <div class="vis-cap">越黑海拔越低（如 <code>0.10</code>），水位线一涨最先淹没丢弃；越白海拔越高（如 <code>0.65</code>），最后才消失。</div>
           </div>
         </div>
       </div>
@@ -766,9 +764,9 @@
     document.getElementById('s2ROut').textContent = r.toFixed(2);
     setActiveBtn('s2Presets', (b) => Math.abs(parseFloat(b.dataset.r) - r) < 0.005 && Math.abs(amt - 0.30) < 0.005);
 
-    setLineVal(87, `burn.r = ${r.toFixed(2)}`, '');
-    setLineState(90, keep ? 'is-hi-ok' : 'is-hi-bad');
-    setLineVal(90, `diff = ${diff >= 0 ? '+' : ''}${diff.toFixed(2)} → ${keep ? '保留' : '丢弃'}`, keep ? 'is-ok' : 'is-bad');
+    setLineVal(3, `burnVal = ${r.toFixed(2)}`, '');
+    setLineState(4, keep ? 'is-hi-ok' : 'is-hi-bad');
+    setLineVal(4, `diff = ${diff >= 0 ? '+' : ''}${diff.toFixed(2)} → ${keep ? '保留' : '丢弃'}`, keep ? 'is-ok' : 'is-bad');
 
     const box = document.getElementById('s2Calc');
     box.className = 'calc-box ' + (keep ? 'is-ok' : 'is-bad');
@@ -806,12 +804,13 @@
         <!-- Active user-selected sample bar -->
         <rect x="318" y="${curY.toFixed(1)}" width="22" height="${curH.toFixed(1)}" rx="3"
           fill="${keep ? '#34d399' : '#f87171'}" fill-opacity="0.72" stroke="#eceff4" stroke-width="1.8"/>
-        <text x="329" y="${(curY - 6).toFixed(1)}" text-anchor="middle" fill="${keep ? '#34d399' : '#f87171'}" font-size="9" font-weight="700" font-family="monospace">当前</text>
+        <text x="329" y="${(curY - 15).toFixed(1)}" text-anchor="middle" fill="${keep ? '#34d399' : '#f87171'}" font-size="8.6" font-weight="700" font-family="monospace">当前</text>
+        <text x="329" y="${(curY - 5).toFixed(1)}" text-anchor="middle" fill="${keep ? '#34d399' : '#f87171'}" font-size="8.8" font-weight="700" font-family="monospace">${r.toFixed(2)}</text>
         <!-- Water line spanning cleanly into right label gutter (zero overlap with bars) -->
         <line x1="12" y1="${waterY.toFixed(1)}" x2="348" y2="${waterY.toFixed(1)}" stroke="#fbbf24" stroke-width="2" stroke-dasharray="6 4"/>
         <rect x="352" y="${(labelY - 10).toFixed(1)}" width="72" height="20" rx="4" fill="#13161c" stroke="#fbbf24" stroke-width="1.1"/>
         <text x="388" y="${(labelY + 3).toFixed(1)}" text-anchor="middle" fill="#fbbf24" font-size="9" font-weight="700" font-family="monospace">水线 ${amt.toFixed(2)}</text>
-        <text x="216" y="198" text-anchor="middle" fill="#828d9e" font-size="9.5">7 个代表像素燃点高度 · 最右柱为当前滑块 burn.r = ${r.toFixed(2)}</text>
+        <text x="216" y="198" text-anchor="middle" fill="#828d9e" font-size="9.5">左 7 柱为固定样本 · 第 8 柱（绿/红）为当前滑块 burnVal = ${r.toFixed(2)}</text>
       </svg>`;
   }
 
@@ -823,7 +822,7 @@
           <div class="step-kicker">第 3 步 · 还原凹凸朝向</div>
           <h2>解码法线贴图（UnpackNormal）</h2>
         </div>
-        <span class="step-loc">Chapter15-Dissolve.shader · L92–L93</span>
+        <span class="step-loc">URP 14 · UnpackNormal 与 TBN 转换</span>
       </div>
       <div class="ctrl-bar">
         <div class="ctrl-row">
@@ -840,11 +839,12 @@
         <div class="col-left">
           <div class="step-prose">
             <p>还没被烧穿的木板，要靠法线贴图做出凹缝和木棱的光影。但图片像素只能存 <code>0 ~ 255</code> 的整数（进着色器自动除以 <code>255</code> 变 <code>0 ~ 1</code>），存不下负数方向。</p>
-            <p>所以法线贴图在保存前，先把 <code>-1 ~ +1</code> 的箭头分量用 <code>方向 × 0.5 + 0.5</code> 压进了 <code>0 ~ 1</code>。这里 <strong><code>UnpackNormal</code></strong> 做的正是反操作：<strong><code>颜色.xyz × 2 - 1</code></strong>，把箭头方向还原回切线空间。</p>
+            <p>所以法线贴图在保存前，先把 <code>-1 ~ +1</code> 的箭头分量用 <code>方向 × 0.5 + 0.5</code> 压进了 <code>0 ~ 1</code>。<strong><code>UnpackNormal</code></strong> 执行逆操作 <strong><code>颜色.xyz × 2 - 1</code></strong> 解出切线空间箭头 <code>normalTS</code>，再用 <code>TransformTangentToWorld</code> 转到世界空间 <code>normalWS</code>，方便下一步直接和主光方向做点乘。</p>
           </div>
-          ${renderCodePanel('Chapter15-Dissolve.shader', '法线采样与解码 · L92–L93', [
-            { ln: 92, cls: 'is-dim', code: '                // 采样法线贴图并且解码法线' },
-            { ln: 93, cls: 'is-hi', code: '                float3 tangentNormal = UnpackNormal(tex2D(_BumpMap, i.uvBumpMap));' }
+          ${renderCodePanel('URP 14 参考写法 · ForwardFrag', '法线解码与切线转世界', [
+            { ln: 1, cls: 'is-hi', code: 'half3 normalTS = UnpackNormal(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, input.uvBumpMap));' },
+            { ln: 2, cls: 'is-dim', code: 'half3x3 tbn = half3x3(input.tangentWS.xyz, input.bitangentWS.xyz, input.normalWS.xyz);' },
+            { ln: 3, cls: 'is-dim', code: 'half3 normalWS = SafeNormalize(TransformTangentToWorld(normalTS, tbn)); // 转到世界空间与主光对齐' }
           ])}
           <div class="calc-box" id="s3Calc"></div>
         </div>
@@ -876,7 +876,7 @@
     document.getElementById('s3ROut').textContent = String(d.rByte);
     setActiveBtn('s3Presets', (b) => parseInt(b.dataset.rv, 10) === d.rByte);
 
-    setLineVal(93, `(${d.nRaw[0].toFixed(2)}, ${d.nRaw[1].toFixed(2)}, ${d.nRaw[2].toFixed(3)})`, 'is-ok');
+    setLineVal(1, `normalTS = (${d.nRaw[0].toFixed(2)}, ${d.nRaw[1].toFixed(2)}, ${d.nRaw[2].toFixed(3)})`, 'is-ok');
 
     const box = document.getElementById('s3Calc');
     box.innerHTML = `<div class="calc-title">原值逐项复算（除以 255 → ×2 − 1）</div>
@@ -909,7 +909,7 @@
         <!-- Decoded normal arrow -->
         <line x1="${ox}" y1="${oy}" x2="${tx.toFixed(1)}" y2="${ty.toFixed(1)}" stroke="#60a5fa" stroke-width="3"/>
         <circle cx="${tx.toFixed(1)}" cy="${ty.toFixed(1)}" r="4.5" fill="#60a5fa"/>
-        <text x="${ox}" y="176" text-anchor="middle" fill="#c2cad6" font-size="10" font-family="monospace">tangentNormal = (${d.nRaw[0].toFixed(2)}, ${d.nRaw[1].toFixed(2)}, ${d.nRaw[2].toFixed(3)})</text>
+        <text x="${ox}" y="176" text-anchor="middle" fill="#c2cad6" font-size="10" font-family="monospace">normalTS = (${d.nRaw[0].toFixed(2)}, ${d.nRaw[1].toFixed(2)}, ${d.nRaw[2].toFixed(3)})</text>
       </svg>`;
   }
 
@@ -921,7 +921,7 @@
           <div class="step-kicker">第 4 步 · 表面明暗</div>
           <h2>算木纹漫反射光照（dot 与 max）</h2>
         </div>
-        <span class="step-loc">Chapter15-Dissolve.shader · L95–L99</span>
+        <span class="step-loc">URP 14 · GetMainLight 与 saturate(dot)</span>
       </div>
       <div class="ctrl-bar">
         <div class="ctrl-row">
@@ -932,20 +932,20 @@
             <button type="button" class="btn" data-th="120">背光 120°</button>
           </div>
         </div>
-        <div class="ctrl-hint">拖过 90° 到 120° → 看 dot 变负，但 max(0, dot) 把漫反射稳稳拦在 0</div>
+        <div class="ctrl-hint">拖过 90° 到 120° → 看 dot 变负，但 saturate(dot) 把漫反射稳稳拦在 0</div>
       </div>
       <div class="lesson-grid">
         <div class="col-left">
           <div class="step-prose">
-            <p>这里直接接受顶点提前换算到切线空间的单位光线箭头 <code>lightDir</code>，与默认法线 <code>tangentNormal = (0.50, 0.00, 0.866)</code>（在 <code>XZ</code> 平面相对 <code>+Z</code> 轴向右偏 <code>30°</code>）做点乘 <code>dot(tangentNormal, lightDir)</code>，得到有符号投影 <code>cosθ</code>。</p>
-            <p>正对光线（<code>0°</code>）是 <code>+1.00</code>，斜照 <code>60°</code>（<code>lightDir = (1, 0, 0)</code>）是 <code>+0.50</code>，转到背面 <code>120°</code>（<code>(0.50, 0, −0.866)</code>）是 <code>−0.50</code>。<strong>如果漏写 <code>max(0, ...)</code></strong>，负数漫反射会从环境底光 <code>ambient</code> 里倒扣亮度变成负色死黑。环境底光也要乘 <code>albedo</code>，因为红木板在微光下依然反射红棕色。</p>
+            <p>URP 14 用 <code>GetMainLight(shadowCoord)</code> 一次性拿到主光方向 <code>mainLight.direction</code>、颜色 <code>mainLight.color</code> 和阴影衰减。拿它与默认法线 <code>(0.50, 0.00, 0.866)</code>（相对基准轴向右偏 <code>30°</code>）做点乘，得到有符号投影 <code>cosθ</code>。</p>
+            <p>正对光线（<code>0°</code>）是 <code>+1.00</code>，斜照 <code>60°</code> 是 <code>+0.50</code>，转到背面 <code>120°</code> 是 <code>−0.50</code>。<strong>如果漏写 <code>saturate(...)</code></strong>，负数漫反射会从环境底光 <code>ambient = SampleSH(normalWS) * albedo</code> 里倒扣亮度变成负色死黑。</p>
           </div>
-          ${renderCodePanel('Chapter15-Dissolve.shader', '漫反射与环境光 · L95–L99', [
-            { ln: 95, cls: 'is-dim', code: '                // 计算漫反射光照' },
-            { ln: 96, cls: 'is-dim', code: '                fixed3 lightDir = normalize(i.lightDir);' },
-            { ln: 97, cls: 'is-dim', code: '                float3 albedo = tex2D(_MainTex, i.uvMainTex).rgb;', val: '(0.41, 0.35, 0.28)' },
-            { ln: 98, cls: 'is-hi', code: '                fixed3 ambient = UNITY_LIGHTMODEL_AMBIENT.xyz * albedo;' },
-            { ln: 99, cls: 'is-hi', code: '                fixed3 diffuse = _LightColor0.rgb * albedo * max(0, dot(tangentNormal, lightDir));' }
+          ${renderCodePanel('URP 14 参考写法 · ForwardFrag', '主光读取、环境光与漫反射', [
+            { ln: 1, cls: 'is-dim', code: 'float4 shadowCoord = TransformWorldToShadowCoord(input.positionWS);' },
+            { ln: 2, cls: 'is-dim', code: 'Light mainLight = GetMainLight(shadowCoord); // 取主光方向、颜色与阴影' },
+            { ln: 3, cls: 'is-dim', code: 'half3 albedo = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uvMainTex).rgb;', val: '(0.41, 0.35, 0.28)' },
+            { ln: 4, cls: 'is-hi', code: 'half3 ambient = SampleSH(normalWS) * albedo; // 环境散射底光' },
+            { ln: 5, cls: 'is-hi', code: 'half3 diffuse = mainLight.color * albedo * saturate(dot(normalWS, mainLight.direction));' }
           ])}
           <div class="calc-box" id="s4Calc"></div>
         </div>
@@ -988,16 +988,16 @@
     const diff = ALBEDO.map((c) => c * ndl);
     const sum = [amb[0] + diff[0], amb[1] + diff[1], amb[2] + diff[2]];
 
-    setLineVal(98, fmt3(amb, 2), '');
-    setLineState(99, dotVal < 0 ? 'is-hi-bad' : 'is-hi-ok');
-    setLineVal(99, `dot=${dotVal.toFixed(2)} → max=${ndl.toFixed(2)}`, dotVal < 0 ? 'is-warn' : 'is-ok');
+    setLineVal(4, fmt3(amb, 2), '');
+    setLineState(5, dotVal < 0 ? 'is-hi-bad' : 'is-hi-ok');
+    setLineVal(5, `dot=${dotVal.toFixed(2)} → saturate=${ndl.toFixed(2)}`, dotVal < 0 ? 'is-warn' : 'is-ok');
 
     const box = document.getElementById('s4Calc');
     box.className = 'calc-box ' + (dotVal < 0 ? 'is-warn' : 'is-ok');
     box.innerHTML = `<div class="calc-title">点乘与截断代入（演示白光 (1,1,1)、底光 0.25）</div>
-      <div class="calc-line">lightDir = (${lVec[0].toFixed(2)}, 0.00, ${lVec[2].toFixed(3)}) · dot = ${dotVal.toFixed(2)} → max(0, dot) = ${ndl.toFixed(2)}</div>
+      <div class="calc-line">lightDir = (${lVec[0].toFixed(2)}, 0.00, ${lVec[2].toFixed(3)}) · dot = ${dotVal.toFixed(2)} → saturate(dot) = ${ndl.toFixed(2)}</div>
       <div class="calc-line">ambient ≈ ${fmt3(amb, 2)} · diffuse = ${fmt3(diff, 2)} · 合计 = ${fmt3(sum, 2)}</div>
-      ${dotVal < 0 ? `<div class="calc-note">若漏写 max(0, ...)，diffuse 会是 ${fmt3(ALBEDO.map((c) => c * dotVal), 2)}，从 ambient 倒扣变黑。</div>` : ''}`;
+      ${dotVal < 0 ? `<div class="calc-note">若漏写 saturate(...)，diffuse 会是 ${fmt3(ALBEDO.map((c) => c * dotVal), 2)}，从 ambient 倒扣变黑。</div>` : ''}`;
 
     const ox = 168;
     const oy = 114;
@@ -1030,7 +1030,7 @@
         <!-- Label box -->
         <rect x="14" y="14" width="128" height="44" rx="5" fill="#13161c" stroke="#252b36"/>
         <text x="24" y="32" fill="#eceff4" font-size="10" font-family="monospace">dot = ${dotVal.toFixed(2)}</text>
-        <text x="24" y="48" fill="${dotVal >= 0 ? '#34d399' : '#f87171'}" font-size="10" font-family="monospace">max(0,dot) = ${ndl.toFixed(2)}</text>
+        <text x="24" y="48" fill="${dotVal >= 0 ? '#34d399' : '#f87171'}" font-size="9.5" font-family="monospace">saturate = ${ndl.toFixed(2)}</text>
       </svg>`;
 
     document.getElementById('s4Swatches').innerHTML = `
@@ -1047,12 +1047,12 @@
           <div class="step-kicker">第 5 步 · 焦痕宽度曲线</div>
           <h2>1 − smoothstep 圈出平滑焦痕带</h2>
         </div>
-        <span class="step-loc">Chapter15-Dissolve.shader · L101–L102</span>
+        <span class="step-loc">URP 14 · 1 − smoothstep 焦痕带</span>
       </div>
       <div class="ctrl-bar">
         <div class="ctrl-row">
           <label class="ctrl-label">焦痕带宽 _LineWidth <input id="s5Lw" type="range" min="0.02" max="0.20" step="0.01" value="${state.s5LineWidth}" /><output id="s5LwOut">${state.s5LineWidth.toFixed(2)}</output></label>
-          <label class="ctrl-label">像素燃点 burn.r <input id="s5R" type="range" min="0.30" max="0.65" step="0.01" value="${state.s5BurnR}" /><output id="s5ROut">${state.s5BurnR.toFixed(2)}</output></label>
+          <label class="ctrl-label">像素燃点 burnVal <input id="s5R" type="range" min="0.30" max="0.65" step="0.01" value="${state.s5BurnR}" /><output id="s5ROut">${state.s5BurnR.toFixed(2)}</output></label>
         </div>
         <div class="ctrl-row">
           <div class="btn-group" id="s5Presets">
@@ -1061,18 +1061,18 @@
             <button type="button" class="btn" data-r="0.40">中线 (0.40)</button>
             <button type="button" class="btn" data-r="0.65">安全区 (0.65)</button>
           </div>
-          <span class="ctrl-hint">固定水位线 0.30；把 burn.r 拖到 0.30 → smoothstep 是 0，翻转后 burnLine = 1.000</span>
+          <span class="ctrl-hint">固定水位线 0.30；把 burnVal 拖到 0.30 → smoothstep 是 0，翻转后 burnLine = 1.000</span>
         </div>
       </div>
       <div class="lesson-grid">
         <div class="col-left">
           <div class="step-prose">
-            <p>先拿默认内焰点 <code>burn.r = 0.35</code> 代入：离水线高度 <code>diff = 0.35 − 0.30 = 0.05</code>，占带宽比例 <code>u = clamp(0.05 / 0.20, 0, 1) = 0.25</code>，代入 S 曲线得 <code>smoothstep(0, 0.20, 0.05) = 0.25² × (3 − 2 × 0.25) = 0.156</code>。</p>
-            <p>但洞口（<code>diff = 0</code>）的 <code>smoothstep</code> 是 <code>0</code>、安全区是 <code>1</code>——刚好反了！外面再套 <code>1 −</code> 翻转得到 <strong><code>burnLine = 1 - smoothstep(0.0, _LineWidth, diff)</code></strong>，结果 <code>1 − 0.156 = 0.844</code>。原代码 <code>_LineWidth</code> 允许 <code>0</code>，但公式要除以 <code>_LineWidth</code>，在 <code>0</code> 处会除零出错，所以本页滑块下限设为 <code>0.02</code>。<em>（注：原代码 <code>L102</code> 注释里写的“靠近 0.8”是手误，远离边缘时 <code>burnLine</code> 实际靠近 <code>0</code>。）</em></p>
+            <p>先拿默认内焰点 <code>burnVal = 0.35</code> 代入：离水线高度 <code>diff = 0.35 − 0.30 = 0.05</code>，占带宽比例 <code>u = clamp(0.05 / 0.20, 0, 1) = 0.25</code>，代入 S 曲线得 <code>smoothstep(0, 0.20, 0.05) = 0.25² × (3 − 2 × 0.25) = 0.156</code>。</p>
+            <p>但洞口（<code>diff = 0</code>）的 <code>smoothstep</code> 是 <code>0</code>、安全区是 <code>1</code>——刚好反了！外面再套 <code>1.0h −</code> 翻转得到 <strong><code>burnLine = 1.0h - smoothstep(0.0h, max(0.001h, _LineWidth), diff)</code></strong>，结果 <code>1 − 0.156 = 0.844</code>。用 <code>max(0.001h, _LineWidth)</code> 托底，防止 <code>_LineWidth = 0</code> 时触发除零。</p>
           </div>
-          ${renderCodePanel('Chapter15-Dissolve.shader', '焦化度计算 · L101–L102', [
-            { ln: 101, cls: 'is-dim', code: '                // 计算边缘发光效果' },
-            { ln: 102, cls: 'is-hi', code: '                fixed burnLine = 1 - smoothstep(0.0, _LineWidth, burn.r - _BurnAmount);     // 被消失的像素（边缘）burnline是靠近1，远离消失的像素（边缘）burnline是靠近0.8' }
+          ${renderCodePanel('URP 14 参考写法 · ForwardFrag', '焦化度与防除零保护', [
+            { ln: 1, cls: 'is-dim', code: 'half diff = burnVal - _BurnAmount; // 像素高出水位线多少' },
+            { ln: 2, cls: 'is-hi', code: 'half burnLine = 1.0h - smoothstep(0.0h, max(0.001h, _LineWidth), diff); // 洞口为 1，远处为 0' }
           ])}
           <div class="calc-box" id="s5Calc"></div>
         </div>
@@ -1119,7 +1119,7 @@
     document.getElementById('s5ROut').textContent = r.toFixed(2);
     setActiveBtn('s5Presets', (b) => Math.abs(parseFloat(b.dataset.r) - r) < 0.005 && Math.abs(lw - 0.20) < 0.005);
 
-    setLineVal(102, `smoothstep=${sm.toFixed(3)} → burnLine=${bl.toFixed(3)}`, 'is-ok');
+    setLineVal(2, `smoothstep=${sm.toFixed(3)} → burnLine=${bl.toFixed(3)}`, 'is-ok');
 
     document.getElementById('s5Calc').innerHTML = `<div class="calc-title">5 关键点校验：u = 0 / 0.25 / 0.5 / 0.75 / 1 → smoothstep = 0 / 0.156 / 0.5 / 0.844 / 1</div>
       <div class="calc-line">diff = ${r.toFixed(2)} − 0.30 = ${diff.toFixed(2)} · u = clamp(${diff.toFixed(2)} / ${lw.toFixed(2)}, 0, 1) = ${u.toFixed(2)}</div>
@@ -1155,9 +1155,9 @@
         <circle cx="${cx.toFixed(1)}" cy="${cyInv.toFixed(1)}" r="4.5" fill="#60a5fa" stroke="#eceff4" stroke-width="1.3"/>
         <text x="20" y="${yTop + 4}" fill="#828d9e" font-size="9.5" font-family="monospace">1.0</text>
         <text x="20" y="${yBot + 3}" fill="#828d9e" font-size="9.5" font-family="monospace">0.0</text>
-        <text x="${x0}" y="166" text-anchor="middle" fill="#828d9e" font-size="9" font-family="monospace">0.00</text>
+        <text x="${x0}" y="166" text-anchor="middle" fill="#828d9e" font-size="8.8" font-family="monospace">diff 0.00</text>
         <text x="${lwX.toFixed(1)}" y="166" text-anchor="middle" fill="#fbbf24" font-size="9" font-family="monospace">带宽 ${lw.toFixed(2)}</text>
-        <text x="${xMax}" y="166" text-anchor="end" fill="#828d9e" font-size="9" font-family="monospace">0.35</text>
+        <text x="${xMax}" y="166" text-anchor="end" fill="#828d9e" font-size="8.8" font-family="monospace">diff 0.35</text>
         <rect x="208" y="10" width="154" height="32" rx="4" fill="#13161c" stroke="#252b36"/>
         <text x="216" y="23" fill="#60a5fa" font-size="9" font-family="monospace">— 1−smoothstep = ${bl.toFixed(3)}</text>
         <text x="216" y="36" fill="#828d9e" font-size="9" font-family="monospace">-- smoothstep   = ${sm.toFixed(3)}</text>
@@ -1181,7 +1181,7 @@
           <div class="step-kicker">第 6 步 · 焦边着色</div>
           <h2>双色插值与 pow(burnColor, 5) 压出炭火色</h2>
         </div>
-        <span class="step-loc">Chapter15-Dissolve.shader · L103–L104</span>
+        <span class="step-loc">URP 14 · 双色 lerp 与 pow(c, 5)</span>
       </div>
       <div class="ctrl-bar">
         <div class="ctrl-row">
@@ -1204,12 +1204,12 @@
       <div class="lesson-grid">
         <div class="col-left">
           <div class="step-prose">
-            <p>先用 <code>lerp(_BurnFirstColor, _BurnSecondColor, burnLine)</code> 把外侧淡黄 <code>(0.84, 0.85, 0.43)</code> 和内侧炭红 <code>(0.62, 0.31, 0.31)</code> 混合；默认 <code>0.84375</code> 得 <code>(0.65438, 0.39438, 0.32875)</code>。</p>
-            <p>接着做 <strong><code>pow(burnColor, 5)</code></strong>：在 <code>0~1</code> 里小数越乘越小，弱的绿/蓝分量掉得极快——红绿比从 <code>1.66 : 1</code> 拉大到约 <code>12.6 : 1</code>！<strong>为什么不提前把暗色填进材质？</strong>拿中线 <code>0.50</code> 检验：先 5 次方再混合得 <code>(0.255, 0.223, 0.009)</code>（偏黄绿）；先混合再 5 次方得 <code>(0.207, 0.066, 0.007)</code>——绿通道暗了 <strong>3.4 倍</strong>，过渡更像深沉余烬。</p>
+            <p>先用 <code>lerp(_BurnFirstColor.rgb, _BurnSecondColor.rgb, burnLine)</code> 把外侧淡黄 <code>(0.84, 0.85, 0.43)</code> 和内侧炭红 <code>(0.62, 0.31, 0.31)</code> 混合；默认 <code>0.84375</code> 得 <code>(0.65438, 0.39438, 0.32875)</code>。</p>
+            <p>接着做 <strong><code>pow(max(burnColor, 0.0h), 5.0h)</code></strong>（先 <code>max(..., 0)</code> 防止移动端负底数出黑块）：在 <code>0~1</code> 里小数越乘越小，红绿比从 <code>1.66 : 1</code> 拉大到约 <code>12.6 : 1</code>！<strong>为什么不提前把暗色填进材质？</strong>拿中线 <code>0.50</code> 检验：先 5 次方再混合得 <code>(0.255, 0.223, 0.009)</code>（偏黄绿）；先混合再 5 次方得 <code>(0.207, 0.066, 0.007)</code>——绿通道暗了 <strong>3.4 倍</strong>，过渡更像深沉余烬。</p>
           </div>
-          ${renderCodePanel('Chapter15-Dissolve.shader', '双色混合与 5 次方压深 · L103–L104', [
-            { ln: 103, cls: 'is-hi', code: '                fixed3 burnColor = lerp(_BurnFirstColor, _BurnSecondColor, burnLine);       // 靠近被消失范围的圈是第二种颜色，远离的是第一种颜色' },
-            { ln: 104, cls: 'is-hi', code: '                burnColor = pow(burnColor, 5);' }
+          ${renderCodePanel('URP 14 参考写法 · ForwardFrag', '双色混合与 5 次方压深', [
+            { ln: 1, cls: 'is-hi', code: 'half3 burnColor = lerp(_BurnFirstColor.rgb, _BurnSecondColor.rgb, burnLine); // 外侧淡黄到内侧暗红' },
+            { ln: 2, cls: 'is-hi', code: 'burnColor = pow(max(burnColor, 0.0h), 5.0h); // max 防负底数 NaN，5 次方压深余烬色' }
           ])}
           <div class="calc-box" id="s6Calc"></div>
         </div>
@@ -1271,9 +1271,9 @@
     setActiveBtn('s6PowBtns', (b) => (b.dataset.p === 'on') === usePow);
     setActiveBtn('s6Presets', (b) => Math.abs(parseFloat(b.dataset.bl) - bl) < 0.002);
 
-    setLineVal(103, fmt3(mixed, 3), '');
-    setLineState(104, usePow ? 'is-hi-ok' : 'is-dim');
-    setLineVal(104, usePow ? fmt3(final, 3) : '已跳过', usePow ? 'is-ok' : 'is-warn');
+    setLineVal(1, fmt3(mixed, 3), '');
+    setLineState(2, usePow ? 'is-hi-ok' : 'is-dim');
+    setLineVal(2, usePow ? fmt3(final, 3) : '已跳过', usePow ? 'is-ok' : 'is-warn');
 
     const ratioBefore = mixed[0] / Math.max(0.001, mixed[1]);
     const ratioAfter = final[0] / Math.max(0.001, final[1]);
@@ -1305,12 +1305,12 @@
           <div class="step-kicker">第 7 步 · 最终像素合成</div>
           <h2>混合木纹与火边，及 0 进度漏焦斑保护</h2>
         </div>
-        <span class="step-loc">Chapter15-Dissolve.shader · L107–L111</span>
+        <span class="step-loc">URP 14 · 最终混合与 0 进度保护</span>
       </div>
       <div class="ctrl-bar">
         <div class="ctrl-row">
           <label class="ctrl-label">水位线 _BurnAmount <input id="s7Amt" type="range" min="0" max="0.40" step="0.01" value="${state.s7BurnAmt}" /><output id="s7AmtOut">${state.s7BurnAmt.toFixed(2)}</output></label>
-          <label class="ctrl-label">像素燃点 burn.r <input id="s7R" type="range" min="0.10" max="0.65" step="0.01" value="${state.s7BurnR}" /><output id="s7ROut">${state.s7BurnR.toFixed(2)}</output></label>
+          <label class="ctrl-label">像素燃点 burnVal <input id="s7R" type="range" min="0.10" max="0.65" step="0.01" value="${state.s7BurnR}" /><output id="s7ROut">${state.s7BurnR.toFixed(2)}</output></label>
         </div>
         <div class="ctrl-row">
           <div class="btn-group" id="s7Presets">
@@ -1318,23 +1318,22 @@
             <button type="button" class="btn" data-p="leak">测试 0 进度漏斑 (0.00 / 0.12)</button>
           </div>
           <div class="btn-group" id="s7StepBtns">
-            <button type="button" class="btn btn-warn is-active" data-s="off">现行写法（无 step）</button>
-            <button type="button" class="btn btn-ok" data-s="on">加 step(0.0001, _BurnAmount)</button>
+            <button type="button" class="btn btn-ok is-active" data-s="on">保留 step(0.0001h, _BurnAmount)</button>
+            <button type="button" class="btn btn-warn" data-s="off">去掉 step 保护</button>
           </div>
         </div>
       </div>
       <div class="lesson-grid">
         <div class="col-left">
           <div class="step-prose">
-            <p><code>UNITY_LIGHT_ATTENUATION</code> 宏会自动声明并填入阴影衰减 <code>atten</code>。木纹受光总色写成 <code>lit = ambient + diffuse × atten</code>——<strong><code>atten</code> 只乘 <code>diffuse</code></strong>，因为阴影挡住直射太阳光，但环境散射底光依然照着阴暗面，所以阴影里是暗木色而不是死黑。</p>
-            <p><strong>0 进度边界细节</strong>：当 <code>_BurnAmount = 0</code> 且带宽 <code>0.20</code> 时，<code>burn_noise.png</code> 中约 <code>0.4%</code> 的暗斑（如 <code>0.12</code>）仍满足 <code>0.12 &lt; 0.20</code>，会算出 <code>burnLine = 0.352</code> 提前漏焦。在混合权重上多乘 <strong><code>step(0.0001, _BurnAmount)</code></strong> 就能清零（阈值必须大于 <code>0</code>，因为 <code>step(0, 0) = 1</code> 关不掉）。</p>
+            <p>URP 14 直接把 <code>mainLight.distanceAttenuation * mainLight.shadowAttenuation</code> 乘给直射漫反射：<code>lit = ambient + diffuse * atten</code>。<strong><code>atten</code> 只乘 <code>diffuse</code></strong>，因为阴影挡住直射太阳光，但环境散射底光依然照着阴暗面，所以阴影里是暗木色而不是死黑。</p>
+            <p><strong>0 进度边界保护</strong>：当 <code>_BurnAmount = 0</code> 且带宽 <code>0.20</code> 时，<code>burn_noise.png</code> 中约 <code>0.4%</code> 的暗斑（如 <code>0.12</code>）仍满足 <code>0.12 &lt; 0.20</code>，会算出 <code>burnLine = 0.352</code> 提前漏焦。在混合权重上乘 <strong><code>step(0.0001h, _BurnAmount)</code></strong> 就能清零（阈值必须大于 <code>0</code>，因为 <code>step(0, 0) = 1</code> 关不掉）。</p>
           </div>
-          ${renderCodePanel('Chapter15-Dissolve.shader', '阴影衰减与最终输出 · L107–L111', [
-            { ln: 107, cls: 'is-dim', code: '                UNITY_LIGHT_ATTENUATION(atten, i, i.worldPos);', val: 'atten = 1.00' },
-            { ln: 108, cls: 'is-dim', code: '' },
-            { ln: 109, cls: 'is-dim', code: '                // 最终颜色计算' },
-            { ln: 110, cls: 'is-hi', code: '                fixed3 finalColor = lerp(ambient + diffuse * atten, burnColor, burnLine); // 靠近被消失范围的圈是burnColor，远离的是正常环境光漫反射颜色' },
-            { ln: 111, cls: 'is-dim', code: '                return fixed4(finalColor, 1.0);' }
+          ${renderCodePanel('URP 14 参考写法 · ForwardFrag', '阴影衰减、保护开关与最终输出', [
+            { ln: 1, cls: 'is-dim', code: 'half atten = mainLight.distanceAttenuation * mainLight.shadowAttenuation;', val: 'atten = 1.00' },
+            { ln: 2, cls: 'is-dim', code: 'half activeMask = step(0.0001h, _BurnAmount); // 进度为 0 时强制关掉焦痕' },
+            { ln: 3, cls: 'is-hi', code: 'half3 finalColor = lerp(ambient + diffuse * atten, burnColor, burnLine * activeMask);' },
+            { ln: 4, cls: 'is-dim', code: 'return half4(finalColor, 1.0h);' }
           ])}
           <div class="calc-box" id="s7Calc"></div>
         </div>
@@ -1400,17 +1399,18 @@
     const finalCol = lerp3(lit, burnCol, effBl);
 
     const isLeak = !clipped && amt < 0.0001 && effBl > 0.001;
-    setLineState(110, clipped ? 'is-hi-bad' : (isLeak ? 'is-hi-bad' : 'is-hi-ok'));
-    setLineVal(110, clipped ? '水下已 clip 丢弃' : `权重=${effBl.toFixed(3)} → ${fmt3(finalCol, 3)}`, clipped || isLeak ? 'is-bad' : 'is-ok');
+    setLineState(3, clipped ? 'is-hi-bad' : (isLeak ? 'is-hi-bad' : 'is-hi-ok'));
+    setLineVal(3, clipped ? '水下已 clip 丢弃' : `权重=${effBl.toFixed(3)} → ${fmt3(finalCol, 3)}`, clipped || isLeak ? 'is-bad' : 'is-ok');
+    setLineVal(2, useStep ? `activeMask = ${gate}` : '已关闭保护', useStep ? (gate ? 'is-ok' : 'is-ok') : 'is-warn');
 
     const box = document.getElementById('s7Calc');
     box.className = 'calc-box ' + (isLeak ? 'is-bad' : (useStep && amt < 0.0001 ? 'is-ok' : ''));
     if (clipped) {
       box.innerHTML = `<div class="calc-title">该像素已被第 2 步丢弃</div>
-        <div class="calc-line">burn.r (${r.toFixed(2)}) − _BurnAmount (${amt.toFixed(2)}) = ${diff.toFixed(2)} &lt; 0，不会执行到 L110。</div>`;
+        <div class="calc-line">burnVal (${r.toFixed(2)}) − _BurnAmount (${amt.toFixed(2)}) = ${diff.toFixed(2)} &lt; 0，不会执行到混合步骤。</div>`;
     } else {
-      box.innerHTML = `<div class="calc-title">${isLeak ? '检测到 0 进度漏焦斑！' : (useStep ? '加保护写法：lerp(lit, burnColor, burnLine * step(0.0001, _BurnAmount))' : '现行写法代入：lerp(lit, burnColor, burnLine)')}</div>
-        <div class="calc-line">u = ${u.toFixed(2)} → smoothstep = ${sm.toFixed(3)} → raw burnLine = ${rawBl.toFixed(3)}${useStep ? ` × step=${gate} → 实际权重 ${effBl.toFixed(3)}` : ''}</div>
+      box.innerHTML = `<div class="calc-title">${isLeak ? '检测到 0 进度漏焦斑！' : (useStep ? '带保护混合：lerp(lit, burnColor, burnLine * activeMask)' : '无保护混合：lerp(lit, burnColor, burnLine)')}</div>
+        <div class="calc-line">u = ${u.toFixed(2)} → smoothstep = ${sm.toFixed(3)} → raw burnLine = ${rawBl.toFixed(3)}${useStep ? ` × activeMask=${gate} → 实际权重 ${effBl.toFixed(3)}` : ''}</div>
         <div class="calc-line">lit ${fmt3(lit, 2)} 与 burnColor ${fmt3(burnCol, 3)} → <strong>finalColor = ${fmt3(finalCol, 3)}</strong></div>`;
     }
 
@@ -1435,7 +1435,7 @@
           <div class="step-kicker">第 8 步 · 全链路联动</div>
           <h2>3D 联动与 ShadowCaster 破洞阴影</h2>
         </div>
-        <span class="step-loc">Chapter15-Dissolve.shader · L146–L153</span>
+        <span class="step-loc">URP 14 · ShadowCaster 破洞阴影</span>
       </div>
       <div class="ctrl-bar">
         <div class="ctrl-row">
@@ -1453,18 +1453,17 @@
       <div class="lesson-grid">
         <div class="col-left">
           <div class="step-prose">
-            <p>生成阴影时，显卡把相机搬到太阳位置单独跑一遍 <code>ShadowCaster</code>（<code>L115–L155</code>），把每个格子里沿<strong>垂直于光源视平面</strong>方向最近的深度记进阴影深度图。若漏写 <code>L149</code> 的 <code>clip(burn.r - _BurnAmount)</code>，太阳眼里仍是一只完整实心方箱，地上就会出现“幽灵方影”。</p>
-            <p>另外注意剔除作用域：<code>L21</code> 的 <code>Cull Off</code> 只写在主绘制遍数内，没覆盖 <code>ShadowCaster</code>（后者仍用默认 <code>Cull Back</code>，太阳视角只画朝太阳的正面、自动剔除背对太阳的箱子背面）。因此正面破洞后后壁不会挡光，阳光直接穿过洞口照亮地面；而主画面写 <code>Cull Off</code> 是为了让<strong>玩家相机</strong>看见洞里的内壁。</p>
+            <p>生成阴影时，URP 会在主光阴影阶段把相机搬到太阳位置，单独跑一遍 <code>ShadowCaster</code>（开 <code>ColorMask 0</code> 只写深度不写颜色），把每个格子里沿<strong>垂直于光源视平面</strong>方向最近的深度记进阴影深度图。若漏写 <code>clip(burnVal - _BurnAmount)</code>，太阳眼里仍是一只完整实心方箱，地上就会出现“幽灵方影”。</p>
+            <p>注意剔除作用域：主画面 Pass 写的 <code>Cull Off</code> 不会覆盖 <code>ShadowCaster</code>（后者默认 <code>Cull Back</code>，太阳视角只画朝太阳的正面、自动剔除背对太阳的箱子背面）。因此正面破洞后后壁不会挡光，阳光直接穿过洞口照亮地面；而主画面写 <code>Cull Off</code> 是为了让<strong>玩家相机</strong>看见洞里的内壁。</p>
           </div>
-          ${renderCodePanel('Chapter15-Dissolve.shader', 'ShadowCaster 片元函数 · L146–L153', [
-            { ln: 146, cls: 'is-dim', code: '            fixed4 frag(v2f i):SV_Target{' },
-            { ln: 147, cls: 'is-hi', code: '                fixed3 burn = tex2D(_BurnMap, i.uvBurnMap).rgb;     // 采样消融贴图' },
-            { ln: 148, cls: 'is-dim', code: '' },
-            { ln: 149, cls: 'is-hi-ok', code: '                clip(burn.r - _BurnAmount);                         // 关键点：根据消融值裁剪片元' },
-            { ln: 150, cls: 'is-dim', code: '' },
-            { ln: 151, cls: 'is-dim', code: '                SHADOW_CASTER_FRAGMENT(i);                          // 输出阴影信息  使用V2F_SHADOW_CASTER数据' },
-            { ln: 152, cls: 'is-dim', code: '' },
-            { ln: 153, cls: 'is-dim', code: '            }' }
+          ${renderCodePanel('URP 14 参考写法 · ShadowCaster Pass', 'ShadowFrag 同步裁剪', [
+            { ln: 1, cls: 'is-dim', code: '// Pass: LightMode = ShadowCaster, ColorMask 0' },
+            { ln: 2, cls: 'is-dim', code: 'half4 ShadowFrag(ShadowVaryings input) : SV_Target' },
+            { ln: 3, cls: 'is-dim', code: '{' },
+            { ln: 4, cls: 'is-hi', code: '    half burnVal = SAMPLE_TEXTURE2D(_BurnMap, sampler_BurnMap, input.uvBurnMap).r;' },
+            { ln: 5, cls: 'is-hi-ok', code: '    clip(burnVal - _BurnAmount); // 阴影与主画面用同一水位线挖洞' },
+            { ln: 6, cls: 'is-dim', code: '    return 0; // ColorMask 0 下只写硬件深度' },
+            { ln: 7, cls: 'is-dim', code: '}' }
           ])}
         </div>
         <div class="col-right">
@@ -1499,8 +1498,8 @@
 
     const skipShadow = mode === 'noshadowclip';
     const skipCull = mode === 'noculloff';
-    setLineState(149, skipShadow ? 'is-hi-bad' : 'is-hi-ok');
-    setLineVal(149, skipShadow ? '已跳过（幽灵方影）' : `同步 clip（水位 ${amt.toFixed(2)}）`, skipShadow ? 'is-bad' : 'is-ok');
+    setLineState(5, skipShadow ? 'is-hi-bad' : 'is-hi-ok');
+    setLineVal(5, skipShadow ? '已跳过（幽灵方影）' : `同步 clip（水位 ${amt.toFixed(2)}）`, skipShadow ? 'is-bad' : 'is-ok');
 
     if (mode === 'normal') {
       threeBadge.textContent = '正常破洞阴影 + 双面内壁';
