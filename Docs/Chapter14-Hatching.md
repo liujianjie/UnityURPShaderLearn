@@ -148,7 +148,7 @@ flowchart LR
 素描算法本身一点没变，搬进 URP 14 只需要改 **3 处接线**：
 
 1. **换新工牌，不然主体不画只剩黑剪影**：URP 14 默认只认 `SRPDefaultUnlit` 与 `UniversalForward`（`DrawObjectsPass.cs` L133）。老书 `L27` 的 `"ForwardBase"` 会被直接跳过，改成 **描边 `SRPDefaultUnlit` + 主体 `UniversalForward`**。
-2. **别借隔壁描边，自己内联进同一个 Shader**：老书 `L24` 用 `UsePass` 借卡通描边；URP 的 **SRP Batcher** 要求同一份 Shader 全部 Pass 共用完全相同的参数托盘（`CBUFFER_START(UnityPerMaterial)`），内联描边 + `ShadowCaster / DepthOnly / DepthNormals`（模板见 [Chapter14-ToonShading.shader](../Assets/Shaders/Chapter14/Chapter14-ToonShading.shader#L30-L326)）才能保住加速。
+2. **别借隔壁描边，自己内联进同一个 Shader**：老书 `L24` 用 `UsePass` 借卡通描边；URP 的 **SRP Batcher** 要求同一份 Shader 全部 Pass 共用完全相同的参数托盘（`CBUFFER_START(UnityPerMaterial)`），内联描边 + `ShadowCaster / DepthOnly / DepthNormals`（模板见 [Chapter14-ToonShading.shader](../Assets/Shaders/Chapter14/Chapter14-ToonShading.shader#L30-L326)）才能保住加速。这 5 个 Pass 由 URP 按 `LightMode` 分阶段点名（开启 SSAO 时实际跑 `ShadowCaster → DepthNormals → Outline & ForwardLit`，跳过 `DepthOnly`），详见 [URP 多 Pass 执行顺序与 DepthOnly/DepthNormals](Unity-Shader-Practice.md#urp-pass-order-and-depth-normals)。
 3. **先乘阴影再查 7 格滑轨**：在片元调用 `GetMainLight(shadowCoord)`，把 `atten` 提前乘进 `diff`，并修好 `(5, 6]` 反转 Bug。
 
 ```hlsl

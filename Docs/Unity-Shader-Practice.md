@@ -185,7 +185,10 @@ URP 14.0.12 的材质转换器按 Shader 声明名匹配，内置规则会把 `L
 - **`DepthOnly`（只写深度）**：在没人需要法线图、但有效果需要深度预写（如深度雾、基于深度的运动模糊等需要 `_CameraDepthTexture`）时执行，把深度写入 `_CameraDepthTexture`（`ColorMask R`）。
 - **`DepthNormals`（同时写深度与法线）**：当本帧有功能申请了屏幕法线（如项目开启的 SSAO 或 Chapter 13.4 边缘检测）时执行，一次同时填好 `_CameraDepthTexture` 和 `_CameraNormalsTexture`（世界空间法线）。若自定义 Shader 漏写了它们，该物体在对应后处理中就会缺少深度或法线（在法线图里表现为全黑 `(0, 0, 0)`）。
 
-以 [Chapter14-ToonShading.shader](../Assets/Shaders/Chapter14/Chapter14-ToonShading.shader) 为例，在当前仓库开启 SSAO 的 `URP-HighFidelity-Renderer.asset` 下，一帧内的实际执行顺序是：**`Pass 3 (ShadowCaster) → Pass 5 (DepthNormals) → Pass 1 (Outline) & Pass 2 (ForwardLit)`**，`Pass 4 (DepthOnly)` 会被跳过。
+- **同阶段两个前台 Pass（`SRPDefaultUnlit` + `UniversalForward`）的顺序与深度安全**：`DrawObjectsPass` 白名单按 `["SRPDefaultUnlit", "UniversalForward", "UniversalForwardOnly"]` 顺序注册（`DrawObjectsPass.cs` L133），每个 `LightMode` 只取同物体第一个匹配 Pass（所以不能把描边和主体都写成 `UniversalForward`）；且两者均开启 `ZWrite On` + `ZTest LEqual`，即便受合批排序影响先后互换，更近的正面依然会挡住中间黑壳、只在轮廓外圈露出黑边。
+- **为何内联 `ShadowCaster / DepthOnly / DepthNormals` 而不用 `UsePass`**：URP 的 **SRP Batcher** 要求同一 Shader 的所有 Pass 共享布局完全一致的 `CBUFFER_START(UnityPerMaterial)`；用 `UsePass` 借用 `URP/Lit` 或其他 Shader 的 Pass 会因 `CBUFFER` 布局不一致导致整份材质退出 SRP Batcher。
+
+以 [Chapter14-ToonShading.shader](../Assets/Shaders/Chapter14/Chapter14-ToonShading.shader) 和 [Chapter14-Hatching.shader](../Assets/Shaders/Chapter14/Chapter14-Hatching.shader) 为例（两者 5 个 Pass 结构一致），在当前仓库开启 SSAO 的 `URP-HighFidelity-Renderer.asset` 下，一帧内的实际执行顺序都是：**`Pass 3 (ShadowCaster) → Pass 5 (DepthNormals) → Pass 1 (Outline) & Pass 2 (ForwardLit)`**，`Pass 4 (DepthOnly)` 会被跳过。
 
 ```csharp
 // URP 14.0.12 UniversalRenderer.cs L1005-L1007、L1036-L1045（节选核心分支）
