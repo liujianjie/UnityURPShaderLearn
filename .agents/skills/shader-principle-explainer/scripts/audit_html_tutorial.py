@@ -55,11 +55,22 @@ FORBIDDEN_HEADING_RE = re.compile(
     r"(迁移到\s*URP|核心避坑|动手验证|手动配置|操作清单|配置步骤|迁移坑)",
     re.IGNORECASE,
 )
+BUILTIN_CODE_PATTERNS = (
+    "CGPROGRAM",
+    "ForwardBase",
+    "UNITY_LIGHT_ATTENUATION",
+    "UNITY_LIGHTMODEL_AMBIENT",
+    "SHADOW_CASTER_FRAGMENT",
+    "V2F_SHADOW_CASTER",
+    "Lighting.cginc",
+    "AutoLight.cginc",
+    "tex2D(",
+)
 PREREQ_TERMS = ("fov", "aspect", "lineardepth", "normalize", "nearclipplane", "tan(", "forward")
 JUMP_WORDS_RE = re.compile(r"(显然可得|直接可得|不难看出|由此可知|显而易见|自然得到|易证|易得|显然)")
 
 
-def scan_teaching_contract(html_file: pathlib.Path, allow_migration: bool = False) -> tuple[list[str], list[str]]:
+def scan_teaching_contract(html_file: pathlib.Path, allow_migration: bool = False, allow_builtin: bool = False) -> tuple[list[str], list[str]]:
     """Mechanical guardrails for teaching quality (prevents repeating known regressions)."""
     errs: list[str] = []
     warns: list[str] = []
@@ -68,6 +79,23 @@ def scan_teaching_contract(html_file: pathlib.Path, allow_migration: bool = Fals
 
     # 1. Strip script/style to inspect visible HTML markup
     body_only = re.sub(r"<(script|style)\b[^>]*>.*?</\1>", " ", raw, flags=re.IGNORECASE | re.DOTALL)
+
+    # 1b. Block Built-in shader code/macros in visible HTML and local tutorial JS unless explicitly allowed
+    if not allow_builtin:
+        js_sources = [body_only]
+        for m in re.finditer(r'src=["\']([^"\']+)["\']', raw):
+            ref = m.group(1).split("?", 1)[0].split("#", 1)[0]
+            if ref.startswith(("http://", "https://", "data:")) or not ref.endswith(".js"):
+                continue
+            p = (html_file.parent / ref).resolve()
+            if p.exists() and p.name not in SKIP_ASSET_NAMES:
+                js_sources.append(p.read_text(encoding="utf-8", errors="ignore"))
+        merged_src = "\n".join(js_sources)
+        hit_builtin = [tok for tok in BUILTIN_CODE_PATTERNS if tok in merged_src]
+        if hit_builtin:
+            errs.append(
+                f"BUILTIN_CODE_FORBIDDEN: found Built-in shader token(s) {', '.join(hit_builtin)} — keep tutorials pure URP 14 (use --allow-builtin only if explicitly requested)"
+            )
 
     if not allow_migration:
         for m in re.finditer(r"<h[1-4]\b[^>]*>(.*?)</h[1-4]>", body_only, flags=re.IGNORECASE | re.DOTALL):
@@ -170,6 +198,7 @@ def main() -> int:
     parser.add_argument("--wait-ms", type=int, default=350, help="Initial settle wait in ms")
     parser.add_argument("--legacy-palette", action="store_true", help="Skip theme/palette checks for untouched legacy pages")
     parser.add_argument("--allow-migration", action="store_true", help="Allow URP migration/editor checklist headings when explicitly requested")
+    parser.add_argument("--allow-builtin", action="store_true", help="Allow Built-in shader code/macros when explicitly requested")
     parser.add_argument("--quiet-text", action="store_true", help="Omit full extracted step text from stdout")
     parser.add_argument("--smoke-interact", action="store_true", help="Click visible lab buttons and nudge range/checkbox inputs to verify zero runtime errors and live DOM/canvas updates")
     args = parser.parse_args()
@@ -183,7 +212,7 @@ def main() -> int:
     warnings = []
     if not args.legacy_palette:
         errors.extend(scan_static_palette(html_file))
-        t_errs, t_warns = scan_teaching_contract(html_file, allow_migration=args.allow_migration)
+        t_errs, t_warns = scan_teaching_contract(html_file, allow_migration=args.allow_migration, allow_builtin=args.allow_builtin)
         errors.extend(t_errs)
         warnings.extend(t_warns)
 

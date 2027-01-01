@@ -1,6 +1,6 @@
 # HTML 交互教程工作流（零人工中间闸门 · 隶属 `shader-principle-explainer`）
 
-> 仅在**新建或大改 `Docs/*.html` 交互教程**时按本文件执行。核心铁律：**黄金平衡双段骨架**——顶部先用“解决什么问题 + 现实形象映射 + 干净 3D/2D 成品全貌”建立整体印象，下方顺着当前仓库**同一份真实源码**一步步阅读（连续上下文高亮 + 步内可拖数值滑块 + 本步专属图示），**绝不穿插“原书/原文”对比或半截工程杂项**。
+> 仅在**新建或大改 `Docs/*.html` 交互教程**时按本文件执行。核心铁律：**黄金平衡双段骨架**——顶部先用“解决什么问题 + 现实形象映射 + 干净 3D/2D 成品全貌”建立整体印象，下方顺着**纯 URP 14 HLSL/C# 源码**一步步阅读（连续上下文高亮 + 步内可拖数值滑块 + 本步专属图示），**绝不塞入 Built-in 代码（`CGPROGRAM` / `ForwardBase` / `tex2D` / `UNITY_LIGHT_ATTENUATION`）、Built-in/原书对比或半截工程杂项**。
 
 ## 0. 适用范围与免检快车道
 
@@ -15,7 +15,9 @@
 2. [storyboard-and-review.md](storyboard-and-review.md)（分镜模板）。
 
 执行：
-- **源码事实核对**：通读本页涉及的真实 Shader / C# 源码；所有函数/宏作用、API 签名、行号与常数必须来自已读源码。
+- **源码事实核对（区分已迁 URP 与未迁旧文件）**：
+  - 仓库该章**已有 URP 源码**（含 `UniversalPipeline` / `HLSLPROGRAM`）：通读该份真实 URP Shader / C# 源码；所有函数/宏作用、API 签名、行号与常数必须来自已读源码。
+  - 仓库该章**仍是 Built-in 旧文件（`CGPROGRAM` / `ForwardBase` 等）或尚无源码**：**严禁绑定 Built-in 文件及其行号**，改用标准 URP 14 精炼参考代码（`HLSLPROGRAM`、`CBUFFER_START(UnityPerMaterial)`、`SAMPLE_TEXTURE2D`、`GetMainLight`）按功能区块展开 Walkthrough。
 - **落盘分镜稿**：写入 `<scratch>/storyboard.md`（不污染 `Docs/`），必须写清：
   - **核心现实形象映射（必填，与真实数学方向 100% 一致）**：<用一秒有画面感的现实实体翻译抽象概念，如“亮度 → 地形海拔图，轮廓 → 悬崖”“模糊 → 沙堆向四周摊平”“素描 → 7 张半透明描图纸 + 1 个 7 档调光推子”，并写明**解决什么问题**>
   - **完整的具体数字举例表格 / 1D 过程切片**（如 6–7 格输入 → 中间过程 → 输出）；
@@ -40,8 +42,10 @@
 
 **进入本阶段时再读取** [visual-and-three.md](visual-and-three.md)。
 
-1. **锁定分镜施工**：按「黄金平衡双段骨架」施工——顶部全景区（解决什么问题 + 现实形象映射 + 干净 3D/2D 成品全貌）+ 下方顺真实源码 Walkthrough（连续上下文高亮 + 步内可拖数值滑块 + 本步专属图示）；**严禁穿插“原书/原文”对比或与主线无关的工程杂项**。
-2. **代码行号自动化核对（强制）**：编码后用 Python 脚本把页面 JS/HTML 中标注的每一处 `{ ln, code }` 行号与仓库真实 `.shader` / `.cs` 文件逐行比对，确保 **0 行号漂移**后再进视觉验收。
+1. **锁定分镜施工**：按「黄金平衡双段骨架」施工——顶部全景区（解决什么问题 + 现实形象映射 + 干净 3D/2D 成品全貌）+ 下方顺纯 URP 14 源码 Walkthrough（连续上下文高亮 + 步内可拖数值滑块 + 本步专属图示）；**严禁塞入 Built-in 语法/宏、原书/Built-in 对比或与主线无关的工程杂项**。
+2. **代码行号自动化核对**：
+   - 若仓库该章**已有 URP 源码**（强制）：编码后用 Python 脚本把页面 JS/HTML 中标注的每一处 `{ ln, code }` 行号与仓库真实 URP `.shader` / `.cs` 文件逐行比对，确保 **0 行号漂移**后再进视觉验收。
+   - 若仓库该章**尚未迁为 URP（仍是 Built-in 旧文件）或尚无源码**：**严禁引用 Built-in 行号**，按功能区块展示标准 URP 14 参考代码（不做 Built-in 行号比对）。
 3. **自动化审计 + 真实交互冒烟**（Playwright）：
    ```powershell
    py -3 .agents/skills/shader-principle-explainer/scripts/audit_html_tutorial.py Docs/<页面名>.html --shot-dir <scratch目录> --text-out <scratch目录>/text.txt --quiet-text --smoke-interact
