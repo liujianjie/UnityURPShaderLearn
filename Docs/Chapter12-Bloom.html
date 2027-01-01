@@ -358,6 +358,35 @@
         width: 10px;
       }
     }
+
+    /* 第一层生动原理故事与局限卡片 */
+    .story-panel {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 16px 20px;
+      margin-bottom: 16px;
+    }
+    .story-panel h2 {
+      margin: 0 0 8px;
+      font-family: var(--serif);
+      font-size: clamp(18px, 2.3vw, 22px);
+      line-height: 1.3;
+      color: var(--ink);
+    }
+    .story-panel p { margin: 7px 0; font-size: 14px; line-height: 1.72; color: var(--ink); }
+    .story-panel ol, .story-panel ul { margin: 8px 0 6px; padding-left: 20px; font-size: 14px; line-height: 1.7; color: var(--ink); }
+    .story-panel li { margin: 4px 0; }
+    .limit-note {
+      margin-top: 10px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      background: var(--warn-soft);
+      border-left: 3px solid var(--warn);
+      font-size: 13.5px;
+      line-height: 1.65;
+      color: var(--ink);
+    }
   </style>
 </head>
 <body>
@@ -378,6 +407,17 @@
       <p class="lead">
         三张画布使用完全相同的夜景构图，用真实的像素亮度筛选、分离高斯模糊与加法合成实时计算。先切换上方预设看前后对比，再拖动滑块观察画面和下方 1D 切片数值怎样联动变化。
       </p>
+    </section>
+
+    <!-- 原理故事：第一层零公式零代码 -->
+    <section class="story-panel" aria-label="Bloom 核心原理故事">
+      <h2>为什么屏幕亮到头了，还能让人觉得“刺眼”？</h2>
+      <p>夜晚用手机拍路灯，光线会在镜片里散射溢出一圈柔光。电脑屏幕每个像素最亮只能封顶到纯白，太阳和白纸一样亮——想让大脑觉得它“亮得睁不开眼”，只能<strong>把发光体多出来的光像沙堆一样摊成光晕，洒到旁边暗墙上</strong>。</p>
+      <ol>
+        <li><strong>挑灯：</strong>拿张新纸，只留下超过亮度门槛的高亮处，暗墙全涂成纯黑（0）。</li>
+        <li><strong>晕染：</strong>把只有亮块的图反复摊糊，让尖锐亮点向四周扩成渐隐柔光。</li>
+        <li><strong>叠回：</strong>把光晕加回<strong>原来的清晰画面</strong>——暗墙仍锐利，路灯轮廓也不糊。</li>
+      </ol>
     </section>
 
     <!-- 模块一：2D 同构图三联对比 -->
@@ -490,6 +530,17 @@ fixed4 fragBloom(v2fBloom i) : SV_Target {
     return tex2D(_MainTex, i.uv.xy) + tex2D(_Bloom, i.uv.zw);
 }</pre>
       </details>
+    </section>
+
+    <!-- 反例与天然局限收口 -->
+    <section class="story-panel" aria-label="反例与天然局限">
+      <h2>反例与天然局限</h2>
+      <ul>
+        <li><strong>不设门槛整图模糊再加回：</strong>暗墙从 20 叠成 40，整张画面发白起雾、层次全毁。</li>
+        <li><strong>省掉清晰原图直接输出模糊图：</strong>屏幕只剩一团雾球，连路灯形状和墙面纹理都没了。</li>
+        <li><strong>只模糊 1 轮：</strong>光晕只外扩 1 格像细边，工程里靠“先缩图 + 多轮先竖后横 + 拉大步长”撑开柔光。</li>
+      </ul>
+      <div class="limit-note"><strong>演进方向：</strong>普通亮度封顶（LDR）分不清白纸与太阳，且硬门槛易闪烁；现代管线改用 <strong>HDR 高动态范围</strong> + <strong>软膝平滑过渡（Soft Knee）</strong>。</div>
     </section>
   </main>
 

@@ -308,6 +308,35 @@
       .triptych { grid-template-columns: 1fr; }
       .bars-row { grid-template-columns: repeat(7, minmax(64px, 1fr)); overflow-x: auto; }
     }
+
+    /* 第一层生动原理故事与局限卡片 */
+    .story-panel {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 16px 20px;
+      margin-bottom: 16px;
+    }
+    .story-panel h2 {
+      margin: 0 0 8px;
+      font-family: var(--serif);
+      font-size: clamp(18px, 2.3vw, 22px);
+      line-height: 1.3;
+      color: var(--ink);
+    }
+    .story-panel p { margin: 7px 0; font-size: 14px; line-height: 1.72; color: var(--ink); }
+    .story-panel ol, .story-panel ul { margin: 8px 0 6px; padding-left: 20px; font-size: 14px; line-height: 1.7; color: var(--ink); }
+    .story-panel li { margin: 4px 0; }
+    .limit-note {
+      margin-top: 10px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      background: var(--warn-soft);
+      border-left: 3px solid var(--warn);
+      font-size: 13.5px;
+      line-height: 1.65;
+      color: var(--ink);
+    }
   </style>
 </head>
 <body>
@@ -330,6 +359,17 @@
         帧累积运动模糊并不去模糊静止边缘，而是每帧只把当前清晰画面按一部分比例盖到跨帧保留的“旧底片”上。
         观察下图中<strong>左侧静止路灯与窗格</strong>如何始终锐利，以及<strong>行驶小车</strong>如何在身后拉出逐渐淡去的残影。
       </p>
+    </section>
+
+    <!-- 原理故事：第一层零公式零代码 -->
+    <section class="story-panel" aria-label="帧累积运动模糊核心原理故事">
+      <h2>为什么不模糊单帧，而是留一张“半干的旧底片”？</h2>
+      <p>相机长曝光拍飞驰车灯时，光点在不同位置全叠在同一张底片上拉出光带。游戏画面每帧都是瞬时清晰照片，最省事的办法就是<strong>跨帧留一张“旧底片”</strong>：每来一帧新图，留下一部分旧底片，再把新画面按剩余比例盖上去。</p>
+      <ol>
+        <li><strong>静止物体纹丝不动：</strong>旧底片一半白 + 新画面一半白，凑满还是原色白。</li>
+        <li><strong>移动物体拉出拖尾：</strong>身后刚离开的格子留下逐帧变淡的残影，前沿也柔和淡入。</li>
+        <li><strong>为什么拆两步写入？</strong>第一遍锁住透明通道只揉合颜色，第二遍锁住颜色还原透明，防止混合比例污染画布透明信息。</li>
+      </ol>
     </section>
 
     <!-- 实验一：同构图三联对比 -->
@@ -440,6 +480,17 @@
     </section>
 
     <!-- 折叠源码速查 -->
+    <!-- 反例与天然局限收口 -->
+    <section class="story-panel" aria-label="反例与天然局限">
+      <h2>反例与天然局限</h2>
+      <ul>
+        <li><strong>不留底片没有时间记忆：</strong>单看当前静帧，系统根本不知道像素上一帧在哪。</li>
+        <li><strong>保留比例拉到 1.0 全屏定格：</strong>100% 留旧图、0% 盖新图，画面会直接卡死（所以 Unity 面板上限锁在 0.9，本页滑块放宽到 1.0 以便实测反例）。</li>
+        <li><strong>三大局限：</strong>高速运动裂成“分身重影”、拖尾长度受帧率影响、误拖忽明忽暗的闪灯。</li>
+      </ul>
+      <div class="limit-note"><strong>演进方向：</strong>第 13.2 章不再跨帧叠底片，而是借深度纹理算出每个像素的运动速度，在<strong>当前单帧</strong>里拉出连续拖尾。</div>
+    </section>
+
     <details class="code-box">
       <summary>展开对照：URP 14 核心双 Pass Shader 与持久化底片要点</summary>
       <pre class="code">// 1. C#（MotionBlurFeature.cs）：必须用持久化 RTHandle + Load/Store，绝不能每帧释放临时 RT
